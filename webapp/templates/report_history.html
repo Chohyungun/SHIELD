@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}수정 이력 · 보고서 {{ h.report_id }}{% endblock %}
+{% block body_class %}report-workspace{% endblock %}
+{% block main %}
+{% set report_nav = 'history' %}
+  <nav class="breadcrumbs" aria-label="현재 위치"><a href="/">검사 기록</a><span class="nav-divider">/</span><a href="/events/{{ h.event_id }}/report">보고서 #{{ '%04d' | format(h.report_id) }}</a><span class="nav-divider">/</span><span>수정 이력</span></nav>
+  <div class="report-content">
+    <div class="report-heading"><div><p class="eyebrow">보고서 #{{ '%04d' | format(h.report_id) }}</p><h1>수정·검토 이력</h1><p class="report-subtitle">저장된 판과 검토 결정을 시간순으로 확인합니다.</p></div><a class="report-button secondary" href="/events/{{ h.event_id }}/report">보고서로 돌아가기</a></div>
+    <div class="report-stats history-stats"><div class="stat-card"><span class="stat-label">현재 판</span><div class="stat-number">{{ h.head_revision }}<small>판</small></div></div><div class="stat-card"><span class="stat-label">검토 기록</span><div class="stat-number">{{ h.review_actions | length }}<small>건</small></div></div><div class="stat-card"><span class="stat-label">검토 상태</span><div class="stat-word">{{ REPORT_STATUS_KO[h.status] }}</div></div></div>
+    {% if page_state == 'empty' %}<p class="report-context-note">수정 이력 없음 — 자동 생성 1판</p>{% endif %}
+    <section class="report-card"><div class="report-card-heading"><h2>저장된 판</h2><span class="report-tag tag-neutral">{{ h.revisions | length }}개</span></div><div class="report-card-body">
+      {% if h.revisions %}<div class="table-wrap"><table class="report-data-table"><thead><tr><th scope="col">판</th><th scope="col">작성</th><th scope="col">시각(서버, UTC)</th><th scope="col">변경 사유</th></tr></thead><tbody>{% for rv in h.revisions %}<tr><td>판 {{ rv.revision }}</td><td>{{ '자동 초안' if rv.generator == 'template_v1' else rv.author }}</td><td>{{ rv.created_at | utc }}</td><td>{{ rv.note or '최초 작성' }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="report-help">보고서를 준비하고 있습니다.</p>{% endif %}
+    </div></section>
+    {% for ch in changes %}<section class="report-card history-change"><div class="report-card-heading"><h2>판 {{ ch.rev.revision - 1 }} → {{ ch.rev.revision }}</h2><span class="report-tag tag-neutral">{{ ch.rev.author }}</span></div><div class="report-card-body">{% for k, lines in ch.sections %}<h3>{{ SECTION_TITLES[k] }}</h3><pre>{% for kind, line in lines %}<span class="{{ kind }}">{{ line }}</span>
+{% endfor %}</pre>{% endfor %}</div></section>{% endfor %}
+    <section class="report-card history-change"><div class="report-card-heading"><h2>검토 기록</h2></div><div class="report-card-body">{% if h.review_actions %}<div class="table-wrap"><table class="report-data-table"><thead><tr><th scope="col">시각(서버, UTC)</th><th scope="col">처리</th><th scope="col">검토자</th><th scope="col">판</th><th scope="col">검토 시간(ms)</th><th scope="col">사유</th></tr></thead><tbody>{% for a in h.review_actions %}<tr><td>{{ a.created_at | utc }}</td><td>{{ ACTION_KO[a.action] }}<span class="section-contract">{{ a.action }}</span><br><span class="report-help">{{ REPORT_STATUS_KO[a.from_status] }} → {{ REPORT_STATUS_KO[a.to_status] }}</span></td><td>{{ a.reviewer }}</td><td>{{ a.revision }}</td><td>{{ a.review_duration_ms if a.review_duration_ms is not none else '—' }}</td><td>{{ a.note }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="report-help">아직 검토한 기록이 없습니다.</p>{% endif %}</div></section>
+    <footer class="report-page-footer"><span>NOVA508 · 도장 검사 기록</span><span>이전 판과 검토 기록은 보존됩니다.</span></footer>
+  </div>
+{% endblock %}

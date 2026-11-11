@@ -1,0 +1,5 @@
+# E01 Local × 3 사일로 — --set local_silo=<s1|s2|s3> seed=<0|1|2>. 라운드 = 1 epoch(에포크마다 체크포인트 · val 감시).
+arm: local
+budget:
+  local_epochs: 1
+  rounds: 100

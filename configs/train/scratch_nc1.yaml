@@ -1,0 +1,7 @@
+# 단일 클래스 — 스크래치(AI Hub 302) vs 정상(101). 실험 설정(smoke · e01) 뒤에 합친다(구현 규약).
+# 서브셋의 클래스 매핑에서 302 만 det_index 0 으로 남기고, 다른 결함 클래스 상자가 있는 이미지는 통째로 뺀다.
+# 정상 이미지는 그대로 쓴다(사일로 train 정상 비율 상한 data.max_normal_fraction 은 base 값).
+model:
+  nc: 1
+data:
+  det_classes: [302]

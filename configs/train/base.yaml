@@ -1,0 +1,73 @@
+# 모듈 공통 학습 설정 (자체 학습 루프 레시피 — 구현 규약)
+# 확정 하이퍼파라미터는 이 파일에만 둔다. 데이터 경로 · 작업 폴더 · 승인 파일은 CLI 인자로만 받는다.
+schema_version: 1
+experiment: UNSET
+arm: pooled            # local | pooled | fedavg
+local_silo: null       # arm=local 일 때 s1 | s2 | s3
+seed: 0                # 반복 시드 {0, 1, 2}
+
+model:
+  arch: yolo11n        # yolo11n(주 후보) | yolo26n(export 꼴 확정 전 smoke 전용)
+  nc: 8
+  imgsz: [640, 640]    # [W, H], 32 배수, 레터박스
+  init: random         # random | file(승인 파일 뒤 사전학습 가중치)
+  init_file_sha256: null
+
+budget:
+  local_epochs: 1      # E
+  rounds: 10           # R
+  batch_size: 16
+
+optim:                 # SGD, 비교군 · 후보 공통
+  lr0: 0.01
+  lrf: 0.01            # cosine 하한 = lr0 * lrf
+  momentum: 0.937
+  nesterov: true
+  weight_decay: 0.0005 # BN 가중치 · bias 는 0
+  warmup_epochs: 1.0   # 전역 epoch 단위 선형 warmup
+  warmup_start_factor: 0.1
+  grad_clip: 10.0
+
+loss:                  # ultralytics 손실 가중
+  box: 7.5
+  cls: 0.5
+  dfl: 1.5
+
+augment:               # train 에만. mosaic · mixup · EMA 없음
+  hflip: 0.5
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  scale_min: 0.75
+  scale_max: 1.25
+
+eval:
+  every_rounds: 1
+  conf_eval: 0.001     # mAP 용 평가 모드
+  nms_iou: 0.7
+  max_det_eval: 300
+  conf_deploy: 0.25    # 운영점 τ(평가 계약 provisional)
+  max_det_deploy: 100
+  match_iou: 0.5
+
+data:
+  scheme: noniid       # iid | noniid
+  silos: [s1, s2, s3]
+  max_normal_fraction: 0.30   # 사일로 train 안 정상(101) 비율 상한(provisional)
+
+fl:
+  round_timeout_s: 86400      # Flower Strategy.start 기본 3600 을 덮어씀
+  ray_object_store_mb: 256
+  memory_limit_gib: 4.0       # 순차 3 클라이언트 · 자원 1 메모리 상한 시험 기준
+
+io:
+  checkpoint_every_rounds: 1
+  publish_retries: 5
+  publish_backoff_s: 2.0
+
+runtime:
+  device: auto         # auto | cpu | mps | cuda
+  amp: false
+  num_workers: 0
+  deterministic: true
+  nan_patience: 3      # 비유한 손실 연속 step 수 → aborted_safety

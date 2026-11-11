@@ -1,0 +1,746 @@
+{
+  "$defs": {
+    "Capture": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9._-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block Id"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "frame_index": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Index"
+        },
+        "media_ref": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Media Ref"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9._-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "source": {
+          "enum": [
+            "phone_camera_airborne",
+            "phone_camera_handheld",
+            "file_replay",
+            "synthetic",
+            "phone_camera",
+            "drone_stream"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Ref"
+        },
+        "zone_id": {
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "title": "Zone Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "captured_at",
+        "source",
+        "zone_id"
+      ],
+      "title": "Capture",
+      "type": "object"
+    },
+    "Delivery": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "realtime",
+                "post_landing_sync"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "sent_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sent At"
+        }
+      },
+      "required": [
+        "attempt"
+      ],
+      "title": "Delivery",
+      "type": "object"
+    },
+    "Detection": {
+      "additionalProperties": false,
+      "properties": {
+        "bbox_xywh": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Bbox Xywh",
+          "type": "array"
+        },
+        "category_id": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Category Id",
+          "type": "integer"
+        },
+        "class_index": {
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Class Index",
+          "type": "integer"
+        },
+        "score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "class_index",
+        "category_id",
+        "score",
+        "bbox_xywh"
+      ],
+      "title": "Detection",
+      "type": "object"
+    },
+    "Device": {
+      "additionalProperties": false,
+      "properties": {
+        "app_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "App Version"
+        },
+        "device_id": {
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "title": "Device Id",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "title": "Device",
+      "type": "object"
+    },
+    "DeviceTimings": {
+      "additionalProperties": false,
+      "properties": {
+        "decode": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decode"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "postprocess": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Postprocess"
+        },
+        "preprocess": {
+          "anyOf": [
+            {
+              "maximum": 1000000000.0,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preprocess"
+        }
+      },
+      "title": "DeviceTimings",
+      "type": "object"
+    },
+    "Hold": {
+      "additionalProperties": false,
+      "properties": {
+        "flag": {
+          "title": "Flag",
+          "type": "boolean"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "blur",
+              "occlusion",
+              "low_light",
+              "low_confidence",
+              "stream_lost",
+              "other"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "flag"
+      ],
+      "title": "Hold",
+      "type": "object"
+    },
+    "ImageRef": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "content_type": {
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ],
+          "title": "Content Type",
+          "type": "string"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "Height",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sha256",
+        "width",
+        "height",
+        "content_type",
+        "bytes"
+      ],
+      "title": "ImageRef",
+      "type": "object"
+    },
+    "Measurement": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "enum": [
+            "full",
+            "roi",
+            "metadata"
+          ],
+          "title": "Condition",
+          "type": "string"
+        },
+        "repeat": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Repeat",
+          "type": "integer"
+        },
+        "session_id": {
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "condition",
+        "repeat"
+      ],
+      "title": "Measurement",
+      "type": "object"
+    },
+    "ModelRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Artifact Sha256",
+          "type": "string"
+        },
+        "class_map_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Class Map Version",
+          "type": "string"
+        },
+        "delegate": {
+          "enum": [
+            "nnapi",
+            "gpu",
+            "cpu",
+            "other"
+          ],
+          "title": "Delegate",
+          "type": "string"
+        },
+        "input_size": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 100000,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 100000,
+              "type": "integer"
+            }
+          ],
+          "title": "Input Size",
+          "type": "array"
+        },
+        "model_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model Version",
+          "type": "string"
+        },
+        "precision": {
+          "enum": [
+            "fp32",
+            "fp16",
+            "int8"
+          ],
+          "title": "Precision",
+          "type": "string"
+        },
+        "runtime": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Runtime",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "model_version",
+        "artifact_sha256",
+        "precision",
+        "input_size",
+        "runtime",
+        "delegate",
+        "class_map_version"
+      ],
+      "title": "ModelRef",
+      "type": "object"
+    },
+    "Postprocess": {
+      "additionalProperties": false,
+      "properties": {
+        "max_det": {
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Max Det",
+          "type": "integer"
+        },
+        "nms_iou": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Nms Iou",
+          "type": "number"
+        },
+        "score_threshold": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Score Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "score_threshold",
+        "nms_iou",
+        "max_det"
+      ],
+      "title": "Postprocess",
+      "type": "object"
+    },
+    "Site": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "default": "virtual",
+          "enum": [
+            "virtual",
+            "real"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "site_id": {
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "title": "Site Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "title": "Site",
+      "type": "object"
+    },
+    "Transfer": {
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "enum": [
+            "full",
+            "roi",
+            "metadata"
+          ],
+          "title": "Policy",
+          "type": "string"
+        },
+        "uploads": {
+          "items": {
+            "$ref": "#/$defs/Upload"
+          },
+          "title": "Uploads",
+          "type": "array"
+        }
+      },
+      "required": [
+        "policy"
+      ],
+      "title": "Transfer",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "crop_xywh": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Crop Xywh"
+        },
+        "detection_index": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detection Index"
+        },
+        "role": {
+          "enum": [
+            "full",
+            "roi"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "sha256",
+        "bytes"
+      ],
+      "title": "Upload",
+      "type": "object"
+    }
+  },
+  "$id": "nova508.inspection_event.v0",
+  "additionalProperties": false,
+  "properties": {
+    "capture": {
+      "$ref": "#/$defs/Capture"
+    },
+    "data_origin": {
+      "enum": [
+        "synthetic",
+        "aihub_71447",
+        "own_capture"
+      ],
+      "title": "Data Origin",
+      "type": "string"
+    },
+    "delivery": {
+      "$ref": "#/$defs/Delivery"
+    },
+    "detections": {
+      "items": {
+        "$ref": "#/$defs/Detection"
+      },
+      "title": "Detections",
+      "type": "array"
+    },
+    "device": {
+      "$ref": "#/$defs/Device"
+    },
+    "device_timings_ms": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeviceTimings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "hold": {
+      "$ref": "#/$defs/Hold"
+    },
+    "image": {
+      "$ref": "#/$defs/ImageRef"
+    },
+    "measurement": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Measurement"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "model": {
+      "$ref": "#/$defs/ModelRef"
+    },
+    "postprocess": {
+      "$ref": "#/$defs/Postprocess"
+    },
+    "schema_version": {
+      "const": "nova508.inspection_event.v0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "site": {
+      "$ref": "#/$defs/Site"
+    },
+    "transfer": {
+      "$ref": "#/$defs/Transfer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "data_origin",
+    "site",
+    "device",
+    "capture",
+    "image",
+    "model",
+    "postprocess",
+    "detections",
+    "hold",
+    "transfer",
+    "delivery"
+  ],
+  "title": "InspectionEvent",
+  "type": "object"
+}

@@ -1,0 +1,4 @@
+notify_mode: dry_run
+notify_adapter: webhook
+notify_allowed_origins: [synthetic]
+notify_allow_attachments: false

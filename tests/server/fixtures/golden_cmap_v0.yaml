@@ -1,0 +1,15 @@
+# 시험 전용 — 학습 의 configs/train/golden_detections_v0.json 이 쓰는 golden-cmap-v0 를 데이터 의 클래스 맵 형식
+# (data/class_map_v0.yaml: aihub_id · det_index · name_ko …) 으로 옮긴 합성 사본. det_index → aihub_id 는
+# golden 파일 case 의 det_aihub_ids 와 같다. 실제 계약 맵(aihub71447-cmap-v0) 이 아니다.
+class_map_version: golden-cmap-v0
+synthetic: true
+supercategory: 선박도장
+classes:
+  - {aihub_id: 202, name_ko: 흐름, group_ko: 도장불량, label_kind: polygon, det_index: 0}
+  - {aihub_id: 203, name_ko: 도막분리, group_ko: 도장불량, label_kind: polygon, det_index: 1}
+  - {aihub_id: 204, name_ko: 핀홀, group_ko: 도장불량, label_kind: polygon, det_index: 2}
+  - {aihub_id: 205, name_ko: 균열, group_ko: 도장불량, label_kind: polygon, det_index: 3}
+  - {aihub_id: 206, name_ko: 부풀음, group_ko: 도장불량, label_kind: polygon, det_index: 4}
+  - {aihub_id: 301, name_ko: 용접손상, group_ko: 도막손상, label_kind: polygon, det_index: 5}
+  - {aihub_id: 302, name_ko: 스크래치, group_ko: 도막손상, label_kind: polygon, det_index: 6}
+  - {aihub_id: 303, name_ko: 도막떨어짐, group_ko: 도막손상, label_kind: polygon, det_index: 7}

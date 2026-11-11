@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}운영{% endblock %}
+{% block main %}
+<h1>운영</h1>
+
+<h2>Discord 전달 설정</h2>
+<p>요청 모드 <strong>{{ notify_requested_mode }}</strong> · 유효 모드 <strong>{{ notify_effective_mode }}</strong> · 첨부 없음 · 전송 출처 합성만</p>
+{% if notify_warnings %}
+<div class="notice notice-error" role="alert"><strong>실전송 차단 — dry-run 유지</strong>
+<ul>{% for warning in notify_warnings %}<li>{{ warning }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if notify_worker_error %}<p class="notice notice-error" role="alert">알림 저장소 오류 — 운영자 확인 필요. 전달 대기는 보존된다.</p>{% endif %}
+
+<h2>동기화 충돌</h2>
+{% if conflicts %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">수신(서버, UTC)</th><th scope="col">event_id</th><th scope="col">기기</th><th scope="col">저장본 해시</th><th scope="col">받은 해시</th></tr></thead>
+  <tbody>
+  {% for c in conflicts %}
+    <tr><td>{{ c.received_at | utc }}</td><td><a href="/events/{{ c.event_id }}">{{ c.event_id }}</a></td><td>{{ c.device_id }}</td><td><code>{{ c.stored_sha256[:12] }}</code></td><td><code>{{ c.received_sha256[:12] }}</code></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">동기화 충돌 없음</p>{% endif %}
+
+<h2>알림 전달 상태</h2>
+{% include "_notifications.html" %}
+
+<h2>측정 세션</h2>
+{% if sessions %}
+<ul>{% for s in sessions %}<li><code>{{ s }}</code> · <a href="/api/v1/measure/sessions/{{ s }}">원자료 내보내기(JSON)</a></li>{% endfor %}</ul>
+{% else %}<p class="muted">측정 세션 없음 — 이벤트 본문 measurement.session_id · blob 업로드 X-Nova508-Session 헤더로 묶인다.</p>{% endif %}
+
+<h2>최근 수신 요청(원장)</h2>
+{% if requests %}
+<div class="table-wrap">
+<table>
+  <caption>논리 payload 바이트 = 앱이 읽은 HTTP 요청 본문 길이(헤더 · TCP · 무선 오버헤드 제외)</caption>
+  <thead><tr><th scope="col">수신(서버, UTC)</th><th scope="col">경로</th><th scope="col">결과</th><th scope="col">HTTP</th><th scope="col">논리 payload 바이트</th><th scope="col">세션</th></tr></thead>
+  <tbody>
+  {% for q in requests %}
+    <tr><td>{{ q.received_at | utc }}</td><td>{{ q.route }}</td><td>{{ q.result }}</td><td>{{ q.http_status }}</td><td>{{ q.logical_payload_bytes }}</td><td>{{ q.session_id or "—" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">수신 요청 없음</p>{% endif %}
+{% endblock %}

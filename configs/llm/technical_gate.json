@@ -1,0 +1,21 @@
+{
+  "schema_version": "nova508.llm.technical-gate.v1",
+  "generation_candidates": ["vl2b", "text17b"],
+  "embedding": "embedding06b",
+  "formal_sft": false,
+  "seed": 0,
+  "optimizer_steps": 2,
+  "maximum_training_tokens": 512,
+  "maximum_context_tokens": 2048,
+  "maximum_new_tokens": 256,
+  "lora_rank": 16,
+  "lora_alpha": 32,
+  "maximum_gpu_seconds_per_candidate": 900,
+  "maximum_gpu_memory_gib": 25,
+  "enable_thinking": false,
+  "quantization": "Q4_K_M",
+  "android_abis": ["arm64-v8a"],
+  "quality_selection": "only_after_both_candidates_sft_merge_q4_android_results",
+  "official_gguf": "not_requested",
+  "mnn": "not_selected"
+}

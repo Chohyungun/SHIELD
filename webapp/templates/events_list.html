@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}검사 이벤트{% endblock %}
+{% block main %}
+<div class="page-heading"><div><p class="eyebrow">검사 관리</p><h1>검사 기록</h1><p>촬영 자료와 검출 결과를 확인하고 보고서를 검토합니다.</p></div><div class="page-total"><strong>{{ total }}</strong>건</div></div>
+
+<nav class="list-queues" aria-label="검사 작업별 보기"><a href="/" {% if not filtered %}aria-current="page"{% endif %}>전체 기록</a><a href="/?review_status=draft" {% if filters.review_status == 'draft' %}aria-current="page"{% endif %}>검토 대기</a><a href="/?review_status=retake_requested" {% if filters.review_status == 'retake_requested' %}aria-current="page"{% endif %}>재촬영 요청</a><a href="/?hold=true" {% if filters.hold == 'true' %}aria-current="page"{% endif %}>판독 보류</a></nav>
+<form class="filters" method="get" action="/" aria-label="이벤트 필터">
+  <label>현장 <input name="site_id" value="{{ filters.site_id }}" size="10"></label>
+  <label>결함 번호 <input name="class_index" value="{{ filters.class_index }}" size="3" inputmode="numeric"></label>
+  <label>판독 보류
+    <select name="hold">
+      <option value="" {% if not filters.hold %}selected{% endif %}>전체</option>
+      <option value="true" {% if filters.hold == "true" %}selected{% endif %}>보류만</option>
+      <option value="false" {% if filters.hold == "false" %}selected{% endif %}>보류 아님</option>
+    </select>
+  </label>
+  <label>보고서
+    <select name="review_status">
+      <option value="">전체</option>
+      {% for k in ["pending", "draft", "approved", "rejected", "retake_requested", "failed"] %}
+      <option value="{{ k }}" {% if filters.review_status == k %}selected{% endif %}>{{ REPORT_STATUS_KO[k] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>모델
+    <select name="model_status">
+      <option value="">전체</option>
+      <option value="current" {% if filters.model_status == "current" %}selected{% endif %}>현재 모델</option>
+      <option value="stale" {% if filters.model_status == "stale" %}selected{% endif %}>이전 모델</option>
+    </select>
+  </label>
+  <button type="submit">적용</button>
+  {% if filtered %}<a href="/">필터 해제</a>{% endif %}
+</form>
+
+<div class="refresh" data-refresh-seconds="{{ refresh_seconds }}">
+  <span id="refresh-status" data-refresh-state="idle" role="status">
+    {% if refresh_seconds %}{{ refresh_seconds }}초마다 자동 갱신{% else %}자동 갱신 꺼짐{% endif %}
+  </span>
+  <button type="button" id="refresh-now">{{ icon('refresh',14) }}지금 갱신</button>
+</div>
+
+{# 빈 상태에서도 갱신 대상(#events-table) 을 늘 둔다 — 새 이벤트가 오면 자동 갱신 · 지금 갱신이 바꾼다(1024d I2) #}
+{% include "_events_table.html" %}
+{% endblock %}

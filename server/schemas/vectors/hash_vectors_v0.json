@@ -1,0 +1,312 @@
+{
+  "about": "body_sha256 시험 벡터 v0 — 구현 규약 ops 를 base 에 차례로 적용한 원문의 해시가 base 와 같으면 duplicate, 다르면 conflict. 해시는 서버만 계산한다.",
+  "base": {
+    "schema_version": "nova508.inspection_event.v0",
+    "event_id": "0f6b1c2e-6a8e-4d0a-9c1b-2f3e4d5a6b7c",
+    "data_origin": "synthetic",
+    "site": {
+      "site_id": "silo-1",
+      "kind": "virtual"
+    },
+    "device": {
+      "device_id": "dev-7c1e9a",
+      "model": null,
+      "app_version": "0.1.0"
+    },
+    "capture": {
+      "captured_at": "2026-11-20T14:03:12.481+09:00",
+      "source": "synthetic",
+      "project_id": null,
+      "block_id": "B12",
+      "zone_id": "B12-Z03",
+      "frame_index": 1840,
+      "media_ref": "synth-session-01",
+      "source_ref": "synth-0042"
+    },
+    "image": {
+      "sha256": "0a66c71e72340e4830ea5564efcd745663641108332782af72e9cdb00b5c40a5",
+      "width": 4032,
+      "height": 1816,
+      "content_type": "image/jpeg",
+      "bytes": 2143551
+    },
+    "model": {
+      "model_id": "det-synth",
+      "model_version": "0.0.0-rand",
+      "artifact_sha256": "5b794a86a5d8753f4ecdd0f13959b90534713eae0998352ee383f60bb712927f",
+      "precision": "fp32",
+      "input_size": [
+        640,
+        640
+      ],
+      "runtime": "none",
+      "delegate": "cpu",
+      "class_map_version": "synth-cmap-0"
+    },
+    "postprocess": {
+      "score_threshold": 0.25,
+      "nms_iou": 0.7,
+      "max_det": 100
+    },
+    "detections": [
+      {
+        "class_index": 3,
+        "category_id": 9003,
+        "score": 0.873,
+        "bbox_xywh": [
+          1210.0,
+          640.5,
+          180.0,
+          96.0
+        ]
+      },
+      {
+        "class_index": 5,
+        "category_id": 9005,
+        "score": 0.41,
+        "bbox_xywh": [
+          2400.25,
+          1100.0,
+          64.0,
+          40.0
+        ]
+      }
+    ],
+    "hold": {
+      "flag": false,
+      "reasons": []
+    },
+    "transfer": {
+      "policy": "metadata",
+      "uploads": []
+    },
+    "device_timings_ms": null,
+    "measurement": null,
+    "delivery": {
+      "attempt": 1,
+      "sent_at": "2026-11-20T14:03:12.990+09:00"
+    }
+  },
+  "base_body_sha256": "b2eeb381a55ab533708f1de89f2883b629756985515c773cd07d6518b4cabae5",
+  "cases": [
+    {
+      "name": "same_instant_utc_z",
+      "ops": [
+        {
+          "op": "set",
+          "path": "capture.captured_at",
+          "value": "2026-11-20T05:03:12.481Z"
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "same_instant_plus01",
+      "ops": [
+        {
+          "op": "set",
+          "path": "capture.captured_at",
+          "value": "2026-11-20T06:03:12.481+01:00"
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "int_vs_float_coords",
+      "ops": [
+        {
+          "op": "set",
+          "path": "detections.0.bbox_xywh",
+          "value": [
+            1210,
+            640.5,
+            180,
+            96
+          ]
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "key_order_whitespace",
+      "ops": [
+        {
+          "op": "reformat"
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "optional_null_vs_missing",
+      "ops": [
+        {
+          "op": "drop",
+          "path": "device_timings_ms"
+        },
+        {
+          "op": "drop",
+          "path": "capture.project_id"
+        },
+        {
+          "op": "drop",
+          "path": "measurement"
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "delivery_only",
+      "ops": [
+        {
+          "op": "set",
+          "path": "delivery",
+          "value": {
+            "attempt": 5,
+            "sent_at": "2026-11-20T15:00:00.000+09:00"
+          }
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "delivery_mode_only",
+      "ops": [
+        {
+          "op": "set",
+          "path": "delivery.mode",
+          "value": "post_landing_sync"
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "source_changed",
+      "ops": [
+        {
+          "op": "set",
+          "path": "capture.source",
+          "value": "phone_camera_handheld"
+        }
+      ],
+      "expect": "conflict"
+    },
+    {
+      "name": "score_rounds_same_up",
+      "ops": [
+        {
+          "op": "set",
+          "path": "detections.0.score",
+          "value": 0.8730004
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "score_rounds_same_down",
+      "ops": [
+        {
+          "op": "set",
+          "path": "detections.0.score",
+          "value": 0.8729996
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "coord_rounds_same",
+      "ops": [
+        {
+          "op": "set",
+          "path": "detections.0.bbox_xywh",
+          "value": [
+            1210.0,
+            640.5004,
+            180.0,
+            96.0
+          ]
+        }
+      ],
+      "expect": "duplicate"
+    },
+    {
+      "name": "score_6th_digit",
+      "ops": [
+        {
+          "op": "set",
+          "path": "detections.0.score",
+          "value": 0.873001
+        }
+      ],
+      "expect": "conflict"
+    },
+    {
+      "name": "coord_3rd_digit",
+      "ops": [
+        {
+          "op": "set",
+          "path": "detections.0.bbox_xywh",
+          "value": [
+            1210.0,
+            640.501,
+            180.0,
+            96.0
+          ]
+        }
+      ],
+      "expect": "conflict"
+    },
+    {
+      "name": "zone_changed",
+      "ops": [
+        {
+          "op": "set",
+          "path": "capture.zone_id",
+          "value": "B12-Z04"
+        }
+      ],
+      "expect": "conflict"
+    },
+    {
+      "name": "hold_changed",
+      "ops": [
+        {
+          "op": "set",
+          "path": "hold",
+          "value": {
+            "flag": true,
+            "reasons": [
+              "blur"
+            ]
+          }
+        }
+      ],
+      "expect": "conflict"
+    },
+    {
+      "name": "measurement_added",
+      "ops": [
+        {
+          "op": "set",
+          "path": "measurement",
+          "value": {
+            "session_id": "e06-s1",
+            "condition": "metadata",
+            "repeat": 1
+          }
+        }
+      ],
+      "expect": "conflict"
+    },
+    {
+      "name": "instant_differs_1ms",
+      "ops": [
+        {
+          "op": "set",
+          "path": "capture.captured_at",
+          "value": "2026-11-20T14:03:12.482+09:00"
+        }
+      ],
+      "expect": "conflict"
+    }
+  ]
+}

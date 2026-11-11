@@ -1,0 +1,8 @@
+# 라벨 단계 감사 기본값 — 모두 제안값(provisional). 바꾸면 회차 기록(라벨 감사 규칙).
+bbox_env_tol_px: 1.0          # 선언 bbox 와 다각형 외접의 성분별 허용 차(공개 샘플에서 0.1 px 차 관측)
+area_rel_tol: 0.01            # 선언 area 와 shoelace 면적의 상대 허용 차
+oob_clip_tol_px: 2.0          # 이미지 밖 · 음수 좌표를 잘라내고 쓰는 한계. 넘으면 격리
+min_polygon_points: 3
+parse_failure_rate_max: 0.001 # 넘으면 분할 단계가 parse_failure_rate 승인을 요구
+class_quarantine_rate_warn: 0.05
+same_second_min: 3            # 같은 초에 찍힌 이미지가 이 수 이상이면 A11 군집으로 센다

@@ -1,0 +1,19 @@
+# E01 YOLO26n — 게이트 Important 3: export 출력 꼴을 모바일 와의 export smoke 로 확정하기 전에는 E01 학습에 넣지 않는다.
+# 실데이터(승인 경로)에서는 model.export_shape_confirmed 가 true 가 아니면 실행이 거부된다(training/run.py).
+# 확정 기록(모바일 의 export smoke 보고 경로 · sha256)이 생긴 뒤 검토 책임자 승인으로만 true 로 바꾼다. 합성 smoke 는 지금도 된다.
+# 레시피 · 예산은 YOLO11n 과 같다(후보 비교 공정성).
+experiment: E01
+arm: pooled
+seed: 0
+model:
+  arch: yolo26n
+  init: file
+  init_file_sha256: null  # approvals/pretrained_yolo26n.md 발급 뒤
+  export_shape_confirmed: false
+budget:
+  local_epochs: 1
+  rounds: 30
+  batch_size: 16
+runtime:
+  device: cuda
+  num_workers: 4

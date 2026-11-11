@@ -1,0 +1,25 @@
+# 1단계 tiny 대역 변환 설정(랜덤 초기화 · 합성 보정 — 정확도 · 폰 성능 주장 아님).
+config_version: 1
+stem: tiny
+model:
+  kind: tiny              # tiny | ultralytics
+  arch: tiny
+  nc: 8
+  seed: 0
+  run_id: synth0          # 원천 학습 run 자리(대역은 합성 표기)
+  model_version: 0.0.0-synth
+  class_map_version: synth-cmap-0   # 서버 합성 맵과 같은 이름(게이트 X1: 문자열)
+contract_version: nova508.model_io/v0
+imgsz: [64, 96]           # [H, W]
+opset: 17
+precisions: [fp32, fp16, int8]
+quant_type: per-channel
+calibration: {source: synthetic, n: 8, seed: 5}
+compare: {kinds: [noise, pattern, edge], n: 4, seed: 1}
+output:
+  kind: raw               # raw [1, 4+nc, A] | e2e [1, K, 6]
+  box_format: cxcywh
+  coords: input_pixels    # 입력·출력 계약이 정규화 좌표를 쓰면 normalized
+  score: sigmoid
+preprocess: {color: RGB, range: [0.0, 1.0], letterbox_pad: 114, resize: bilinear}
+thresholds: {score: 0.25, iou: 0.7, max_det: 100, status: provisional}  # B 7-3 배포 모드 제안값

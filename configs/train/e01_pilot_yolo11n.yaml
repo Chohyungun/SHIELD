@@ -1,0 +1,18 @@
+# [대체됨 2026-11-02 → e01_v1.yaml + e01_{local,pooled,fedavg}.yaml] E01 배포 파일럿 — YOLO11n(주 후보, 구현 규약). base.yaml 뒤에 합친다.
+# 레시피(optim · augment · loss · eval)는 base.yaml 그대로다(게이트 Important 1 — 차이표는 구현 규약).
+# 예산 · 장치 값은 [제안]이고 검토 책임자이 E01 지시에서 확정한다. 사일로 val 만 쓴다(test · 공통 보류 접근 0 —
+# evaluate.open_eval_set 이 experiment E01 을 거부).
+experiment: E01
+arm: pooled
+seed: 0
+model:
+  arch: yolo11n
+  init: file              # 공개 COCO 사전학습 가중치(승인 조건). 백본 · 넥만 이식, nc=8 head 는 같은 시드로 새로
+  init_file_sha256: null  # approvals/pretrained_yolo11n.md 발급 뒤 그 sha256 을 적는다. 비어 있으면 설정 로드가 거부된다
+budget:
+  local_epochs: 1         # Pooled 의 "라운드" = 평가 · 체크포인트 단위(E epoch)
+  rounds: 30              # [제안] 전역 30 epoch
+  batch_size: 16
+runtime:
+  device: cuda            # GPU 가 없으면 CPU 로 조용히 넘어가지 않고 실패
+  num_workers: 4          # 표본 시드가 키에 들어 있어 worker 수와 무관하게 같은 증강(test_train_data)

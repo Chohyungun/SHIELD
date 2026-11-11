@@ -1,0 +1,21 @@
+{% if notifications %}
+<div class="table-wrap">
+<table>
+  <caption>알림 ID로 중복을 확인한다. dry-run 기록은 전송 성공이 아니다. 시각은 서버 UTC.</caption>
+  <thead><tr><th scope="col">알림</th><th scope="col">결과</th><th scope="col">시도 / HTTP</th><th scope="col">최근 시도</th><th scope="col">다음 시도</th><th scope="col">성공 시각</th><th scope="col">조치</th></tr></thead>
+  <tbody>
+  {% for n in notifications %}
+    <tr data-delivery-status="{{ n.status }}">
+      <td>{{ n.kind }}:{{ n.notif_id }} · {{ n.rule_id }}<br><a href="/events/{{ n.event_id }}">이벤트 상세</a> · {{ n.delivery_mode }}</td>
+      <td>{{ n.status_text }}<br>{{ n.error_text }}</td>
+      <td>{{ n.attempt_count }} / {{ n.last_status_code if n.last_status_code is not none else "—" }}</td>
+      <td>{{ n.last_attempt_at | utc }}</td><td>{{ n.next_attempt_at | utc }}</td><td>{{ n.sent_at | utc }}</td>
+      <td>{% if n.status == "failed" and n.delivery_mode == "live" and notify_effective_mode == "live" %}
+        <form method="post" action="/ops/notifications/{{ n.kind }}/{{ n.notif_id }}/resume"><button type="submit">설정 수정 후 재개</button></form>
+      {% elif n.status in ("failed", "blocked") %}운영자 확인 필요{% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">알림 기록 없음 — 규칙 · 억제 창 기본값은 provisional 이다.</p>{% endif %}

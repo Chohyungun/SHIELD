@@ -1,0 +1,484 @@
+{
+  "model_io_version": "nova508.model_io/v0",
+  "synthetic": true,
+  "description": "손으로 정한 NMS 뒤 모델 출력 → 경계 어댑터 결과. 실데이터 · 실모델 출력 아님",
+  "model_output_columns": [
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "score",
+    "det_index"
+  ],
+  "model_output_coordinates": "letterbox input pixels",
+  "cases": [
+    {
+      "name": "wide_4032x1816_square640",
+      "note": "가로 2.2:1 원본, 정사각 입력. 동점 정렬 · 원본 밖 자름 · 패딩 안 상자 버림을 포함",
+      "image_wh": [
+        4032,
+        1816
+      ],
+      "input_wh": [
+        640,
+        640
+      ],
+      "model_output_input_xyxy": [
+        [
+          100.0,
+          200.0,
+          160.0,
+          240.0,
+          0.9,
+          3
+        ],
+        [
+          300.5,
+          250.3,
+          340.0,
+          300.0,
+          0.75,
+          0
+        ],
+        [
+          10.0,
+          300.0,
+          30.0,
+          320.0,
+          0.6,
+          2
+        ],
+        [
+          50.0,
+          300.0,
+          70.0,
+          320.0,
+          0.6,
+          2
+        ],
+        [
+          5.0,
+          400.0,
+          25.0,
+          420.0,
+          0.6,
+          1
+        ],
+        [
+          600.0,
+          170.0,
+          650.0,
+          190.0,
+          0.5,
+          7
+        ],
+        [
+          100.0,
+          10.0,
+          120.0,
+          30.0,
+          0.4,
+          5
+        ]
+      ],
+      "identifiers": {
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2"
+      },
+      "class_map_version": "golden-cmap-v0",
+      "det_aihub_ids": [
+        202,
+        203,
+        204,
+        205,
+        206,
+        301,
+        302,
+        303
+      ],
+      "postprocess": {
+        "mode": "deploy",
+        "conf": 0.25,
+        "iou": 0.7,
+        "max_det": 100
+      },
+      "precision": "fp32",
+      "expected_record": {
+        "model_io_version": "nova508.model_io/v0",
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2",
+        "class_map_version": "golden-cmap-v0",
+        "precision": "fp32",
+        "image_wh": [
+          4032,
+          1816
+        ],
+        "input_wh": [
+          640,
+          640
+        ],
+        "letterbox": {
+          "r": 0.15873016,
+          "new_w": 640,
+          "new_h": 288,
+          "pad_x": 0,
+          "pad_y": 176
+        },
+        "postprocess": {
+          "mode": "deploy",
+          "conf": 0.25,
+          "iou": 0.7,
+          "max_det": 100
+        },
+        "detections": [
+          {
+            "det_index": 3,
+            "aihub_id": 205,
+            "score": 0.9,
+            "bbox_xywh": [
+              630.0,
+              151.333,
+              378.0,
+              252.222
+            ]
+          },
+          {
+            "det_index": 0,
+            "aihub_id": 202,
+            "score": 0.75,
+            "bbox_xywh": [
+              1893.15,
+              468.503,
+              248.85,
+              313.386
+            ]
+          },
+          {
+            "det_index": 1,
+            "aihub_id": 203,
+            "score": 0.6,
+            "bbox_xywh": [
+              31.5,
+              1412.444,
+              126.0,
+              126.111
+            ]
+          },
+          {
+            "det_index": 2,
+            "aihub_id": 204,
+            "score": 0.6,
+            "bbox_xywh": [
+              63.0,
+              781.889,
+              126.0,
+              126.111
+            ]
+          },
+          {
+            "det_index": 2,
+            "aihub_id": 204,
+            "score": 0.6,
+            "bbox_xywh": [
+              315.0,
+              781.889,
+              126.0,
+              126.111
+            ]
+          },
+          {
+            "det_index": 7,
+            "aihub_id": 303,
+            "score": 0.5,
+            "bbox_xywh": [
+              3780.0,
+              0.0,
+              252.0,
+              88.278
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "tall_1080x1920_square640",
+      "note": "세로 사진, 좌우 패딩. 왼쪽 패딩에 걸친 상자는 x=0 에서 자름",
+      "image_wh": [
+        1080,
+        1920
+      ],
+      "input_wh": [
+        640,
+        640
+      ],
+      "model_output_input_xyxy": [
+        [
+          200.0,
+          100.0,
+          260.0,
+          180.0,
+          0.88,
+          4
+        ],
+        [
+          150.0,
+          500.0,
+          170.0,
+          560.0,
+          0.31,
+          6
+        ],
+        [
+          130.0,
+          300.0,
+          145.0,
+          320.0,
+          0.27,
+          0
+        ]
+      ],
+      "identifiers": {
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2"
+      },
+      "class_map_version": "golden-cmap-v0",
+      "det_aihub_ids": [
+        202,
+        203,
+        204,
+        205,
+        206,
+        301,
+        302,
+        303
+      ],
+      "postprocess": {
+        "mode": "deploy",
+        "conf": 0.25,
+        "iou": 0.7,
+        "max_det": 100
+      },
+      "precision": "fp32",
+      "expected_record": {
+        "model_io_version": "nova508.model_io/v0",
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2",
+        "class_map_version": "golden-cmap-v0",
+        "precision": "fp32",
+        "image_wh": [
+          1080,
+          1920
+        ],
+        "input_wh": [
+          640,
+          640
+        ],
+        "letterbox": {
+          "r": 0.33333333,
+          "new_w": 360,
+          "new_h": 640,
+          "pad_x": 140,
+          "pad_y": 0
+        },
+        "postprocess": {
+          "mode": "deploy",
+          "conf": 0.25,
+          "iou": 0.7,
+          "max_det": 100
+        },
+        "detections": [
+          {
+            "det_index": 4,
+            "aihub_id": 206,
+            "score": 0.88,
+            "bbox_xywh": [
+              180.0,
+              300.0,
+              180.0,
+              240.0
+            ]
+          },
+          {
+            "det_index": 6,
+            "aihub_id": 302,
+            "score": 0.31,
+            "bbox_xywh": [
+              30.0,
+              1500.0,
+              60.0,
+              180.0
+            ]
+          },
+          {
+            "det_index": 0,
+            "aihub_id": 202,
+            "score": 0.27,
+            "bbox_xywh": [
+              0.0,
+              900.0,
+              15.0,
+              60.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "wide_4032x1816_rect640x320",
+      "note": "직사각 입력(RQ2 후보) — 세로 패딩 16",
+      "image_wh": [
+        4032,
+        1816
+      ],
+      "input_wh": [
+        640,
+        320
+      ],
+      "model_output_input_xyxy": [
+        [
+          320.0,
+          100.0,
+          400.0,
+          150.0,
+          0.7,
+          1
+        ]
+      ],
+      "identifiers": {
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2"
+      },
+      "class_map_version": "golden-cmap-v0",
+      "det_aihub_ids": [
+        202,
+        203,
+        204,
+        205,
+        206,
+        301,
+        302,
+        303
+      ],
+      "postprocess": {
+        "mode": "deploy",
+        "conf": 0.25,
+        "iou": 0.7,
+        "max_det": 100
+      },
+      "precision": "fp32",
+      "expected_record": {
+        "model_io_version": "nova508.model_io/v0",
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2",
+        "class_map_version": "golden-cmap-v0",
+        "precision": "fp32",
+        "image_wh": [
+          4032,
+          1816
+        ],
+        "input_wh": [
+          640,
+          320
+        ],
+        "letterbox": {
+          "r": 0.15873016,
+          "new_w": 640,
+          "new_h": 288,
+          "pad_x": 0,
+          "pad_y": 16
+        },
+        "postprocess": {
+          "mode": "deploy",
+          "conf": 0.25,
+          "iou": 0.7,
+          "max_det": 100
+        },
+        "detections": [
+          {
+            "det_index": 1,
+            "aihub_id": 203,
+            "score": 0.7,
+            "bbox_xywh": [
+              2016.0,
+              529.667,
+              504.0,
+              315.278
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty_4032x1816_square640",
+      "note": "탐지 없음 — detections 는 빈 목록",
+      "image_wh": [
+        4032,
+        1816
+      ],
+      "input_wh": [
+        640,
+        640
+      ],
+      "model_output_input_xyxy": [],
+      "identifiers": {
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2"
+      },
+      "class_map_version": "golden-cmap-v0",
+      "det_aihub_ids": [
+        202,
+        203,
+        204,
+        205,
+        206,
+        301,
+        302,
+        303
+      ],
+      "postprocess": {
+        "mode": "deploy",
+        "conf": 0.25,
+        "iou": 0.7,
+        "max_det": 100
+      },
+      "precision": "fp32",
+      "expected_record": {
+        "model_io_version": "nova508.model_io/v0",
+        "model_id": "yolo11n",
+        "model_version": "golden:v0",
+        "artifact_sha256": "bd1541f58ca5b3847041c9161dc6b6690716ebbc7459c93bf54b257fec9ae5d2",
+        "class_map_version": "golden-cmap-v0",
+        "precision": "fp32",
+        "image_wh": [
+          4032,
+          1816
+        ],
+        "input_wh": [
+          640,
+          640
+        ],
+        "letterbox": {
+          "r": 0.15873016,
+          "new_w": 640,
+          "new_h": 288,
+          "pad_x": 0,
+          "pad_y": 176
+        },
+        "postprocess": {
+          "mode": "deploy",
+          "conf": 0.25,
+          "iou": 0.7,
+          "max_det": 100
+        },
+        "detections": []
+      }
+    }
+  ]
+}

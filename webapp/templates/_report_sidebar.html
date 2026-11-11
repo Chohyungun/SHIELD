@@ -1,0 +1,16 @@
+{% set path = request.url.path %}
+{% set in_report = report_mode is defined or h is defined %}
+<aside class="app-sidebar" aria-label="작업 공간">
+  <p class="nav-label">검사 관리</p>
+  <nav class="app-nav" aria-label="주 메뉴">
+    <a href="/" {% if path == '/' or (ev is defined and not in_report) %}aria-current="page"{% endif %}>{{ icon('records') }}<span>검사 기록</span></a>
+    {% if ev is defined or h is defined %}<a href="/events/{{ ev.event_id if ev is defined else h.event_id }}/report" {% if in_report %}aria-current="page"{% endif %}>{{ icon('report') }}<span>검사 보고서</span></a>{% endif %}
+    <a href="/models" {% if path == '/models' %}aria-current="page"{% endif %}>{{ icon('model') }}<span>모델 관리</span></a>
+    <a href="/ops" {% if path == '/ops' %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>운영 상태</span></a>
+  </nav>
+  {% if report_mode is defined and rep and page_state == 'ready' %}<div class="sidebar-document"><span class="nav-label">현재 보고서</span><strong>{{ ev.capture.zone_id }}</strong><span>NO. {{ '%04d' | format(rep.report_id) }} <span class="nav-divider">/</span> {{ rep.head_revision }}판</span><nav aria-label="보고서 목차"><a href="/events/{{ ev.event_id }}/report#observations">01 <span>검사 결과</span></a><a href="/events/{{ ev.event_id }}/report#checks">02 <span>확인할 사항</span></a><a href="/events/{{ ev.event_id }}/report#causes">03 <span>원인 검토</span></a><a href="/events/{{ ev.event_id }}/report#actions">04 <span>조치 검토</span></a></nav></div>{% endif %}
+  <div class="sidebar-bottom">
+    <details class="deployment-info"><summary>{% if current_model %}현재 배포 모델{% elif model_unknown %}모델 확인 불가{% else %}배포 모델 미지정{% endif %}</summary>{% if current_model %}<p>{{ current_model.model_id }}<br>{{ current_model.model_version }}</p><code>{{ current_model.artifact_sha256[:12] }}</code><p>{{ current_model.set_at | utc }}<br>{{ current_model.set_by }}</p>{% else %}<p>모델 관리에서 배포 상태를 확인하세요.</p>{% endif %}</details>
+    {% if synthetic_only %}<div class="environment-note"><span class="environment-mark"></span>합성 데이터 · 가상 현장<details><summary>자료 범위</summary><p>단일 서버 모사 · 실제 검사 결과 아님</p></details></div>{% endif %}
+  </div>
+</aside>

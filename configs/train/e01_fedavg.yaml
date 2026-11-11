@@ -1,0 +1,5 @@
+# E01 FedAvg — --set seed=<0|1|2>. 라운드 20 · 로컬 5 epoch(E×R = 100, 계약 §4). 라운드마다 전역 가중치 · 라운드 · RNG 저장.
+arm: fedavg
+budget:
+  local_epochs: 5
+  rounds: 20

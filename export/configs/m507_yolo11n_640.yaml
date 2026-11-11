@@ -1,0 +1,26 @@
+# 모듈 중간 과제 단일 클래스 YOLO11n(scratch, 학습된 체크포인트) 640×640 — 1102a 중간발표 예비 측정용(E01 아님).
+# 체크포인트 · 보정 · 대조 이미지 경로와 sha 는 명령 인수로만 준다(저장소에 경로를 남기지 않는다).
+# 실데이터 경로는 configs/local/realdata.yaml(미추적) 의 approved_roots 아래만 허용된다.
+config_version: 1
+stem: m507_yolo11n640
+model:
+  kind: checkpoint        # ultralytics .pt, --checkpoint-sha256 대조 뒤 적재
+  arch: yolo11n
+  nc: 1
+  run_id: m507-e100p30-seed0
+  model_version: 0.1.0-m507
+  class_map_version: m507-scratch-nc1
+contract_version: nova508.model_io/v0
+imgsz: [640, 640]         # [H, W] — M 학습 imgsz 640, 레터박스
+opset: 17
+precisions: [fp32, fp16, int8]
+quant_type: per-channel
+calibration: {source: image_dir, n: 128, seed: 0}   # 평가 계약 v1 §4 D12: train 128장 시드 0
+compare: {kinds: [image_dir], n: 8, seed: 0}         # val 이미지 대조(학습 · 선택 · 보정에 쓰지 않음)
+output:
+  kind: raw
+  box_format: cxcywh
+  coords: normalized      # INT8 점수 보존(스펙 §2-7 3, 구현 규약)
+  score: sigmoid
+preprocess: {color: RGB, range: [0.0, 1.0], letterbox_pad: 114, resize: bilinear, frame: stored_no_exif_rotation}
+thresholds: {score: 0.25, iou: 0.7, max_det: 300, status: e01_contract_v1}  # 평가 계약 v1 §1

@@ -1,0 +1,88 @@
+{
+  "schema_version": "nova508.inspection_event.v0",
+  "event_id": "6f1d2c3b-0000-4000-8000-000000000001",
+  "data_origin": "synthetic",
+  "site": {
+    "site_id": "silo-1",
+    "kind": "virtual"
+  },
+  "device": {
+    "device_id": "dev-golden",
+    "model": null,
+    "app_version": null
+  },
+  "capture": {
+    "captured_at": "2026-11-20T14:00:00.000+09:00",
+    "source": "synthetic",
+    "project_id": null,
+    "block_id": null,
+    "zone_id": "GOLDEN-Z00",
+    "frame_index": 0,
+    "media_ref": null,
+    "source_ref": "golden-0000"
+  },
+  "image": {
+    "sha256": "a743a85f9f4d0ff1df111163f21dcc1f5f03bbc19983fd5f500f06a72abbddb6",
+    "width": 4032,
+    "height": 1816,
+    "content_type": "image/jpeg",
+    "bytes": 1
+  },
+  "model": {
+    "model_id": "det-synth",
+    "model_version": "0.0.0-rand",
+    "artifact_sha256": "5b794a86a5d8753f4ecdd0f13959b90534713eae0998352ee383f60bb712927f",
+    "precision": "fp32",
+    "input_size": [
+      640,
+      640
+    ],
+    "runtime": "none",
+    "delegate": "cpu",
+    "class_map_version": "synth-cmap-0"
+  },
+  "postprocess": {
+    "score_threshold": 0.25,
+    "nms_iou": 0.7,
+    "max_det": 100
+  },
+  "detections": [
+    {
+      "class_index": 2,
+      "category_id": 9002,
+      "score": 0.912,
+      "bbox_xywh": [
+        100.0,
+        200.0,
+        50.0,
+        30.0
+      ]
+    },
+    {
+      "class_index": 6,
+      "category_id": 9006,
+      "score": 0.305,
+      "bbox_xywh": [
+        3900.0,
+        1700.0,
+        132.0,
+        116.0
+      ]
+    }
+  ],
+  "hold": {
+    "flag": false,
+    "reasons": []
+  },
+  "transfer": {
+    "policy": "metadata",
+    "uploads": []
+  },
+  "device_timings_ms": null,
+  "measurement": null,
+  "delivery": {
+    "attempt": 1,
+    "sent_at": "2026-11-20T14:00:00.500+09:00",
+    "mode": null
+  }
+}

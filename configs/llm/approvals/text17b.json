@@ -1,0 +1,78 @@
+{
+  "approved": true,
+  "destination": "colab_only",
+  "files": [
+    {
+      "bytes": 11343,
+      "git_blob_sha1": "6634c8cc3133b3848ec74b9f275acaaa1ea618ab",
+      "path": "LICENSE"
+    },
+    {
+      "bytes": 13963,
+      "git_blob_sha1": "88aaef81cfe31bcdfe47203649a69ff12042826a",
+      "path": "README.md"
+    },
+    {
+      "bytes": 726,
+      "git_blob_sha1": "044a86ecf7cb32238f3fae4184e55d354787edec",
+      "path": "config.json"
+    },
+    {
+      "bytes": 239,
+      "git_blob_sha1": "20a8a9156fc8c3f25295ca067f61fdf120d517c5",
+      "path": "generation_config.json"
+    },
+    {
+      "bytes": 1671853,
+      "git_blob_sha1": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+      "path": "merges.txt"
+    },
+    {
+      "bytes": 3441185608,
+      "git_blob_sha1": "1414f1bda72e17b63551d847c05c68e3396ba717",
+      "path": "model-00001-of-00002.safetensors",
+      "sha256": "169ad53ec313c3a34b06c0809216e4fc072cce444a5d4ff2b59690d064130ed5"
+    },
+    {
+      "bytes": 622329984,
+      "git_blob_sha1": "4aab3b30a4b8c6c1d0437a2576e0bea08507f12c",
+      "path": "model-00002-of-00002.safetensors",
+      "sha256": "912becff8d60672aa8628ef08c05898d9adf17c2ad4ae3caf99b065622fdeff9"
+    },
+    {
+      "bytes": 25605,
+      "git_blob_sha1": "986d7db875b47d21f68530f6baac038f1b297b39",
+      "path": "model.safetensors.index.json"
+    },
+    {
+      "bytes": 11422654,
+      "git_blob_sha1": "cd71f61a15a522601badb3dc960d800d9cb3766c",
+      "path": "tokenizer.json",
+      "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+    },
+    {
+      "bytes": 9732,
+      "git_blob_sha1": "417d038a63fa3de29cfde265caedae14d1a58d92",
+      "path": "tokenizer_config.json"
+    },
+    {
+      "bytes": 2776833,
+      "git_blob_sha1": "4783fe10ac3adce15ac8f358ef5462739852c569",
+      "path": "vocab.json"
+    }
+  ],
+  "gate_sha256": "485d77f43d26a285d8cb2e2275cc1109a41cdb65c6fd5c40c3e7d08affe93377",
+  "license": {
+    "basis": "pinned model LICENSE",
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "source": "https://huggingface.co/Qwen/Qwen3-1.7B/raw/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e/LICENSE",
+    "spdx": "Apache-2.0",
+    "text_file": "licenses/Qwen3-1.7B-LICENSE.txt"
+  },
+  "metadata_sha256": "af3a530cfcb90087b588bd9017365850e2aaf624f976945f89eba94c934ec1f1",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "purpose": "generation_smoke",
+  "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "schema_version": "nova508.llm.download-approval.v1",
+  "total_bytes": 4079448540
+}

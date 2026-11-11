@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}검사 이벤트{% endblock %} · NOVA508 현장 서버</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body class="app-workspace {% block body_class %}{% endblock %}">
+{% from '_icons.html' import icon %}
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="app-header">
+  <a class="app-brand" href="/" aria-label="NOVA508 검사 기록"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 22V4h5l10 18h5V4" stroke="currentColor" stroke-width="3"/></svg><b>NOVA508</b></a>
+  <span class="app-product">도장 검사 관리</span>
+  <span class="app-environment">{% if synthetic_only %}시험 환경{% else %}검사 서버{% endif %}</span>
+</header>
+{% include '_report_sidebar.html' %}
+<main id="main" class="workspace-main" data-state="{{ page_state }}">
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

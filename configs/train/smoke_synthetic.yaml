@@ -1,0 +1,18 @@
+# 합성 smoke 전용(이 Mac). base.yaml 뒤에 합친다. 실데이터 · 성능 주장에 쓰지 않는다.
+experiment: SMOKE
+arm: pooled
+model:
+  imgsz: [64, 64]
+budget:
+  local_epochs: 1
+  rounds: 2
+  batch_size: 4
+optim:
+  warmup_epochs: 0.5
+fl:
+  ray_object_store_mb: 128
+io:
+  publish_retries: 1
+  publish_backoff_s: 0.0
+runtime:
+  device: cpu

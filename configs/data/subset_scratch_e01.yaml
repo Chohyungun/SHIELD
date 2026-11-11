@@ -1,0 +1,10 @@
+# E01 파일럿 서브셋 — 스크래치 과제 보기(구현 규약). 모두 계획값.
+subset_version: a-subset-scratch-v1
+scheme: noniid            # 스크래치 사일로 방식은 검토 책임자 Q6 결정 뒤 바꾼다
+splits: [train, val]      # test · holdout 은 거부(평가 자산 격리)
+det_classes: [302]
+det_train_per_class: 400
+normal_train_count: 150
+normal_val_per_split: 50
+max_per_group: 20
+calib_n: 100

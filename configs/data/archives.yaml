@@ -1,0 +1,17 @@
+# 라벨 · 원천 ZIP 이름 규칙 — 공개 데이터셋 ZIP 이름(공백 꼴) 기준.
+# AI Hub tar 안 경로의 밑줄 꼴(TL_도장_불량_핀홀.zip)은 다른 이름이다. 공백 ↔ 밑줄 치환으로
+# 식별하지 않는다 — 맞지 않는 이름은 unparsed 로 보고한다. 비교는 NFC 정규화 뒤에 한다.
+naming_version: drive-space-v1
+patterns:
+  - '^(?P<prefix>TL|VL|TS|VS)_(?P<group>양품|도장 불량|도막 손상)_(?P<sub>[^_/]+)\.zip$'
+prefixes:
+  TL: {official_split: Training, kind: label}
+  VL: {official_split: Validation, kind: label}
+  TS: {official_split: Training, kind: image}
+  VS: {official_split: Validation, kind: image}
+normal_group: 양품
+normal_class: 101
+parts: [갑판, 기관실, 선미, 선수, 선실, 엔진커버, 외판, 탱크, 파이프, 해치커버]
+defect_groups:
+  도장 불량: {워터스포팅: 201, 흐름: 202, 도막분리: 203, 핀홀: 204, 균열: 205, 부풀음: 206, 이물질포함: 207}
+  도막 손상: {용접손상: 301, 스크래치: 302, 도막떨어짐: 303}

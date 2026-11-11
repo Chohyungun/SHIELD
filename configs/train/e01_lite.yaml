@@ -1,0 +1,13 @@
+# E01-lite(결정 D16 · 실행 조건) — Colab 이 11-04 저녁까지 안 될 때 이 Mac(MPS)에서 도는 축소판.
+# 합치는 순서: base.yaml → e01_v1.yaml → e01_{local|pooled|fedavg}.yaml → e01_lite.yaml
+#              (FedAvg 는 마지막에 e01_lite_fedavg.yaml 을 더한다). Local 은 --set local_silo=<s1|s2|s3>.
+# e01_v1 과 다른 것: 시드 0 하나 · 50 epoch · MPS. 모델 · 초기 가중치 · 레시피 · 평가(계약 v1) · last 보고 ·
+# 체크포인트 보존(매 5 라운드 + 마지막 2)은 같다. 결과는 "E01-lite(시드 1개, 50 epoch, Mac)" 로 표기한다.
+# 입력은 --data ~/nova508_data/subsets/e01_lite/<가져온 서브셋> 과 --approval(승인 설정 파일) — 경로는 CLI 로만.
+seed: 0
+budget:
+  local_epochs: 1   # Local · Pooled: 라운드 = 1 epoch
+  rounds: 50
+runtime:
+  device: mps       # MPS 가 없으면 CPU 로 조용히 넘어가지 않고 실패
+  num_workers: 4

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nova508.c.session_log.v0",
+  "title": "모듈 폰 측정 세션 로그 v0 (header · frames · resources · footer)",
+  "$defs": {
+    "ms": {"type": ["number", "null"], "minimum": 0},
+    "header": {
+      "type": "object",
+      "required": ["schema", "session_id", "created_wall", "config", "app", "device", "model", "runtime",
+                   "input", "conditions", "battery_probe"],
+      "properties": {
+        "schema": {"const": "nova508.c.session_header.v0"},
+        "session_id": {"type": "string", "minLength": 1},
+        "config": {"type": "object", "required": ["mode", "input", "accel"],
+                   "properties": {"mode": {"enum": ["measure", "flight"]},
+                                  "input": {"enum": ["file_video", "file_images", "camera"]},
+                                  "accel": {"enum": ["cpu", "gpu", "npu"]}}},
+        "app": {"type": "object", "required": ["version", "git_commit", "build_type", "debuggable"]},
+        "device": {"type": "object", "required": ["manufacturer", "model", "sdk_int", "is_emulator"]},
+        "model": {"type": "object",
+                  "required": ["model_id", "model_version", "artifact_sha256", "class_map_version", "file", "bytes",
+                               "precision", "contract_version", "input_hw", "output_kind"],
+                  "properties": {"artifact_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                                 "class_map_version": {"type": "string", "minLength": 1},
+                                 "input_hw": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}}},
+        "runtime": {"type": "object", "required": ["runtime", "accelerator_requested", "accelerator_create_ok"]},
+        "input": {"type": "object", "required": ["kind", "capture_source"],
+                  "properties": {"capture_source": {"enum": ["file_replay", "phone_camera_handheld",
+                                                             "phone_camera_airborne", "synthetic"]}}},
+        "conditions": {"type": "object", "required": ["airplane_mode", "plugged_start"]},
+        "battery_probe": {"oneOf": [{"type": "null"}, {"type": "object", "required": ["energy_mode"],
+                          "properties": {"energy_mode": {"enum": ["vi_integral", "charge_counter_only", "unsupported"]}}}]}
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["i", "t_ns", "warmup", "n_det", "dropped_before", "ms", "e2e_to", "quality", "hold"],
+      "properties": {
+        "i": {"type": "integer", "minimum": 0},
+        "t_ns": {"type": "integer"},
+        "warmup": {"type": "boolean"},
+        "n_det": {"type": "integer", "minimum": 0},
+        "dropped_before": {"type": "integer", "minimum": 0},
+        "e2e_to": {"enum": ["display", "post"]},
+        "ms": {"type": "object", "required": ["recv", "decode", "pre", "quality", "model", "post", "display", "e2e"],
+               "additionalProperties": {"$ref": "#/$defs/ms"}},
+        "hold": {"type": "array", "items": {"enum": ["blur", "occlusion", "low_light", "overexposed",
+                                                     "low_confidence", "stream_lost", "other"]}},
+        "src": {"type": "object", "required": ["w", "h"],
+                "properties": {"w": {"type": "integer", "minimum": 1}, "h": {"type": "integer", "minimum": 1},
+                               "ref": {"type": ["string", "null"]}}},
+        "dets": {"type": "array", "maxItems": 50,
+                 "items": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"type": "number"}}}
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": ["t_ns", "phase", "plugged", "thermal_status"],
+      "properties": {"phase": {"enum": ["idle", "probe", "warmup", "measure", "flight"]},
+                     "plugged": {"type": "boolean"}}
+    },
+    "footer": {
+      "type": "object",
+      "required": ["session_id", "end_reason", "frames_processed", "frames_dropped_pacing",
+                   "frames_dropped_camera", "events_queued", "end_wall"],
+      "properties": {"end_reason": {"enum": ["completed", "user_stop", "safety_stop", "budget_stop", "error"]}}
+    }
+  }
+}

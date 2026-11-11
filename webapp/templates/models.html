@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}모델{% endblock %}
+{% block main %}
+<h1>모델</h1>
+{% if page_state == "empty" %}
+<section class="state state-empty">
+  <h2>등록 모델 없음</h2>
+  <p>검증된 체크포인트를 <code>POST /api/v1/models</code> 로 등록하고 <code>PUT /api/v1/models/current</code> 로 배포 지정한다.</p>
+</section>
+{% else %}
+<h2>배포 이력(교체 전후)</h2>
+{% if deployments %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">지정 시각(서버, UTC)</th><th scope="col">모델</th><th scope="col">sha256</th><th scope="col">지정자</th><th scope="col">메모</th></tr></thead>
+  <tbody>
+  {% for d in deployments %}
+    <tr{% if loop.last %} class="current"{% endif %}><td>{{ d.set_at | utc }}</td><td>{{ d.model_id }} / {{ d.model_version }}{% if loop.last %} <span class="badge badge-model-current">현재</span>{% endif %}</td><td><code>{{ d.artifact_sha256[:12] }}</code></td><td>{{ d.set_by }}</td><td>{{ d.note or "—" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">배포 지정 없음</p>{% endif %}
+
+<h2>등록 모델</h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">모델</th><th scope="col">sha256</th><th scope="col">정밀도</th><th scope="col">클래스 맵</th><th scope="col">이벤트 수</th><th scope="col">등록(서버, UTC)</th></tr></thead>
+  <tbody>
+  {% for m in models %}
+    <tr><td>{{ m.model_id }} / {{ m.model_version }}</td><td><code>{{ m.artifact_sha256[:12] }}</code></td><td>{{ m.precision or "—" }}</td><td>{{ m.class_map_version }}</td><td>{{ m.event_count }}</td><td>{{ m.registered_at | utc }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

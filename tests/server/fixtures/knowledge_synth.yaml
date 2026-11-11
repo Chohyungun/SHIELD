@@ -1,0 +1,19 @@
+# 시험 전용 합성 지식표 — 실제 코퍼스(G01~G09) 의 내용이 아니다.
+knowledge_version: synth-test-0
+entries:
+  - category_id: 9003
+    kind: cause
+    text: 합성 원인 후보 문장(시험용)
+    source: {doc_id: SYN-01, page: "3", section: "2.1"}
+    scope: 합성 시험 범위
+    reviewed_by: test-reviewer
+    reviewed_at: "2026-10-24"
+    synthetic: true
+  - category_id: 9003
+    kind: action
+    text: 합성 조치 후보 문장(시험용)
+    source: {doc_id: SYN-02, page: "7"}
+    scope: 합성 시험 범위
+    reviewed_by: test-reviewer
+    reviewed_at: "2026-10-24"
+    synthetic: true

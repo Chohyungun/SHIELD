@@ -1,0 +1,7 @@
+{
+  "source": "stand_in",
+  "input_path": "server/schemas/vectors/golden_detections_v0.stand_in.json",
+  "input_sha256": "b03f52da6c43113b36c0a894b6b51ab86fe6ab9c5039afcc1466ac2fbeb80c21",
+  "golden_event_sha256": "965ae7a0aba61eb420d472a7301be68a831c28280af08de2c1c8ca7f8c4c8b2f",
+  "body_sha256": "f3ae7788fe5975e410d7d0e24ba9d5841344dbc26d6960319c8be1a284a7d00f"
+}

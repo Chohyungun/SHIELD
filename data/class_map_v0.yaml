@@ -1,0 +1,19 @@
+# 클래스 매핑 계약 — 모듈, 검토 책임자 승인 뒤 학습 · 모바일 · 서버 가 소비한다(실행 조건 X1).
+# 계약 키는 aihub_id. det_index 는 다각형 8종을 aihub_id 오름차순으로 0~7.
+# digest 는 class_map_version · supercategory · 클래스마다 aihub_id · name_ko · group_ko ·
+# label_kind · det_index 의 정준 JSON sha256 이다. name_en 과 주석은 digest 밖(표시용).
+# 계약 필드를 바꾸면 class_map_version 을 올린다(…-v1) — 검토 책임자 승인 필요.
+class_map_version: aihub71447-cmap-v0
+supercategory: 선박도장
+classes:
+  - {aihub_id: 101, name_ko: 정상, group_ko: 양품, label_kind: image, det_index: null, name_en: normal}
+  - {aihub_id: 201, name_ko: 워터스포팅, group_ko: 도장불량, label_kind: image, det_index: null, name_en: water_spotting}
+  - {aihub_id: 202, name_ko: 흐름, group_ko: 도장불량, label_kind: polygon, det_index: 0, name_en: sagging}
+  - {aihub_id: 203, name_ko: 도막분리, group_ko: 도장불량, label_kind: polygon, det_index: 1, name_en: delamination}
+  - {aihub_id: 204, name_ko: 핀홀, group_ko: 도장불량, label_kind: polygon, det_index: 2, name_en: pinhole}
+  - {aihub_id: 205, name_ko: 균열, group_ko: 도장불량, label_kind: polygon, det_index: 3, name_en: crack}
+  - {aihub_id: 206, name_ko: 부풀음, group_ko: 도장불량, label_kind: polygon, det_index: 4, name_en: blistering}
+  - {aihub_id: 207, name_ko: 이물질포함, group_ko: 도장불량, label_kind: image, det_index: null, name_en: foreign_matter}
+  - {aihub_id: 301, name_ko: 용접손상, group_ko: 도막손상, label_kind: polygon, det_index: 5, name_en: weld_damage}
+  - {aihub_id: 302, name_ko: 스크래치, group_ko: 도막손상, label_kind: polygon, det_index: 6, name_en: scratch}
+  - {aihub_id: 303, name_ko: 도막떨어짐, group_ko: 도막손상, label_kind: polygon, det_index: 7, name_en: peeling}

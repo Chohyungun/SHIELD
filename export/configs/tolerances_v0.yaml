@@ -1,0 +1,18 @@
+# 변환 대조 허용오차 — 제안값(provisional). 확정은 검토 책임자 소유 평가 계약(구현 규약).
+# 근거: 구현 규약 (2판, 실행 조건 조건 C1 반영).
+# 지표: norm_max_abs = max|Δ| / max|ref| (채널군별: box · score), cosine = 채널군 평탄화 코사인.
+status: provisional
+desktop:  # 합성 입력, 기준 = PyTorch FP32 CPU
+  onnx_fp32: {role: pass, max_norm_abs: 1.0e-4, min_cosine: 0.999999}
+  tflite_fp32: {role: pass, max_norm_abs: 1.0e-3, min_cosine: 0.99999}
+  tflite_fp16: {role: pass, max_norm_abs: 1.0e-2, min_cosine: 0.999}
+  # 합성 보정 INT8 은 변환 smoke 일 뿐이다 — 수치는 기록만, 판정 안 함(실데이터 저하 한도는 E05 평가 계약).
+  tflite_int8_float_io: {role: record}
+  tflite_int8_int_io: {role: record}
+phone:  # 같은 .tflite 를 폰 delegate 와 데스크톱 LiteRT CPU 에서 같은 고정 입력으로 실행해 비교
+  cpu_fp32: {role: pass, max_norm_abs: 1.0e-3, min_cosine: 0.99999}
+  cpu_fp16: {role: pass, max_norm_abs: 1.0e-3, min_cosine: 0.99999}
+  gpu_precision_loss_allowed: {role: pass, max_norm_abs: 1.0e-2, min_cosine: 0.999}
+  # C1: float I/O INT8(주 산출물) 은 float 출력 오차로, 정수 I/O INT8 은 출력 scale 의 step 수로 판정한다.
+  int8_float_io: {role: pass, max_norm_abs: 2.0e-2, min_cosine: 0.999}
+  int8_int_io: {role: pass, max_quant_steps: 2}

@@ -1,0 +1,18 @@
+# 누수 차단 분할 기본값 — 모두 제안값(provisional, 승인 조건). 분할 설정은 실행 전에 고정한다.
+split_version: a-split-v1
+split_seed: 20261024          # 학습 seed 3개와 별개. 모든 비교군이 이 분할 하나를 쓴다
+holdout_frac: 0.10
+holdout_tol: 0.015            # 전체 보류 비율 허용(±1.5 %p)
+holdout_class_band: [0.07, 0.13]  # 묶음 min_groups_full 개 이상인 클래스의 보류 비율 범위
+n_silos: 3
+within_silo: {train: 0.70, val: 0.15, test: 0.15}
+noniid_alpha: 0.5
+noniid_floor: 0.05            # 투영으로 보장하는 최종 비율 하한(A4)
+weights: {total: 1.0, class: 1.0, origin: 0.5, part: 0.25}  # 전체 이미지 수 · 클래스 · 출처 · 부위
+group_rules: [R2, R4]         # 라벨 단계 규칙. R0 · R1(이미지 해시)은 relations 인자로 들어온다
+r2_gap_minutes: 30
+r2_day_bounded: false        # 참이면 R2 연쇄를 촬영일 경계에서 끊는다
+max_group_frac: 0.02
+min_groups_full: 10
+approvals: {}                 # 승인 코드 → 근거 경로(승인 기록). A3
+exclude_classes: []           # 묶음 1개 클래스를 검출 대상에서 빼는 결정(검토 책임자)

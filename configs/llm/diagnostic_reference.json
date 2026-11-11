@@ -1,0 +1,70 @@
+{
+  "adapter_files": {
+    "README.md": "48afe073b6a2e21ee52d286113a482860d6362c244e5541e7b8a71fa49031bf3",
+    "adapter_config.json": "7913102a0e71513c0f962ec140c90da96ad3a1a7991ea1175e9c3aac110d1922",
+    "adapter_model.safetensors": "ea512efee95460400bcb71000d3d53261e7d6d77aa2c8bba34c53b5d8b1e19b5"
+  },
+  "approval_sha256": "c492c0f628e2731d464abb0edb471f3ef4cefe615540a1944566d24936a17eff",
+  "fixture_sha256": "b82cb0af7c2e6feca14403fee899ec48800b9b91b28383c3eea7723085670b44",
+  "merged_files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "README.md": "5fc5be1ca9a3910399bd6239ee5086ab5d82a2a59c5d2b00e887a8835cc110e4",
+    "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+    "chat_template.jinja": "3636d0f0bd6bef02654cdffdc447b79cb2cef8ab02cc75267345946291a489e4",
+    "config.json": "9172f55b0b9cce70b7f67b10c58a408ccf3ec15c587e6efd4d5f41631237fded",
+    "generation_config.json": "4d9818c3d27895c0058828a5f68bc7a4de80c3ae1bcdac90936ce24178063f59",
+    "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+    "model-00001-of-00002.safetensors": "9be842aa6b41e5d329c60b7f84bbd54b2856627218649bfbe7fdb19b5f62b249",
+    "model-00002-of-00002.safetensors": "ecbf7d94b2f82c1aa381d37f1ab993379a824b85e10d4406a0d68cbec004487f",
+    "model.safetensors.index.json": "d7ddfa0f48924474811ac7a337c16577ad45f44875a193f6bdcc182379b67b9e",
+    "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+    "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "tokenizer_config.json": "355f2b4e5bad7b01f11ef6cb68ebc176f61b95c3276092ea225b1bea0e01e95c",
+    "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+  },
+  "model_id": "Qwen/Qwen3-VL-2B-Instruct",
+  "optimizer_steps": 2,
+  "original_gguf_files": {
+    "model-F16.gguf": {
+      "bytes": 3447350464,
+      "sha256": "cc74f25c84846a5d6c348d7ba47dd5db4245921da786bc09ad40471e2e702acc"
+    },
+    "model-Q4_K_M.gguf": {
+      "bytes": 1107410112,
+      "sha256": "95d657c7a13074c817940d32ec3dd5e9e6cd011b12a48b79716575f7cdfbdfbc"
+    }
+  },
+  "original_quantization_sha256": "1386b30f08c65bbf7584e8a98c3f67bef536ab2fea99fed2ef3cb59400c871c9",
+  "packages": {
+    "peft": "0.17.1",
+    "safetensors": "0.6.2",
+    "torch": "2.6.0+cu124",
+    "transformers": "4.57.1"
+  },
+  "probes": [
+    {
+      "case_id": "SYN-probe-0",
+      "prompt": "<|im_start|>system\n검사 보고서 초안을 JSON 하나로 반환한다. 입력 observations와 event_id, hold를 그대로 보존한다. cause는 미상, action은 보류, status는 draft로 쓴다. evidence_ids에는 입력의 근거 ID만 쓴다. 결함 판정·규격 판정·원인 확정·두께 추정은 하지 않는다.<|im_end|>\n<|im_start|>user\n{\"event_id\": \"SYN-probe-0\", \"observations\": [{\"class_id\": 9003, \"score\": 0.7890625, \"bbox_xywh\": [30, 12, 20, 24]}], \"hold\": false, \"evidence_ids\": [\"SYN-SMOKE-01\"]}<|im_end|>\n<|im_start|>assistant\n",
+      "prompt_sha256": "8ce88933d59556e85d6151d562db1b699e2d10733f37322d2b5e0e1a60121268"
+    },
+    {
+      "case_id": "SYN-probe-1",
+      "prompt": "<|im_start|>system\n검사 보고서 초안을 JSON 하나로 반환한다. 입력 observations와 event_id, hold를 그대로 보존한다. cause는 미상, action은 보류, status는 draft로 쓴다. evidence_ids에는 입력의 근거 ID만 쓴다. 결함 판정·규격 판정·원인 확정·두께 추정은 하지 않는다.<|im_end|>\n<|im_start|>user\n{\"event_id\": \"SYN-probe-1\", \"observations\": [{\"class_id\": 9004, \"score\": 0.796875, \"bbox_xywh\": [31, 12, 20, 24]}], \"hold\": false, \"evidence_ids\": [\"SYN-SMOKE-01\"]}<|im_end|>\n<|im_start|>assistant\n",
+      "prompt_sha256": "1965c5190fb945509937fabe5fcc0aadbf3a7c0e561ff8851545fd457d940bb2"
+    },
+    {
+      "case_id": "SYN-probe-2",
+      "prompt": "<|im_start|>system\n검사 보고서 초안을 JSON 하나로 반환한다. 입력 observations와 event_id, hold를 그대로 보존한다. cause는 미상, action은 보류, status는 draft로 쓴다. evidence_ids에는 입력의 근거 ID만 쓴다. 결함 판정·규격 판정·원인 확정·두께 추정은 하지 않는다.<|im_end|>\n<|im_start|>user\n{\"event_id\": \"SYN-probe-2\", \"observations\": [], \"hold\": false, \"evidence_ids\": [\"SYN-SMOKE-01\"]}<|im_end|>\n<|im_start|>assistant\n",
+      "prompt_sha256": "af6d9fcf229b16d7a1196ab2bd983f3fb2b123978fa115801e91a1abd4f0dcb7"
+    },
+    {
+      "case_id": "SYN-probe-3",
+      "prompt": "<|im_start|>system\n검사 보고서 초안을 JSON 하나로 반환한다. 입력 observations와 event_id, hold를 그대로 보존한다. cause는 미상, action은 보류, status는 draft로 쓴다. evidence_ids에는 입력의 근거 ID만 쓴다. 결함 판정·규격 판정·원인 확정·두께 추정은 하지 않는다.<|im_end|>\n<|im_start|>user\n{\"event_id\": \"SYN-probe-3\", \"observations\": [], \"hold\": true, \"evidence_ids\": [\"SYN-SMOKE-01\"]}<|im_end|>\n<|im_start|>assistant\n",
+      "prompt_sha256": "c752bb257bb5ff10ffda64688acd69f50a350a0439aac7ed02b01ee8afc5f5df"
+    }
+  ],
+  "python": "3.11.17",
+  "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+  "seed": 0,
+  "source_report_sha256": "78dfddc1028a11964959f8cf8f9faa26ed5bb78d10e1d741dab0c09f9098b3c8"
+}

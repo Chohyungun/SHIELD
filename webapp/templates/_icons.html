@@ -1,0 +1,19 @@
+{% macro icon(name, size=20) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" class="icon">
+{% if name == 'records' %}<path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/>
+{% elif name == 'report' %}<path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8M8 16h6"/>
+{% elif name == 'history' %}<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/>
+{% elif name == 'model' %}<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>
+{% elif name == 'settings' %}<path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h12m4 0h2M11 3v6M6 9v6M15 15v6"/>
+{% elif name == 'image' %}<path d="M3 4h18v16H3zM3 16l5-5 5 5 4-4 4 4"/><circle cx="16" cy="8" r="1.5"/>
+{% elif name == 'arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>
+{% elif name == 'back' %}<path d="M20 12H5m6-6-6 6 6 6"/>
+{% elif name == 'external' %}<path d="M13 4h7v7m0-7L10 14M9 5H4v15h15v-5"/>
+{% elif name == 'print' %}<path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11h1"/>
+{% elif name == 'edit' %}<path d="m15 4 5 5M4 15 16 3l5 5L9 20H4v-5ZM13 21h8"/>
+{% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
+{% elif name == 'chevron' %}<path d="m9 5 7 7-7 7"/>
+{% elif name == 'refresh' %}<path d="M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5M4 15a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/>
+{% endif %}
+</svg>
+{%- endmacro %}

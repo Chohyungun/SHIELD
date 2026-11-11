@@ -1,0 +1,12 @@
+# 지식표 v0 — 가능한 원인 · 근거 있는 조치 후보. 1단계는 빈 표로 출발한다(승인 조건).
+# 그래서 보고서 v1 의 원인은 전부 "미상", 조치는 전부 "보류" 로 나온다.
+# 항목 형식(출처 · 검수자 · 검수일 · 적용 범위가 하나라도 없으면 서버가 기동을 거부한다):
+#   - category_id: <데이터 클래스 매핑의 aihub_id>
+#     kind: cause | action
+#     text: <문장>
+#     source: {doc_id: <G01~G09 등>, page: "<쪽>", section: "<절, 선택>"}
+#     scope: <적용 범위 — 예: 선박 탱크 유지보수>
+#     reviewed_by: <검수자>
+#     reviewed_at: "<YYYY-MM-DD>"
+knowledge_version: v0
+entries: []

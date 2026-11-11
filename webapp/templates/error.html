@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<section class="state state-error" role="alert">
+  <h1>{{ title }} <span class="code">({{ code }})</span></h1>
+  <p>{{ message }}</p>
+  <p><a href="/">이벤트 목록으로</a></p>
+</section>
+{% endblock %}

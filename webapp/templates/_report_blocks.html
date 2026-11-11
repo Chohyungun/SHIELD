@@ -1,0 +1,7 @@
+{% for block in section_blocks %}
+{% if block.kind == 'table' %}
+<div class="table-wrap"><table class="report-data-table"><thead><tr>{% for cell in block.header %}<th scope="col">{{ cell }}</th>{% endfor %}</tr></thead><tbody>{% for row in block.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% elif block.kind == 'list' %}
+<ul class="report-prose-list">{% for item in block['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+{% else %}<p class="report-prose">{{ block.text }}</p>{% endif %}
+{% endfor %}

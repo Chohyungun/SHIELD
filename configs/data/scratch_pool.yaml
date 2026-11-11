@@ -1,0 +1,10 @@
+# 스크래치 우선 pool v1 — 검토 책임자 보충(1024e-1) 정의. 구현 규약
+pool_version: scratch-pool-v1
+target_class: 302
+exclude_parts: [파이프]
+min_max_area_ratio: 0.02        # 이미지 안 스크래치 상자 중 가장 큰 것의 면적 / 이미지 면적
+flat_parts: [외판, 갑판, 선수, 선미, 해치커버]   # part_tier = flat_hull, 그 밖(파이프 제외) = cabin_engine
+test_candidate_tiers: [flat_hull]                 # 고정 시험셋 후보(묶음 단위)
+normal_archives: [VL_양품_외판.zip, VL_양품_갑판.zip, VL_양품_선실.zip]
+group_gap_minutes: 5            # 연속 시각 간격(구현 규약 제안 — 검토 책임자 Q1 승인 대기)
+group_day_bounded: true         # 촬영일 + 부위 + 연속 시각

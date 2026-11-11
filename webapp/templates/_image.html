@@ -1,0 +1,31 @@
+<figure class="image-box" data-image-state="{{ image_state }}">
+{% if image_state == "not-sent" %}
+  <div class="placeholder">{{ icon('image',32) }}<strong>첨부 이미지 없음</strong><p>이미지 미전송 · 원본은 촬영 기기 보관</p></div>
+{% elif image_state == "pending" %}
+  <div class="placeholder">{{ icon('image',32) }}<strong>이미지 수신 대기</strong><p>검사 기록 저장 완료</p></div>
+{% elif image_state == "full" %}
+  <svg class="overlay" viewBox="0 0 {{ ev.image.width }} {{ ev.image.height }}" role="img"
+       aria-label="원본 이미지와 검출 상자 {{ dets | length }}개">
+    <image href="/api/v1/blobs/{{ full_upload.sha256 }}" x="0" y="0" width="{{ ev.image.width }}" height="{{ ev.image.height }}"></image>
+    {% for d in dets %}
+    <rect class="bbox" data-bbox-index="{{ d.idx }}" x="{{ d.bbox[0] }}" y="{{ d.bbox[1] }}" width="{{ d.bbox[2] }}" height="{{ d.bbox[3] }}"></rect>
+    <text font-size="{{ ev.image.width / 46 }}" class="bbox-label" data-bbox-index="{{ d.idx }}" x="{{ d.bbox[0] }}" y="{{ d.bbox[1] }}">#{{ d.idx }}</text>
+    {% endfor %}
+  </svg>
+{% else %}
+  {% if not roi_uploads %}
+  <div class="placeholder">ROI 정책 · 검출 없음 — 보낼 영역이 없다.</div>
+  {% else %}
+  <div class="roi-grid">
+    {% for u in roi_uploads %}
+      {% if u.present %}
+      <img class="roi-thumb" data-roi-index="{{ u.detection_index }}" src="/api/v1/blobs/{{ u.sha256 }}" alt="검출 #{{ u.detection_index }} 영역">
+      {% else %}
+      <div class="roi-pending">검출 #{{ u.detection_index }} 영역 수신 대기</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endif %}
+  {% if image_state in ('full','roi') %}<figcaption>픽셀 좌표 · 실제 치수·면적과 다름</figcaption>{% endif %}
+</figure>

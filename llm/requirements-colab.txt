@@ -1,0 +1,8 @@
+# 별도 Colab smoke 세션용. 프로젝트 루트 환경에는 설치하지 않는다.
+# Python 3.11 독립 환경에 설치하며 Colab 기본 torch·E01 환경을 변경하지 않는다.
+torch==2.6.0
+transformers==4.57.1
+peft==0.17.1
+accelerate==1.10.1
+safetensors==0.6.2
+huggingface-hub==0.35.3

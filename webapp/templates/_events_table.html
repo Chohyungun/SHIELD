@@ -1,0 +1,55 @@
+<section id="events-table" class="table-wrap" data-list-state="{{ page_state }}" aria-label="검사 이벤트 표">
+{% if page_state == "empty" %}
+<div class="state state-empty empty-list">{{ icon('records',36) if icon is defined else '' }}
+  <h2>수신된 검사 이벤트 없음</h2>
+  <p>촬영 기기에서 검사 기록을 보내면 여기에 표시됩니다.</p><details><summary>시험 데이터로 확인하기</summary>
+  <pre><code>python -m server.tools.synth_events --seed 0 --n 20 --policy full --out .scratch/synth</code></pre>
+  <p class="muted">서버로 재생(루프백 전용, 결과는 합성 재생 smoke): <code>python -m server.tools.replay --n 20</code></p></details>
+</div>
+{% elif page_state == "filtered-empty" %}
+<div class="state state-empty empty-list">{{ icon('records',36) if icon is defined else '' }}
+  <h2>조건에 맞는 이벤트 없음</h2>
+  <p>전체 {{ total }}건 가운데 필터에 맞는 이벤트가 없다. <a href="/">필터 해제</a></p>
+</div>
+{% else %}
+<table>
+  <caption>최근 수신 순 · 전체 {{ total }}건</caption>
+  <thead>
+    <tr>
+      <th scope="col">순번</th>
+      <th scope="col">현장·구역</th>
+      <th scope="col">촬영(폰 시계)</th>
+      <th scope="col">결함 요약</th>
+      <th scope="col">최대 신뢰도</th>
+      <th scope="col">판독</th>
+      <th scope="col">정책</th>
+      <th scope="col">모델</th>
+      <th scope="col">보고서</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for it in items %}
+    <tr class="event-row">
+      <td><a href="/events/{{ it.event_id }}">#{{ it.server_seq }}</a></td>
+      <td><a class="event-zone" href="/events/{{ it.event_id }}/report">{{ it.zone_id }}</a><span class="cell-secondary">{{ it.site_id }}{% if it.site_kind == "virtual" %} · 가상{% endif %}{% if it.data_origin == "synthetic" %} · 합성{% endif %}</span></td>
+      <td class="event-time">{{ (it.captured_at | phone)[:10] }}<small>{{ (it.captured_at | phone)[11:] }}</small></td>
+      <td>
+        {% if it.class_summary %}
+          {% for name, n in it.class_summary %}<span class="chip">{{ name }} ×{{ n }}</span> {% endfor %}
+        {% else %}<span class="muted">검출 없음</span>{% endif %}
+      </td>
+      <td>{% if it.max_score is not none %}{{ "%.3f" | format(it.max_score) }}{% else %}—{% endif %}</td>
+      <td>{% if it.hold %}<span class="badge badge-hold">보류</span>{% else %}—{% endif %}</td>
+      <td>{{ POLICY_KO[it.policy] }}</td>
+      <td>{{ it.model.model_version }}<span class="cell-secondary">{{ MODEL_STATUS_KO[it.model_status] }}</span></td>
+      <td><a class="event-report-link" href="/events/{{ it.event_id }}/report"><span class="badge badge-report-{{ it.report_status }}">{{ REPORT_STATUS_KO[it.report_status] }}</span><span aria-hidden="true">↗</span></a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="pager">
+  {% if first_url %}<a href="{{ first_url }}">처음으로</a>{% endif %}
+  {% if next_url %}<a href="{{ next_url }}">다음 쪽</a>{% endif %}
+</p>
+{% endif %}
+</section>

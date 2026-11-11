@@ -1,0 +1,15 @@
+# 견본 — 복사해서 configs/local/data_paths.yaml(미추적)로 쓴다. ID · 개인 경로를 넣지 않는다.
+# 실데이터는 Colab 에서만 연다. mode: real 은 approval(by · at · ref) · runtime: colab · 실제 Colab
+# 판정이 모두 참이어야 열린다(data/paths.py). 이 Mac 에서는 mode: synthetic 만 쓴다.
+mode: synthetic
+runtime: mac
+approval:
+  by: ""
+  at: ""
+  ref: ""        # 승인 기록 경로
+label_root: ~/nova508_data/synthetic/<fixture_id>/labels
+image_root: ~/nova508_data/synthetic/<fixture_id>/images
+work_root: ~/nova508_data/synthetic/<fixture_id>/work
+# Colab 예(자리표시자):
+#   label_root: /content/drive/MyDrive/<PROJECT_ROOT>/02. 데이터셋/02. AI허브 이미지 데이터셋/<DATASET_FOLDER>/<라벨 폴더>
+#   work_root:  /content/drive/MyDrive/<PROJECT_ROOT>/02. 데이터셋/02. AI허브 이미지 데이터셋/nova508_work

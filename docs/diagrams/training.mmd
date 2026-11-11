@@ -1,0 +1,23 @@
+flowchart TB
+    RAW["원본 사진 + 라벨<br/>비공개 별도 보관"] --> AUDIT["SHA · 라벨 · 좌표 감사<br/>중복 · 촬영 묶음 확인"]
+    AUDIT --> FREEZE["E01 입력 동결 · 4,071장<br/>스크래치 1클래스 + 정상"]
+    FREEZE --> SPLIT{"촬영 묶음 단위 분리"}
+    SPLIT --> TRAIN["공장별 train / val"]
+    SPLIT --> LOCK[("test · 공통 보류셋<br/>학습 · 보정에 사용하지 않음")]
+    TRAIN --> LOCAL["Local<br/>공장별 독립 학습"]
+    TRAIN --> POOLED["Pooled<br/>통합 학습 비교군"]
+    TRAIN --> FL["FedAvg<br/>공장별 업데이트 → 가중 평균"]
+    LOCAL --> MODEL["같은 모델 · 초기 조건<br/>같은 채점 규칙"]
+    POOLED --> MODEL
+    FL --> MODEL
+    MODEL --> EVAL["mAP · 재현율 · 정상 오탐<br/>공장별 결과 · 불확실성"]
+    LOCK -- "평가 절차 고정 후" --> EVAL
+    MODEL --> EXPORT["동일 체크포인트 변환<br/>FP32 / FP16 / INT8"]
+    TRAIN -- "train만 INT8 보정" --> EXPORT
+    EXPORT --> PHONE["S22+ 측정 계획<br/>정확도 · 지연 · 메모리 · 발열"]
+    classDef data fill:#edf6f2,stroke:#43816b,color:#254b3e;
+    classDef model fill:#edf4fb,stroke:#355c85,color:#18344f;
+    classDef eval fill:#faf2e7,stroke:#aa7c3b,color:#684b24;
+    class RAW,AUDIT,FREEZE,SPLIT,TRAIN data;
+    class LOCAL,POOLED,FL,MODEL,EXPORT model;
+    class LOCK,EVAL,PHONE eval;

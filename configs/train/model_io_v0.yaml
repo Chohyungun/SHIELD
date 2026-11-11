@@ -1,0 +1,62 @@
+# nova508.model_io/v0 — 모델 입출력 · 전처리 · 후처리 · 탐지 레코드 계약(기계 판독본)
+# 소유: 모듈. 바꿀 때는 판본을 올리고 모바일 · 서버 검토 + 검토 책임자 승인. 사람이 읽는 설명은 입력·출력 규약.
+name: nova508.model_io
+version: v0
+status: draft  # 모바일 · 서버 검토, 검토 책임자 승인 전
+
+input:
+  decode:
+    color: RGB
+    dtype: uint8
+    exif_orientation: reject_unless_absent_or_1  # 회전을 적용하지 않는다 — 좌표는 저장 픽셀 기준
+  letterbox:
+    default_input_wh: [640, 640]
+    ratio: "r = min(W / w, H / h)"
+    new_size: "new_w = round(w * r), new_h = round(h * r)"  # Python round(정확히 .5 는 짝수 쪽)
+    interpolation: bilinear  # 학습 = cv2.INTER_LINEAR; 앱 쪽 방식은 모바일 가 명시하고 허용오차로 검사
+    pad_value: 114
+    pad: "pad_x = floor((W - new_w) / 2), pad_y = floor((H - new_h) / 2)"  # 정수, 나머지는 오른쪽 · 아래
+  normalize:
+    dtype: float32
+    scale: "1/255"
+    mean: null
+    std: null
+  batch: 1
+  layout: {pytorch: NCHW, onnx: NCHW, tflite: NHWC}
+
+raw_output:
+  yolo11n:
+    shape: [1, "4+nc", "A"]
+    rows: "0-3 = cx, cy, w, h (레터박스 입력 픽셀); 4.. = 클래스별 점수(시그모이드 적용, objectness 없음)"
+    anchors: "A = (H/8)(W/8) + (H/16)(W/16) + (H/32)(W/32)"
+  yolo26n: unconfirmed  # end2end 출력 꼴 확정 전에는 주 후보 아님(게이트 Important 3)
+
+postprocess:
+  label: argmax_single_label  # 앵커마다 최고 점수 클래스 하나
+  conf_compare: ">="
+  nms: {type: per_class, iou: 0.7}
+  modes:
+    eval: {conf: 0.001, max_det: 300}    # mAP 계산용
+    deploy: {conf: 0.25, max_det: 100}   # 앱 · 이벤트 · recall · 오탐(τ = 평가 계약 제안 0.25)
+  inverse: >-
+    x = (x_in - pad_x) * w / new_w, y = (y_in - pad_y) * h / new_h (축별 실제 배율 — r 이 아니다),
+    원본 [0, w] x [0, h] 로 자르고, 자른 뒤 폭 또는 높이가 0 인 상자는 버린다
+
+record:
+  fields: [model_io_version, model_id, model_version, artifact_sha256, class_map_version, precision,
+           image_wh, input_wh, letterbox, postprocess, detections]
+  letterbox_fields: [r, new_w, new_h, pad_x, pad_y]
+  detection_fields: [det_index, aihub_id, score, bbox_xywh]
+  bbox: "원본 이미지 픽셀 COCO xywh(좌상단 원점, x 오른쪽 · y 아래), 소수 3자리"
+  score_decimals: 6
+  r_decimals: 8
+  rounding: "Python round(binary64 값의 정확한 십진 반올림, 경계는 짝수 쪽) — golden 은 경계 값을 피한다"
+  order: [score desc, det_index asc, x asc, y asc]  # 반올림 뒤 값 기준, 목록 순번 = 서버 의 detection_index
+  identifiers:
+    model_id: "아키텍처 계열(yolo11n)"
+    model_version: "<run_id>:<체크포인트 이름(attempt 포함)>"
+    artifact_sha256: "실제로 실행한 산출물 파일의 sha256(정밀도마다 다름)"
+    class_map_version: "데이터 클래스 매핑의 문자열 판본"
+  forbidden: "결함 실면적 · mm 환산 필드를 두지 않는다(박스 면적 ≠ 결함 면적)"
+
+golden: configs/train/golden_detections_v0.json

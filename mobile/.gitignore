@@ -1,0 +1,11 @@
+# Android · Gradle 빌드 산출물(루트 .gitignore 는 검토 책임자 소관이라 여기 둔다)
+.gradle/
+build/
+app/build/
+local.properties
+.kotlin/
+*.apk
+*.aab
+*.keystore
+captures/
+.cxx/

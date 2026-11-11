@@ -1,0 +1,28 @@
+flowchart LR
+    subgraph TRAIN["TRAINING · GPU"]
+      direction TB
+      SILO["가상 공장 3곳<br/>Local / Pooled / FedAvg"] --> CKPT["YOLO11n 체크포인트"]
+      CKPT --> CONVERT["FP32 / FP16 / INT8<br/>변환 · 출력 대조"]
+    end
+    subgraph DEVICE["SMARTPHONE · OFFLINE"]
+      direction TB
+      CAP["CameraX / 사진 / 영상"] --> DET["YOLO11n · LiteRT<br/>전처리 → 검출 → NMS"]
+      DET --> QUEUE[("검사 이벤트 · 로컬 큐")]
+      DET -. "폰 통합 예정" .-> LOCAL["근거 검색 → 진단 설명<br/>보고서 초안 저장<br/>Embedding 0.6B + 언어부 2B Q4"]
+    end
+    subgraph SERVER["SERVER · RECONNECTED"]
+      direction TB
+      API["FastAPI<br/>이벤트 검증 · 중복 처리"] --> DB[("검사 기록 · 파일 저장")]
+      DB --> WEB["서식 보고서 · 웹 검토<br/>수정 이력 · 알림"]
+    end
+    TRAIN -- "모델 배포" --> DEVICE
+    DEVICE -- "연결 후 동기화" --> SERVER
+    classDef implemented fill:#edf4fb,stroke:#355c85,color:#18344f,stroke-width:1.7px;
+    classDef planned fill:#fff7e8,stroke:#af7d2e,color:#62491e,stroke-width:1.7px,stroke-dasharray:6 4;
+    classDef storage fill:#edf6f2,stroke:#43816b,color:#254b3e,stroke-width:1.7px;
+    class CAP,DET,API,WEB,SILO,CKPT,CONVERT implemented;
+    class LOCAL planned;
+    class QUEUE,DB storage;
+    style DEVICE fill:#f9fbfe,stroke:#b0c4d8,color:#244969
+    style SERVER fill:#f7fbf9,stroke:#b5d1c4,color:#315c4a
+    style TRAIN fill:#faf9fd,stroke:#c9c0da,color:#534575
