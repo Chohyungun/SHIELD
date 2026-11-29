@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova508:llm:s1:phone_call:v0.2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "nova508.llm.s1-call.v0.2"
+    },
+    "snapshot_profile": {
+      "const": "l-snapshot-token-preserving-v0.1"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "parent_request_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "event_body": {
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "bundle_pin": {
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "approval_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "const": "phone_distribution"
+        },
+        "allow_synthetic": {
+          "const": true
+        }
+      },
+      "required": [
+        "manifest_sha256",
+        "approval_policy_ref",
+        "purpose",
+        "allow_synthetic"
+      ],
+      "additionalProperties": false
+    },
+    "class_map_pin": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "name",
+        "file_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "generation_pin": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "nova508.llm.statement-s1.v1"
+        },
+        "policy_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "support_ledger_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "policy_sha256",
+        "support_ledger_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "retrieval_pin": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "nova508.llm.synthetic-retrieval.v2"
+        },
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "common_concepts": {
+          "const": [
+            "GEN"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "config_sha256",
+        "common_concepts"
+      ],
+      "additionalProperties": false
+    },
+    "fixture_pin": {
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "manifest_sha256",
+        "case_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "snapshot_profile",
+    "request_id",
+    "parent_request_id",
+    "event_body",
+    "request",
+    "snapshot",
+    "bundle_pin",
+    "class_map_pin",
+    "generation_pin",
+    "retrieval_pin",
+    "fixture_pin"
+  ],
+  "additionalProperties": false,
+  "description": "S1 only, envelope v0.2. The app accepts only v0.2 envelopes and v0.2 records once v0.2 is adopted. Every JSON input owned by this envelope (call, event body, request) is read with reader profile nova508.s1.json-reader.v1: strict UTF-8 decode, then limits outside strings (nesting depth <= 64, number token <= 64 chars, exponent digits <= 4; violation INVALID_JSON/parse), then position-ordered parse rules. The snapshot projection profile stays l-snapshot-token-preserving-v0.1. Call bytes and request bytes must equal their canonical bytes (sorted code-point keys, compact UTF-8, exact numeric lexemes, no final LF), else INPUT_INVALID/admission; an unencodable lone surrogate is INVALID_JSON/admission. Patterns are full-string matches over ASCII [0-9a-f]; integer fields require a JSON integer token (123.0 is not an integer). Admission v0.2 order (first failure only): 1 read call, 2 closed keys, 3 version/profile, 4 request_id UUID, 5 parent UUID and parent != self, 6 reuse, 7 this schema, 8 canonical call bytes, 9 artifacts per Ref in order event_body, request, snapshot (missing INPUT_INVALID, then hash/size BUNDLE_HASH_MISMATCH), 10 read event and project, 11 derived == snapshot (SNAPSHOT_HASH_MISMATCH), 12 read request and canonical request bytes, 13 core request(), 14 inner generation pin, 15 five external trusted pins (BUNDLE_HASH_MISMATCH). Read failures keep stage parse; all other failures are stage admission. fixture_pin is a synthetic-stub selector. S2 real-model integration requires a new envelope version. This structural schema alone does not authorize a bundle."
+}

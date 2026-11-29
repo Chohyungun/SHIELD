@@ -23,6 +23,9 @@ import org.nova508.ondevice.session.SessionConfig
 import org.nova508.ondevice.session.SessionRunner
 import org.nova508.ondevice.session.UiSink
 import org.nova508.ondevice.ui.OverlayView
+import org.nova508.ondevice.s1.app.Screen
+import org.nova508.ondevice.s1.android.AnalysisActivity
+import org.nova508.ondevice.s1.android.WindowContent
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -36,12 +39,14 @@ class MainActivity : ComponentActivity(), UiSink {
     private lateinit var overlay: OverlayView
     private var runner: SessionRunner? = null
     private var pending: SessionConfig? = null
+    private lateinit var s1Badge: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 앱 전용 저장소 디렉터리는 앱이 먼저 만든다 — adb 가 먼저 만들면 소유자가 달라 앱이 못 읽는다(EACCES)
         getExternalFilesDir(null)?.let { root -> listOf("models", "inputs", "sessions").forEach { File(root, it).mkdirs() } }
         status = TextView(this).apply { textSize = 14f; text = "대기" }
+        s1Badge = TextView(this).apply { textSize = 20f; text = Screen.BADGE + "\n" + Screen.REPLAY_NOTE; visibility = View.GONE }
         overlay = OverlayView(this)
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -52,9 +57,16 @@ class MainActivity : ComponentActivity(), UiSink {
             })
             addView(Button(context).apply { text = "정지"; setOnClickListener { runner?.stop() } })
         }
-        setContentView(LinearLayout(this).apply {
+        WindowContent.install(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(bar)
+            addView(LinearLayout(context).apply {
+                addView(Button(context).apply { text = "합성 재생"; setOnClickListener {
+                    start(SessionConfig(detector = "replay", s1Analysis = true, pacing = "realtime"))
+                } })
+                addView(Button(context).apply { text = "분석 기록"; setOnClickListener { startActivity(Intent(this@MainActivity, AnalysisActivity::class.java)) } })
+            })
+            addView(s1Badge)
             addView(status)
             addView(this@MainActivity.overlay, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
@@ -87,6 +99,7 @@ class MainActivity : ComponentActivity(), UiSink {
         lp.screenBrightness = if (cfg.mode == "flight") 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         window.attributes = lp
         overlay.visibility = if (cfg.overlay) View.VISIBLE else View.GONE
+        s1Badge.visibility = if (cfg.detector == "replay") View.VISIBLE else View.GONE
 
         val root = getExternalFilesDir(null)!!
         val factory: () -> FrameSource = when (cfg.input) {

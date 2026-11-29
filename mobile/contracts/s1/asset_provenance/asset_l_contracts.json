@@ -1,0 +1,11 @@
+{
+ "commit": "5a4f1ae95bf6790aa97fde94b5f95f48c93f1243",
+ "file_count": 3,
+ "manifest": null,
+ "manifest_sha256": null,
+ "review_state": "pre_review",
+ "set": "asset_l_contracts",
+ "source_root": "llm/contracts/s1_v02",
+ "total_bytes": 43127,
+ "track": "L"
+}

@@ -10,7 +10,7 @@
      96,
      64
     ],
-    "model_id": "tiny-synth0-000000000000-fp32",
+    "model_id": "yolo11n-synth0-000000000000-fp32",
     "model_version": "0.0.0-synth",
     "precision": "fp32",
     "runtime": "litert"
@@ -20,12 +20,12 @@
     "bytes": 123456,
     "class_map_version": "synth-cmap-0",
     "contract_version": "nova508.model_io/v0",
-    "file": "tiny_fp32.tflite",
+    "file": "synth_fp32.tflite",
     "input_hw": [
      64,
      96
     ],
-    "model_id": "tiny-synth0-000000000000-fp32",
+    "model_id": "yolo11n-synth0-000000000000-fp32",
     "model_version": "0.0.0-synth",
     "output_kind": "raw",
     "precision": "fp32"
@@ -34,73 +34,81 @@
    "runtime": "litert",
    "sidecar": {
     "artifact_bytes": 1000,
-    "artifact_file": "tiny_fp32.tflite",
+    "artifact_file": "synth_fp32.tflite",
     "artifact_sha256": "6670333266703332667033326670333266703332667033326670333266703332",
+    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
-      "class_id": 0,
+      "category_id": 9000,
       "index": 0,
-      "name": "합성결함0"
+      "name_en": "synth_defect_0"
      },
      {
-      "class_id": 1,
+      "category_id": 9001,
       "index": 1,
-      "name": "합성결함1"
+      "name_en": "synth_defect_1"
      },
      {
-      "class_id": 2,
+      "category_id": 9002,
       "index": 2,
-      "name": "합성결함2"
+      "name_en": "synth_defect_2"
      },
      {
-      "class_id": 3,
+      "category_id": 9003,
       "index": 3,
-      "name": "합성결함3"
+      "name_en": "synth_defect_3"
      },
      {
-      "class_id": 4,
+      "category_id": 9004,
       "index": 4,
-      "name": "합성결함4"
+      "name_en": "synth_defect_4"
      },
      {
-      "class_id": 5,
+      "category_id": 9005,
       "index": 5,
-      "name": "합성결함5"
+      "name_en": "synth_defect_5"
      },
      {
-      "class_id": 6,
+      "category_id": 9006,
       "index": 6,
-      "name": "합성결함6"
+      "name_en": "synth_defect_6"
      },
      {
-      "class_id": 7,
+      "category_id": 9007,
       "index": 7,
-      "name": "합성결함7"
+      "name_en": "synth_defect_7"
      }
     ],
     "contract_version": "nova508.model_io/v0",
-    "family": "tiny-synth0-000000000000",
+    "family": "yolo11n-synth0-000000000000",
     "input": {
      "dtype": "float32",
+     "frame": "exif_applied",
      "h": 64,
      "layout": "NHWC",
      "w": 96
     },
-    "model_id": "tiny-synth0-000000000000-fp32",
+    "model_id": "yolo11n-synth0-000000000000-fp32",
+    "model_io": {
+     "geometry_golden_sha256": "c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1",
+     "version": "v0.1"
+    },
     "model_version": "0.0.0-synth",
     "output": {
-     "coords": "input_pixels",
+     "box_format": "cxcywh",
+     "box_units": "input_px",
      "dtype": "float32",
      "kind": "raw",
+     "score": "sigmoid",
      "shape": [
       1,
       12,
-      84
+      126
      ]
     },
     "precision": "fp32",
-    "sidecar_version": 1,
+    "sidecar_version": 2,
     "thresholds": {
      "iou": 0.7,
      "max_det": 100,
@@ -119,7 +127,7 @@
      640,
      640
     ],
-    "model_id": "tiny-synth0-000000000000-fp16",
+    "model_id": "yolo11n-synth0-000000000000-fp16",
     "model_version": "0.0.0-synth",
     "precision": "fp16",
     "runtime": "litert"
@@ -129,12 +137,12 @@
     "bytes": 123456,
     "class_map_version": "synth-cmap-0",
     "contract_version": "nova508.model_io/v0",
-    "file": "tiny_fp16.tflite",
+    "file": "synth_fp16.tflite",
     "input_hw": [
      640,
      640
     ],
-    "model_id": "tiny-synth0-000000000000-fp16",
+    "model_id": "yolo11n-synth0-000000000000-fp16",
     "model_version": "0.0.0-synth",
     "output_kind": "raw",
     "precision": "fp16"
@@ -143,73 +151,81 @@
    "runtime": "litert",
    "sidecar": {
     "artifact_bytes": 1000,
-    "artifact_file": "tiny_fp16.tflite",
+    "artifact_file": "synth_fp16.tflite",
     "artifact_sha256": "6670313666703136667031366670313666703136667031366670313666703136",
+    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
-      "class_id": 0,
+      "category_id": 9000,
       "index": 0,
-      "name": "합성결함0"
+      "name_en": "synth_defect_0"
      },
      {
-      "class_id": 1,
+      "category_id": 9001,
       "index": 1,
-      "name": "합성결함1"
+      "name_en": "synth_defect_1"
      },
      {
-      "class_id": 2,
+      "category_id": 9002,
       "index": 2,
-      "name": "합성결함2"
+      "name_en": "synth_defect_2"
      },
      {
-      "class_id": 3,
+      "category_id": 9003,
       "index": 3,
-      "name": "합성결함3"
+      "name_en": "synth_defect_3"
      },
      {
-      "class_id": 4,
+      "category_id": 9004,
       "index": 4,
-      "name": "합성결함4"
+      "name_en": "synth_defect_4"
      },
      {
-      "class_id": 5,
+      "category_id": 9005,
       "index": 5,
-      "name": "합성결함5"
+      "name_en": "synth_defect_5"
      },
      {
-      "class_id": 6,
+      "category_id": 9006,
       "index": 6,
-      "name": "합성결함6"
+      "name_en": "synth_defect_6"
      },
      {
-      "class_id": 7,
+      "category_id": 9007,
       "index": 7,
-      "name": "합성결함7"
+      "name_en": "synth_defect_7"
      }
     ],
     "contract_version": "nova508.model_io/v0",
-    "family": "tiny-synth0-000000000000",
+    "family": "yolo11n-synth0-000000000000",
     "input": {
      "dtype": "float32",
+     "frame": "exif_applied",
      "h": 640,
      "layout": "NHWC",
      "w": 640
     },
-    "model_id": "tiny-synth0-000000000000-fp16",
+    "model_id": "yolo11n-synth0-000000000000-fp16",
+    "model_io": {
+     "geometry_golden_sha256": "c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1",
+     "version": "v0.1"
+    },
     "model_version": "0.0.0-synth",
     "output": {
-     "coords": "input_pixels",
+     "box_format": "cxcywh",
+     "box_units": "normalized_input",
      "dtype": "float32",
      "kind": "raw",
+     "score": "sigmoid",
      "shape": [
       1,
       12,
-      84
+      8400
      ]
     },
     "precision": "fp16",
-    "sidecar_version": 1,
+    "sidecar_version": 2,
     "thresholds": {
      "iou": 0.7,
      "max_det": 100,
@@ -228,7 +244,7 @@
      640,
      288
     ],
-    "model_id": "tiny-synth0-000000000000-int8",
+    "model_id": "yolo11n-synth0-000000000000-int8",
     "model_version": "0.0.0-synth",
     "precision": "int8",
     "runtime": "litert"
@@ -238,12 +254,12 @@
     "bytes": 123456,
     "class_map_version": "synth-cmap-0",
     "contract_version": "nova508.model_io/v0",
-    "file": "tiny_int8.tflite",
+    "file": "synth_int8.tflite",
     "input_hw": [
      288,
      640
     ],
-    "model_id": "tiny-synth0-000000000000-int8",
+    "model_id": "yolo11n-synth0-000000000000-int8",
     "model_version": "0.0.0-synth",
     "output_kind": "raw",
     "precision": "int8"
@@ -252,73 +268,81 @@
    "runtime": "litert",
    "sidecar": {
     "artifact_bytes": 1000,
-    "artifact_file": "tiny_int8.tflite",
+    "artifact_file": "synth_int8.tflite",
     "artifact_sha256": "696e7438696e7438696e7438696e7438696e7438696e7438696e7438696e7438",
+    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
-      "class_id": 0,
+      "category_id": 9000,
       "index": 0,
-      "name": "합성결함0"
+      "name_en": "synth_defect_0"
      },
      {
-      "class_id": 1,
+      "category_id": 9001,
       "index": 1,
-      "name": "합성결함1"
+      "name_en": "synth_defect_1"
      },
      {
-      "class_id": 2,
+      "category_id": 9002,
       "index": 2,
-      "name": "합성결함2"
+      "name_en": "synth_defect_2"
      },
      {
-      "class_id": 3,
+      "category_id": 9003,
       "index": 3,
-      "name": "합성결함3"
+      "name_en": "synth_defect_3"
      },
      {
-      "class_id": 4,
+      "category_id": 9004,
       "index": 4,
-      "name": "합성결함4"
+      "name_en": "synth_defect_4"
      },
      {
-      "class_id": 5,
+      "category_id": 9005,
       "index": 5,
-      "name": "합성결함5"
+      "name_en": "synth_defect_5"
      },
      {
-      "class_id": 6,
+      "category_id": 9006,
       "index": 6,
-      "name": "합성결함6"
+      "name_en": "synth_defect_6"
      },
      {
-      "class_id": 7,
+      "category_id": 9007,
       "index": 7,
-      "name": "합성결함7"
+      "name_en": "synth_defect_7"
      }
     ],
     "contract_version": "nova508.model_io/v0",
-    "family": "tiny-synth0-000000000000",
+    "family": "yolo11n-synth0-000000000000",
     "input": {
      "dtype": "float32",
+     "frame": "exif_applied",
      "h": 288,
      "layout": "NHWC",
      "w": 640
     },
-    "model_id": "tiny-synth0-000000000000-int8",
+    "model_id": "yolo11n-synth0-000000000000-int8",
+    "model_io": {
+     "geometry_golden_sha256": "c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1",
+     "version": "v0.1"
+    },
     "model_version": "0.0.0-synth",
     "output": {
-     "coords": "input_pixels",
+     "box_format": "cxcywh",
+     "box_units": "normalized_input",
      "dtype": "float32",
      "kind": "raw",
+     "score": "sigmoid",
      "shape": [
       1,
       12,
-      84
+      3780
      ]
     },
     "precision": "int8",
-    "sidecar_version": 1,
+    "sidecar_version": 2,
     "thresholds": {
      "iou": 0.7,
      "max_det": 100,
@@ -337,7 +361,7 @@
      640,
      288
     ],
-    "model_id": "tiny-synth0-000000000000-int8io",
+    "model_id": "yolo11n-synth0-000000000000-int8io",
     "model_version": "0.0.0-synth",
     "precision": "int8",
     "runtime": "litert"
@@ -347,12 +371,12 @@
     "bytes": 123456,
     "class_map_version": "synth-cmap-0",
     "contract_version": "nova508.model_io/v0",
-    "file": "tiny_int8io.tflite",
+    "file": "synth_int8io.tflite",
     "input_hw": [
      288,
      640
     ],
-    "model_id": "tiny-synth0-000000000000-int8io",
+    "model_id": "yolo11n-synth0-000000000000-int8io",
     "model_version": "0.0.0-synth",
     "output_kind": "raw",
     "precision": "int8io"
@@ -361,73 +385,81 @@
    "runtime": "litert",
    "sidecar": {
     "artifact_bytes": 1000,
-    "artifact_file": "tiny_int8io.tflite",
+    "artifact_file": "synth_int8io.tflite",
     "artifact_sha256": "696e7438696f696e7438696f696e7438696f696e7438696f696e7438696f696e",
+    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
-      "class_id": 0,
+      "category_id": 9000,
       "index": 0,
-      "name": "합성결함0"
+      "name_en": "synth_defect_0"
      },
      {
-      "class_id": 1,
+      "category_id": 9001,
       "index": 1,
-      "name": "합성결함1"
+      "name_en": "synth_defect_1"
      },
      {
-      "class_id": 2,
+      "category_id": 9002,
       "index": 2,
-      "name": "합성결함2"
+      "name_en": "synth_defect_2"
      },
      {
-      "class_id": 3,
+      "category_id": 9003,
       "index": 3,
-      "name": "합성결함3"
+      "name_en": "synth_defect_3"
      },
      {
-      "class_id": 4,
+      "category_id": 9004,
       "index": 4,
-      "name": "합성결함4"
+      "name_en": "synth_defect_4"
      },
      {
-      "class_id": 5,
+      "category_id": 9005,
       "index": 5,
-      "name": "합성결함5"
+      "name_en": "synth_defect_5"
      },
      {
-      "class_id": 6,
+      "category_id": 9006,
       "index": 6,
-      "name": "합성결함6"
+      "name_en": "synth_defect_6"
      },
      {
-      "class_id": 7,
+      "category_id": 9007,
       "index": 7,
-      "name": "합성결함7"
+      "name_en": "synth_defect_7"
      }
     ],
     "contract_version": "nova508.model_io/v0",
-    "family": "tiny-synth0-000000000000",
+    "family": "yolo11n-synth0-000000000000",
     "input": {
      "dtype": "int8",
+     "frame": "exif_applied",
      "h": 288,
      "layout": "NHWC",
      "w": 640
     },
-    "model_id": "tiny-synth0-000000000000-int8io",
+    "model_id": "yolo11n-synth0-000000000000-int8io",
+    "model_io": {
+     "geometry_golden_sha256": "c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1",
+     "version": "v0.1"
+    },
     "model_version": "0.0.0-synth",
     "output": {
-     "coords": "input_pixels",
+     "box_format": "cxcywh",
+     "box_units": "input_px",
      "dtype": "float32",
      "kind": "raw",
+     "score": "sigmoid",
      "shape": [
       1,
       12,
-      84
+      3780
      ]
     },
     "precision": "int8io",
-    "sidecar_version": 1,
+    "sidecar_version": 2,
     "thresholds": {
      "iou": 0.7,
      "max_det": 100,
@@ -437,6 +469,6 @@
    }
   }
  ],
- "fixture_version": 1,
+ "fixture_version": 2,
  "generator": "mobile/tools/fixtures.py"
 }

@@ -21,7 +21,7 @@ ONE_WAY_BYTES = 10_427_104  # YOLO11n nc=8 부동소수 state(test_fl_aggregate 
 def test_fedavg_round_failure_then_resume_end_to_end(imported_subset, tmp_path, no_network):
     """T14 종단 smoke + T18 실패 라운드 · 재개 + T9 통신량 + T21 메모리 · 순차 + 참조 루프 대조.
 
-    01_B §5 T14 규칙(실측 60초 또는 RSS 3 GB 초과 → resource_heavy): 이 Mac 실측 합계 26.8초 ·
+    구현 규약 §5 T14 규칙(실측 60초 또는 RSS 3 GB 초과 → resource_heavy): 이 Mac 실측 합계 26.8초 ·
     드라이버 + Ray RSS 합 최대 3.0 GiB(≈ 3.2 GB, 공유 메모리 중복 계산)라 통합 게이트 전용으로 옮겼다.
     """
     work = tmp_path / "w"

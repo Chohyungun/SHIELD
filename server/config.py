@@ -18,7 +18,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNTH_CMAP_PATH = Path(__file__).resolve().parent / "class_maps" / "synth-cmap-0.yaml"
-# 데이터 클래스 매핑. 파일이 있으면 기본 등록 목록에 자동으로 붙는다.
+E01_CMAP_PATH = Path(__file__).resolve().parent / "class_maps" / "e01-scratch-nc1-v1.yaml"
+# 데이터 모듈 소유 클래스 매핑(공통 결정 X1). main 에 들어오면 기본 등록 목록에 자동으로 붙는다.
 A_CMAP_PATH = REPO_ROOT / "data" / "class_map_v0.yaml"
 DEFAULT_KNOWLEDGE_PATH = Path(__file__).resolve().parent / "report" / "kb" / "knowledge_v0.yaml"
 LOCAL_CONFIG_PATH = REPO_ROOT / "configs" / "local" / "server.yaml"
@@ -93,7 +94,7 @@ class ServerConfig:
 
 
 def default_class_map_paths() -> tuple[Path, ...]:
-    paths = [SYNTH_CMAP_PATH]
+    paths = [SYNTH_CMAP_PATH, E01_CMAP_PATH]
     if A_CMAP_PATH.exists():
         paths.append(A_CMAP_PATH)
     return tuple(paths)

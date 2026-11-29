@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Literal
 
 from omegaconf import OmegaConf
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_serializer, model_validator
 
 from training.hashing import canonical_json, sha256_bytes
 
 
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = {"extra": "forbid", "frozen": True}
 
 
 class ModelCfg(_Strict):
@@ -22,7 +22,7 @@ class ModelCfg(_Strict):
     imgsz: tuple[int, int] = (640, 640)  # (W, H)
     init: Literal["random", "file"] = "random"
     init_file_sha256: str | None = None
-    # 게이트 Important 3: 모바일 와의 export smoke 로 출력 꼴을 확정했는지. yolo26n 실데이터 학습은 true 일 때만
+    # 게이트 Important 3: C 와의 export smoke 로 출력 꼴을 확정했는지. yolo26n 실데이터 학습은 true 일 때만
     export_shape_confirmed: bool = False
 
     @field_validator("imgsz")
@@ -118,7 +118,7 @@ class FLCfg(_Strict):
 
 class IOCfg(_Strict):
     checkpoint_every_rounds: int = Field(1, ge=1)
-    # 라운드 체크포인트 보존(실행 조건): 0 이면 전부 보존. k > 0 이면 k 의 배수 라운드 + 마지막 keep_last 개만
+    # 라운드 체크포인트 보존(결정 1102b): 0 이면 전부 보존. k > 0 이면 k 의 배수 라운드 + 마지막 keep_last 개만
     # 남기고, 이 실행이 만든 나머지 라운드 체크포인트는 다음 라운드들이 완료된 뒤 지운다(로컬 · 미러).
     checkpoint_keep_every: int = Field(0, ge=0)
     checkpoint_keep_last: int = Field(2, ge=1)
@@ -165,6 +165,27 @@ class TrainConfig(_Strict):
     @property
     def train_silos(self) -> tuple[str, ...]:
         return (self.local_silo,) if self.arm == "local" else self.data.silos
+
+    e02_augment: E02AugmentCfg | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, serialize):
+        data = serialize(self)
+        if self.e02_augment is None:
+            data.pop("e02_augment", None)
+        return data
+
+
+class E02AugmentCfg(_Strict):
+    mosaic: float = Field(ge=0, le=1)
+    mosaic_off_epochs: int = Field(ge=0)
+    vflip: float = Field(ge=0, le=1)
+    mosaic_translate: float = Field(ge=0, lt=0.5)
+    min_box_px: float = Field(gt=0)
+    min_visible_fraction: float = Field(ge=0, le=1)
+
+
+TrainConfig.model_rebuild()
 
 
 def load_config(paths: Sequence[Path | str], overrides: Sequence[str] = ()) -> TrainConfig:

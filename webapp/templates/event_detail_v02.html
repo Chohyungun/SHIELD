@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}이벤트 #{{ srv.server_seq }}{% endblock %}
+{% block main %}
+<h1>이벤트 #{{ srv.server_seq }}
+  {% if ev.data_origin == "synthetic" %}<span class="badge badge-synth">합성</span>{% endif %}
+  {% if ev.hold.flag %}<span class="badge badge-hold">판독 보류</span>{% endif %}
+</h1>
+<p class="muted"><code>{{ ev.event_id }}</code> · <a href="/events/{{ ev.event_id }}/report">보고서 보기 ({{ REPORT_STATUS_KO[srv.report_status] }})</a></p>
+
+<div class="two-col">
+  <div>{% include "_image.html" %}</div>
+  <div>
+    <h2>검출</h2>
+    {% if dets %}
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">#</th><th scope="col">클래스</th><th scope="col">번호 · category</th><th scope="col">신뢰도</th><th scope="col">상자(x · y · 폭 · 높이, px)</th></tr></thead>
+      <tbody>
+      {% for d in dets %}
+        <tr class="det-row"><td>{{ d.idx }}</td><td>{{ d.name }}</td><td>{{ d.class_index }} · {{ d.category_id }}</td><td>{{ "%.3f" | format(d.score) }}</td><td>{{ d.bbox | join(", ") }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="state-empty">검출 없음 — 이 모델 · 임계값에서 찾지 못했다는 뜻이며 결함이 없다는 판정이 아니다.</p>
+    {% endif %}
+    {% if ev.hold.flag %}<p><span class="badge badge-hold">판독 보류</span> 사유: {{ ev.hold.reasons | join(", ") }}</p>{% endif %}
+  </div>
+</div>
+
+<h2>촬영 · 수신</h2>
+<dl class="facts">
+  <dt>사이트</dt><dd>{{ ev.site.site_id }}{% if ev.site.kind == "virtual" %} <span class="badge badge-virtual">가상 사일로</span>{% endif %}</dd>
+  <dt>구역</dt><dd>{{ ev.capture.zone_id }}{% if ev.capture.block_id %} · 블록 {{ ev.capture.block_id }}{% endif %}{% if ev.capture.project_id %} · 프로젝트 {{ ev.capture.project_id }}{% endif %}</dd>
+  <dt>촬영 방식</dt><dd>{{ SOURCE_KO[ev.capture.source] }}</dd>
+  <dt>{{ TIME_BASIS_KO[ev.capture.time_basis] }}</dt><dd>{{ srv.captured_at_local | phone }}</dd>
+  <dt>시각 기준</dt><dd><code>{{ ev.capture.time_basis }}</code></dd>
+  <dt>수신(서버 시계, UTC)</dt><dd>{{ srv.received_at | utc }} · 마지막 수신 {{ srv.last_received_at | utc }}</dd>
+  <dt>전송</dt><dd>{{ POLICY_KO[ev.transfer.policy] }} 정책 · 수신 횟수 {{ srv.attempt_count }} · 첫 전송 방식 {{ srv.first_delivery.mode or "미기재" }}</dd>
+  <dt>이미지 바이트</dt><dd>신고 {{ declared_total }} · 서버 보유 {{ stored_total }} (논리 payload 기준)</dd>
+  <dt>기기</dt><dd>{{ ev.device.device_id }}{% if ev.device.model %} · {{ ev.device.model }}{% endif %}</dd>
+</dl>
+
+<h2>모델</h2>
+<dl class="facts">
+  <dt>식별자</dt><dd>{{ ev.model.model_id }} / {{ ev.model.model_version }} <span class="badge badge-model-{{ srv.model_status }}">{{ MODEL_STATUS_KO[srv.model_status] }}</span></dd>
+  <dt>산출물</dt><dd>sha256 <code>{{ ev.model.artifact_sha256[:12] }}</code> · {{ ev.model.precision }} · {{ ev.model.runtime }}/{{ ev.model.delegate }} · 입력 {{ ev.model.input_size | join("×") }}</dd>
+  <dt>클래스 맵</dt><dd>{{ ev.model.class_map_version }}</dd>
+  <dt>후처리</dt><dd>score ≥ {{ ev.postprocess.score_threshold }} · NMS IoU {{ ev.postprocess.nms_iou }} · 최대 {{ ev.postprocess.max_det }}건</dd>
+</dl>
+
+<h2>수신 시도</h2>
+{% if attempts %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">수신(서버 시계, UTC)</th><th scope="col">경로</th><th scope="col">결과</th><th scope="col">폰 attempt</th><th scope="col">전송 방식</th></tr></thead>
+  <tbody>
+  {% for a in attempts %}
+    <tr><td>{{ a.received_at | utc }}</td><td>{{ a.route }}</td><td>{{ a.result }} ({{ a.http_status }})</td><td>{{ a.delivery_attempt or "—" }}</td><td>{{ a.delivery_mode or "미기재" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">원장 기록 없음</p>{% endif %}
+{% if srv.conflict_count %}<p><span class="badge badge-hold">동기화 충돌 {{ srv.conflict_count }}건</span> — 같은 event_id 에 내용이 다른 이벤트가 왔다(<a href="/ops">운영</a>).</p>{% endif %}
+
+<h2>알림</h2>
+{% include "_notifications.html" %}
+{% endblock %}

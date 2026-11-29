@@ -1,4 +1,4 @@
-"""검사 이벤트 수집 — event_id 기반 idempotency(서버 쪽, 구현 규약).
+"""검사 이벤트 수집 — event_id 기반 idempotency(서버 쪽, 구현 규약 §3).
 
 판정: 새 event_id → created(201). 같은 event_id · 같은 body_sha256 → duplicate(200, attempt_count+1).
 같은 event_id · 다른 body_sha256 → conflict(409, 저장 안 함, sync_conflicts 기록).
@@ -21,7 +21,7 @@ from server.canonical import body_digest, canonical_json
 from server.classmap import ClassMapRegistry
 from server.config import ServerConfig
 from server.measure import timings
-from server.schemas.event_v0 import InspectionEvent, parse_event
+from server.schemas.dispatch import BatchItem, Event, EventParseError, parse_event
 
 HTTP_STATUS = {"created": 201, "duplicate": 200, "conflict": 409, "invalid": 422, "forbidden": 403,
                "too_large": 413}
@@ -101,7 +101,7 @@ class IngestService:
         self.after_commit = after_commit
 
     # ---- 검증 ----------------------------------------------------------------
-    def _context_error(self, ev: InspectionEvent) -> IngestOutcome | None:
+    def _context_error(self, ev: Event) -> IngestOutcome | None:
         eid = ev.event_id
         if ev.data_origin != "synthetic" and not self.config.real_data_allowed:
             return _err("forbidden", "real_data_not_approved",
@@ -124,13 +124,18 @@ class IngestService:
                             f"{d.category_id} 가 맵 {cmap.version} 과 맞지 않는다", event_id=eid)
         return None
 
-    def parse(self, raw: bytes) -> tuple[InspectionEvent | None, IngestOutcome | None]:
+    def parse(self, raw: bytes) -> tuple[Event | None, IngestOutcome | None]:
         try:
             json.loads(raw)
         except (ValueError, UnicodeDecodeError):
             return None, _err("invalid", "invalid_json", "JSON 으로 읽을 수 없다")
         try:
             ev = parse_event(raw)
+        except EventParseError as exc:
+            obj = json.loads(raw)
+            eid = obj.get("event_id") if isinstance(obj, dict) else None
+            return None, _err("invalid", exc.code, str(exc),
+                              event_id=eid if isinstance(eid, str) else None)
         except ValidationError as exc:
             eid = None
             try:
@@ -165,7 +170,16 @@ class IngestService:
                         event_id=eid if isinstance(eid, str) else None)
         return self.ingest_bytes(raw, request_id=request_id)
 
-    def store(self, ev: InspectionEvent, *, request_id: str) -> IngestOutcome:
+    def ingest_batch_item(self, item: BatchItem, *, request_id: str) -> IngestOutcome:
+        eid = item.value.get("event_id") if isinstance(item.value, dict) else None
+        eid = eid if isinstance(eid, str) else None
+        if item.encoded_bytes > self.config.max_event_bytes:
+            return _err("too_large", "too_large", "이벤트 본문이 상한을 넘는다", event_id=eid)
+        if item.error is not None:
+            return _err("invalid", item.error.code, str(item.error), event_id=eid)
+        return self.ingest_obj(item.value, request_id=request_id)
+
+    def store(self, ev: Event, *, request_id: str) -> IngestOutcome:
         try:
             norm, sha = body_digest(ev)
         except (ArithmeticError, ValueError, TypeError) as exc:

@@ -2,6 +2,7 @@ package org.nova508.ondevice.session
 
 import android.content.Intent
 import org.json.JSONObject
+import org.nova508.ondevice.events.InspectionEvent
 
 /**
  * 세션 설정. 화면 버튼(기본값) 또는 `adb shell am start ... --es mode measure --es input file_video ...` 로 준다.
@@ -24,11 +25,15 @@ data class SessionConfig(
     val idleS: Double = 0.0,
     val siteId: String = "silo-1",
     val zoneId: String = "Z0",
-    val dataOrigin: String = "synthetic",
+    /** 주지 않으면 null — 실제 값은 [origin](카메라 입력이 synthetic 으로 나가지 않게, 검토 m-12). */
+    val dataOrigin: String? = null,
+    /** 검출 원천. replay는 파일 프레임 + 봉인한 합성 검출 목록이다. */
+    val detector: String = "model",
+    val s1Analysis: Boolean = false,
     val tag: String = "",
     val saveEventFrames: Boolean = mode == "flight",
     val frameStoreCapMb: Long = 2048,
-    val normalEventWindowS: Double = 10.0,
+    val normalEventWindowS: Double = if (detector == "replay") 0.0 else 10.0,
     val overlay: Boolean = mode == "measure",
 ) {
     init {
@@ -37,16 +42,29 @@ data class SessionConfig(
         require(capture in setOf("handheld", "airborne")) { "capture $capture" }
         require(accel in setOf("cpu", "gpu", "npu")) { "accel $accel" }
         require(pacing in setOf("max", "realtime")) { "pacing $pacing" }
-        require(dataOrigin in setOf("synthetic", "aihub_71447", "own_capture")) { "data_origin $dataOrigin" }
+        if (dataOrigin != null) require(dataOrigin in InspectionEvent.DATA_ORIGINS) { "data_origin $dataOrigin" }
+        require(detector in setOf("model", "replay")) { "detector $detector" }
+        require(input != "camera" || origin == "own_capture") { "camera input requires own_capture" }
+        require(detector != "replay" || origin == "synthetic") { "replay detector requires synthetic" }
+        require(detector != "replay" || input in setOf("file_video", "file_images")) { "replay detector requires file input" }
+        require(!s1Analysis || detector == "replay") { "s1Analysis requires replay detector" }
+        require(detector != "replay" || normalEventWindowS == 0.0) { "replay normal event window must be zero" }
+        // 사건 v0.2 의 site_id · zone_id 규칙(^[A-Za-z0-9._-]{1,64}$)을 세션 시작 전에 건다(서버 422 대신 시작 거부)
+        require(InspectionEvent.ID_PATTERN.matches(siteId)) { "site_id '$siteId'" }
+        require(InspectionEvent.ID_PATTERN.matches(zoneId)) { "zone_id '$zoneId'" }
     }
 
-    val loop: Boolean get() = durationS > 0 || mode == "flight"
+    val loop: Boolean get() = detector != "replay" && (durationS > 0 || mode == "flight")
+
+    /** 사건의 data_origin: 준 값, 없으면 카메라는 own_capture · 파일은 synthetic. */
+    val origin: String get() = dataOrigin ?: if (input == "camera") "own_capture" else "synthetic"
 
     fun toJson(): JSONObject = JSONObject().put("mode", mode).put("input", input).put("input_path", inputPath)
         .put("capture", capture).put("model", model).put("accel", accel).put("warmup_frames", warmupFrames)
         .put("warmup_min_s", warmupMinS).put("measure_frames", measureFrames).put("duration_s", durationS)
         .put("pacing", pacing).put("probe_s", probeS).put("idle_s", idleS).put("site_id", siteId)
-        .put("zone_id", zoneId).put("data_origin", dataOrigin).put("tag", tag)
+        .put("zone_id", zoneId).put("data_origin", origin).put("data_origin_given", dataOrigin != null).put("tag", tag)
+        .put("detector", detector).put("s1_analysis", s1Analysis).put("measurement_eligible", !s1Analysis && detector != "replay")
         .put("save_event_frames", saveEventFrames).put("frame_store_cap_mb", frameStoreCapMb)
         .put("normal_event_window_s", normalEventWindowS).put("overlay", overlay)
 
@@ -64,7 +82,8 @@ data class SessionConfig(
                 measureFrames = n("measure_frames", d.measureFrames.toDouble()).toInt(),
                 durationS = n("duration_s", d.durationS), pacing = s("pacing", d.pacing),
                 probeS = n("probe_s", d.probeS), idleS = n("idle_s", d.idleS), siteId = s("site_id", d.siteId),
-                zoneId = s("zone_id", d.zoneId), dataOrigin = s("data_origin", d.dataOrigin), tag = s("tag", d.tag),
+                zoneId = s("zone_id", d.zoneId), dataOrigin = i.getStringExtra("data_origin"), tag = s("tag", d.tag),
+                detector = s("detector", d.detector), s1Analysis = s("s1_analysis", "false").toBooleanStrict(),
                 saveEventFrames = i.getStringExtra("save_event_frames")?.toBoolean() ?: (mode == "flight"),
                 overlay = i.getStringExtra("overlay")?.toBoolean() ?: (mode == "measure"),
             )

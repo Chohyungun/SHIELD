@@ -126,6 +126,54 @@ def test_long_run_windows_and_first_last(tmp_path):
     assert s["first_vs_last"]["fps_ratio"] == pytest.approx(1.0, rel=0.05)
 
 
+def _with_headroom(d, nan_at=(0,)):
+    # 1111a 앱 꼴: 50 샘플(10 s) 에 한 번만 호출, 그 사이 null · not_sampled. nan_at 번째 호출은 NaN.
+    res = [json.loads(x) for x in (d / "resources.jsonl").read_text().splitlines()]
+    calls = 0
+    for k, r in enumerate(res):
+        if k % 50:
+            r.update(headroom=None, headroom_sampled=False, headroom_state="not_sampled")
+        else:
+            nan = calls in nan_at
+            r.update(headroom=None if nan else 0.30 + 0.01 * calls, headroom_sampled=True,
+                     headroom_state="nan" if nan else "ok")
+            calls += 1
+    (d / "resources.jsonl").write_text("\n".join(json.dumps(x) for x in res) + "\n")
+    return res
+
+
+def test_headroom_summary_counts_states_and_uses_only_ok_values(tmp_path):
+    d = _write_session(tmp_path / "s", n_meas=400)
+    res = _with_headroom(d)
+    s = summarize.summarize(d)
+    h = s["thermal"]["headroom"]
+    n_calls = (len(res) + 49) // 50
+    assert h["calls"] == n_calls and h["states"]["nan"] == 1 and h["states"]["ok"] == n_calls - 1
+    assert h["states"]["not_sampled"] == len(res) - n_calls
+    assert h["ok_n"] == n_calls - 1 and h["ok_min"] == pytest.approx(0.31)  # NaN(첫 호출) 은 값으로 들어가지 않는다
+    old = _write_session(tmp_path / "old")  # 상태 칸 없는 예전 로그: 값이 있어도 집계하지 않는다
+    assert summarize.summarize(old)["thermal"]["headroom"] == {
+        "states": {"unrecorded": len((old / "resources.jsonl").read_text().splitlines())},
+        "calls": 0, "ok_n": 0, "ok_min": None, "ok_max": None, "ok_last": None}
+
+
+@pytest.mark.parametrize("bad", [
+    {"headroom": 0.4, "headroom_sampled": False, "headroom_state": "not_sampled"},  # 이전 값 복제
+    {"headroom": 0.4, "headroom_sampled": True, "headroom_state": "nan"},
+    {"headroom": None, "headroom_sampled": True, "headroom_state": "ok"},
+    {"headroom": 0.4, "headroom_sampled": False, "headroom_state": "ok"},
+    {"headroom": None, "headroom_sampled": False, "headroom_state": "unknown"},
+    {"headroom": None, "headroom_state": "unsupported_api"},
+])
+def test_schema_rejects_inconsistent_headroom(tmp_path, bad):
+    d = _write_session(tmp_path / "s")
+    res = [json.loads(x) for x in (d / "resources.jsonl").read_text().splitlines()]
+    res[3] = {k: v for k, v in res[3].items() if not k.startswith("headroom")} | bad
+    (d / "resources.jsonl").write_text("\n".join(json.dumps(x) for x in res) + "\n")
+    with pytest.raises(summarize.SchemaError):
+        summarize.validate(summarize.load_session(d))
+
+
 def test_summary_written_with_provenance(tmp_path):
     d = _write_session(tmp_path / "s")
     out = summarize.write_summary(d)
@@ -333,6 +381,13 @@ def test_results_table_groups_conditions_and_battery(tmp_path):
     assert not bp["energy_valid"] and bp["rows"][0]["plugged_any"]
     md = results_table.markdown(rows, "x y", bp)
     assert results_table.LABEL in md and "내지 않음" in md
+    hd = _write_session(tmp_path / "h", n_meas=400)
+    _with_headroom(hd, nan_at=(1,))  # 측정 구간 첫 10 s 창의 호출(t = 10 s) 이 NaN
+    summarize.write_summary(hd)
+    bh = results_table.battery_trend(hd, step_s=10.0)
+    assert [b["headroom_max"] for b in bh["rows"]][:3] == [None, pytest.approx(0.32), pytest.approx(0.33)]
+    assert bh["rows"][0]["headroom_states"] == ["nan", "not_sampled"]
+    assert "—(nan)" in results_table.markdown(rows, "x y", bh)
     out = tmp_path / "r.md"
     assert results_table.main(["--dir", str(root), "--battery-dir", str(plugged), "--out", str(out)]) == 0
     assert json.loads(out.with_suffix(".json").read_text())["label"] == results_table.LABEL

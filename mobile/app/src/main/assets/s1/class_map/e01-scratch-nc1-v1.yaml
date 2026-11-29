@@ -1,0 +1,10 @@
+# E01 배포용 파생 맵. 부모의 스크래치 index 6을 nc1 출력 index 0에 대응한다.
+class_map_version: e01-scratch-nc1-v1
+synthetic: false
+nc: 1
+parent:
+  class_map_version: aihub71447-cmap-v0
+  file_sha256: 25e685551d2dffe27f0d222e6cdf683ccbcfb1c993d9704b1757d391e869b69f
+  contract_digest: b66b66b90b9421eace22ad0cd36831fcb78fd1462d483dd040a595a7b7f0a6d4
+classes:
+  - {aihub_id: 302, det_index: 0, name_ko: 스크래치, name_en: scratch}

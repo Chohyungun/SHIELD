@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova508:llm:s1:golden_manifest:v0.1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "nova508.llm.s1-goldens.v0.1"
+    },
+    "dataset_version": {
+      "const": "s1-phone-phase1-v0.1"
+    },
+    "synthetic": {
+      "const": true
+    },
+    "deployment": {
+      "const": "test_resources_only_not_app_assets"
+    },
+    "oracles": {
+      "type": "object",
+      "properties": {
+        "L_commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "D_commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "required": [
+        "L_commit",
+        "D_commit",
+        "source_files"
+      ],
+      "additionalProperties": false
+    },
+    "profiles": {
+      "const": [
+        "e01_phone_demo",
+        "parser_boundary"
+      ]
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "sha256",
+          "size_bytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "layer": {
+            "enum": [
+              "snapshot",
+              "admission",
+              "json_parse",
+              "integer_boundary"
+            ]
+          },
+          "profile": {
+            "enum": [
+              "e01_phone_demo",
+              "parser_boundary"
+            ]
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expected": {
+            "type": "object",
+            "properties": {
+              "valid": {
+                "type": "boolean"
+              },
+              "primary_code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stage": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "snapshot_sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "canonical_sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "draft_sha256": {
+                "const": null
+              },
+              "first_output_valid": {
+                "const": null
+              },
+              "not_run_reason": {
+                "const": "phase1_no_generation"
+              },
+              "manual": {
+                "type": "boolean"
+              },
+              "oracle": {
+                "enum": [
+                  "L_b23d8dc_parse",
+                  "D_adea206_canonical",
+                  "manual_contract"
+                ]
+              },
+              "error_detail": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "valid",
+              "primary_code",
+              "stage",
+              "snapshot_sha256",
+              "canonical_sha256",
+              "draft_sha256",
+              "first_output_valid",
+              "not_run_reason",
+              "manual",
+              "oracle",
+              "error_detail"
+            ],
+            "additionalProperties": false
+          },
+          "mutation_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guards": {
+            "type": "object",
+            "properties": {
+              "detection_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "hold": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "case_id",
+          "layer",
+          "profile",
+          "inputs",
+          "expected",
+          "mutation_of",
+          "guards"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset_version",
+    "synthetic",
+    "deployment",
+    "oracles",
+    "profiles",
+    "files",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "description": "Phase 1 dataset only: no knowledge bundle, generation policy/support ledger, raw model output, strict/full-pipeline/runtime cases or placeholder phase 2 expectations. inputs maps role names to safe relative POSIX paths in files. Admission unit control pins are isolated synthetic equality controls, not D deployment pins. Multi-defect precedence is promised only for listed cases. Full phase 2 dataset requires a new dataset version/schema revision through its gate."
+}

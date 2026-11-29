@@ -1,4 +1,4 @@
-"""Local · Pooled 실행(구현 규약): Flower 없이 같은 엔진 · 같은 평가 함수.
+"""Local · Pooled 실행(구현 규약 §3-5): Flower 없이 같은 엔진 · 같은 평가 함수.
 
 한 라운드 = E epoch(FedAvg 1 라운드와 같은 노출). 라운드마다 val 평가 → best 갱신 → 체크포인트 · 지표 게시.
 `--stop-after-round k` 는 k 라운드를 마치고 멈춘다(Colab 첫 실행 dry-run). 같은 run_id 로 다시 부르면 재개.
@@ -22,16 +22,16 @@ import torch
 from training.checkpoint import COUNTERS_SCHEMA, RESULT_SCHEMA, SCORE_METRIC, RunRecorder
 from training.config import TrainConfig, config_sha256, load_config
 from training.data import (
-    DetectionDataset,
     SubsetIndex,
     check_normal_fraction,
     data_inputs,
     load_index,
-    make_loader,
     n_train_images,
     select,
 )
 from training.device import PeakMemory, resolve_device
+from training.e02_augment import local_cache_dir, train_loader_factory
+from training.e02_subset import require_training_subset
 from training.engine import Counters, build_optimizer, train_epochs
 from training.evaluate import evaluate_items, scorer_info
 from training.hashing import sha256_bytes
@@ -213,9 +213,10 @@ def prepare_init(
 
 def _index_and_sets(cfg: TrainConfig, data_root: Path, approval: Path | None):
     kind = check_data_source(data_root, approval)
+    require_training_subset(data_root, cfg, kind)
     if kind != "synthetic" and cfg.model.arch == "yolo26n" and not cfg.model.export_shape_confirmed:
         raise ValueError(
-            "yolo26n 은 export 출력 꼴 확정(모바일 와의 export smoke) 전에는 실데이터 학습 금지 — "
+            "yolo26n 은 export 출력 꼴 확정(C 와의 export smoke) 전에는 실데이터 학습 금지 — "
             "게이트 Important 3(model.export_shape_confirmed)"
         )
     index: SubsetIndex = load_index(
@@ -242,14 +243,18 @@ def run_training(
     init_file: Path | None = None,
     evaluate_round: EvaluateRound | None = None,
     num_workers: int | None = None,
+    cache_images: bool = False,
 ) -> RunOutcome:
     """num_workers: 설정을 바꾸지 않는 운영용 덮어쓰기(재개 때 로더 worker 수만 바꾼다). worker 수는 표본 순서 ·
     증강 난수에 영향이 없다(표본 키 시드) — 그래서 설정 해시에 넣지 않고 라운드 지표 extra 에 실제 값을 남긴다."""
     if cfg.arm == "fedavg":
         raise ValueError("arm=fedavg 는 fl.simulate 로 돈다")
     data_root = Path(data_root)
+    cache = local_cache_dir(work, cache_images)
+    if cache is not None and cfg.e02_augment is None:
+        raise ValueError("--cache-images requires E02 augmentation")
     kind, index, val_sets = _index_and_sets(cfg, data_root, approval)
-    E, R, B = cfg.budget.local_epochs, cfg.budget.rounds, cfg.budget.batch_size
+    E, R = cfg.budget.local_epochs, cfg.budget.rounds
     total_epochs = E * R
     workers = cfg.runtime.num_workers if num_workers is None else num_workers
     if workers < 0:
@@ -281,18 +286,7 @@ def run_training(
 
         items = select(index, "train", cfg.train_silos)
         stream = cfg.local_silo if cfg.arm == "local" else "pooled"
-        ds = DetectionDataset(data_root, items, cfg.model.imgsz, cfg.augment)
-
-        def loader_for_epoch(e):
-            return make_loader(
-                ds,
-                B,
-                seed=cfg.seed,
-                stream=stream,
-                epoch=e,
-                shuffle=True,
-                num_workers=workers,
-            )
+        epoch_loader = train_loader_factory(cfg, data_root, items, stream, workers, cache)
 
         evaluate_round = evaluate_round or default_evaluator(cfg, data_root, val_sets, device)
         last = min(R, stop_after_round) if stop_after_round else R
@@ -301,9 +295,15 @@ def run_training(
             memory = PeakMemory(device)  # 라운드 창(증가분 · CUDA peak 를 라운드마다 다시 잰다)
             t_round = time.perf_counter()
             steps0, samples0 = counters.optimizer_steps, counters.samples_updated
+            epoch_times = {}
+
+            def record_epoch(epoch, seconds, *, times=epoch_times, round_number=r):
+                times[str(epoch)] = seconds
+                progress_mark("EPOCH", run_id, round_number, R, epoch=epoch, train_seconds=seconds)
+
             train_epochs(
                 model,
-                loader_for_epoch=loader_for_epoch,
+                loader_for_epoch=lambda e: epoch_loader(epoch=e),
                 epochs=range((r - 1) * E, r * E),
                 optimizer=optimizer,
                 optim_cfg=cfg.optim,
@@ -312,6 +312,7 @@ def run_training(
                 counters=counters,
                 memory=memory,
                 nan_patience=cfg.runtime.nan_patience,
+                on_epoch=record_epoch if cfg.experiment == "E02" else None,
             )
             progress_mark(
                 "TRAINED",
@@ -342,6 +343,7 @@ def run_training(
                     "round_optimizer_steps": counters.optimizer_steps - steps0,
                     "round_samples_updated": counters.samples_updated - samples0,
                     "num_workers": workers,
+                    **({"epoch_train_seconds": epoch_times} if epoch_times else {}),
                 },
             )
 
@@ -397,7 +399,7 @@ def run_training(
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Local · Pooled 학습(모듈)")
+    ap = argparse.ArgumentParser(description="Local · Pooled 학습")
     ap.add_argument("--config", action="append", required=True)
     ap.add_argument("--set", action="append", default=[], help="점 표기 덮어쓰기 key=value")
     ap.add_argument("--data", required=True, type=Path)
@@ -408,6 +410,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--stop-after-round", type=int)
     ap.add_argument("--code-commit")
     ap.add_argument("--init-file", type=Path)
+    ap.add_argument("--cache-images", action="store_true")
     ap.add_argument(
         "--num-workers", type=int, help="로더 worker 수 운영 덮어쓰기(설정 해시 불변, 재개 가능)"
     )
@@ -424,6 +427,7 @@ def main(argv: list[str] | None = None) -> None:
         code_commit=a.code_commit,
         init_file=a.init_file,
         num_workers=a.num_workers,
+        cache_images=a.cache_images,
     )
     print(
         json.dumps(

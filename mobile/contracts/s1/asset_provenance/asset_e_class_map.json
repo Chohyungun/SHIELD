@@ -1,0 +1,11 @@
+{
+ "commit": "e93faa6ec46d585dd6057f8d0d5262c7814ac11f",
+ "file_count": 1,
+ "manifest": null,
+ "manifest_sha256": null,
+ "review_state": "pre_review",
+ "set": "asset_e_class_map",
+ "source_root": "server/class_maps",
+ "total_bytes": 455,
+ "track": "E"
+}

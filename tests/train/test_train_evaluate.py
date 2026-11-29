@@ -10,6 +10,7 @@ from training.evaluate import (
     Detections,
     DuplicateFinalEval,
     EvalAssetDenied,
+    append_access_row,
     evaluate_items,
     open_eval_set,
     score_detection_set,
@@ -117,7 +118,14 @@ def test_eval_assets_need_final_flag_once_and_are_logged(imported_subset, tmp_pa
         open_eval_set(idx, "test", experiment="E01", final=False, **kw)
     with pytest.raises(EvalAssetDenied):
         open_eval_set(idx, "holdout", experiment="E01", final=True, **kw)  # 동결 목록 없음
+    with pytest.raises(EvalAssetDenied):
+        open_eval_set(idx, "test", experiment="E01", final=True, **kw)  # 검증 규칙: test 도 동결 필수
     assert not log.exists()
+    with pytest.raises(EvalAssetDenied, match="등록된 유일한 동결"):  # 원장에 freeze 없음
+        open_eval_set(
+            idx, "holdout", experiment="E01", final=True, frozen_manifest_sha256="f" * 64, **kw
+        )
+    append_access_row(log, {"event": "freeze", "frozen_sha256": "f" * 64})
     items = open_eval_set(
         idx, "holdout", experiment="E01", final=True, frozen_manifest_sha256="f" * 64, **kw
     )
@@ -126,9 +134,9 @@ def test_eval_assets_need_final_flag_once_and_are_logged(imported_subset, tmp_pa
             idx, "holdout", experiment="E01", final=True, frozen_manifest_sha256="f" * 64, **kw
         )
     assert open_eval_set(
-        idx, "test", experiment="E01", final=True, **kw
+        idx, "test", experiment="E01", final=True, frozen_manifest_sha256="f" * 64, **kw
     )  # split 이 다르면 따로 1회
-    rows = [json.loads(x) for x in log.read_text().splitlines()]
+    rows = [json.loads(x) for x in log.read_text().splitlines()][1:]
     assert [r["split"] for r in rows] == ["holdout", "test"]
     assert rows[0]["n_images"] == len(items) and rows[0]["frozen_manifest_sha256"] == "f" * 64
     assert {"time_utc", "run_id", "checkpoint_sha256", "experiment", "silos"} <= set(rows[0])

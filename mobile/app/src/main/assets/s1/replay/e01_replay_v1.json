@@ -1,0 +1,396 @@
+{
+  "schema": "nova508.c.s1-replay.v1",
+  "description": "[합성] 재생 검출 입력 · 기대값 아님",
+  "input_size": [
+    640,
+    640
+  ],
+  "postprocess": {
+    "score_threshold": 0.25,
+    "nms_iou": 0.7,
+    "max_det": 300
+  },
+  "frames": [
+    {
+      "id": "SYN-n0-h0",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-n0-h1",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [],
+      "hold_reasons": [
+        "blur"
+      ]
+    },
+    {
+      "id": "SYN-n1-h0",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        }
+      ],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-n1-h1",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        }
+      ],
+      "hold_reasons": [
+        "blur"
+      ]
+    },
+    {
+      "id": "SYN-n2-h0",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.5700000000000001,
+          "bbox_xywh": [
+            47.5,
+            31.25,
+            33,
+            41
+          ]
+        }
+      ],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-n2-h1",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.5700000000000001,
+          "bbox_xywh": [
+            47.5,
+            31.25,
+            33,
+            41
+          ]
+        }
+      ],
+      "hold_reasons": [
+        "blur"
+      ]
+    },
+    {
+      "id": "SYN-n3-h0",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.5700000000000001,
+          "bbox_xywh": [
+            47.5,
+            31.25,
+            33,
+            41
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.64,
+          "bbox_xywh": [
+            85.0,
+            42.5,
+            36,
+            42
+          ]
+        }
+      ],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-n3-h1",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.5700000000000001,
+          "bbox_xywh": [
+            47.5,
+            31.25,
+            33,
+            41
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.64,
+          "bbox_xywh": [
+            85.0,
+            42.5,
+            36,
+            42
+          ]
+        }
+      ],
+      "hold_reasons": [
+        "blur"
+      ]
+    },
+    {
+      "id": "SYN-n4-h0",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.5700000000000001,
+          "bbox_xywh": [
+            47.5,
+            31.25,
+            33,
+            41
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.64,
+          "bbox_xywh": [
+            85.0,
+            42.5,
+            36,
+            42
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.71,
+          "bbox_xywh": [
+            122.5,
+            53.75,
+            39,
+            43
+          ]
+        }
+      ],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-n4-h1",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.5,
+          "bbox_xywh": [
+            10.0,
+            20.0,
+            30,
+            40
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.5700000000000001,
+          "bbox_xywh": [
+            47.5,
+            31.25,
+            33,
+            41
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.64,
+          "bbox_xywh": [
+            85.0,
+            42.5,
+            36,
+            42
+          ]
+        },
+        {
+          "class_index": 0,
+          "score": 0.71,
+          "bbox_xywh": [
+            122.5,
+            53.75,
+            39,
+            43
+          ]
+        }
+      ],
+      "hold_reasons": [
+        "blur"
+      ]
+    },
+    {
+      "id": "SYN-G-E1-001-01",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.875,
+          "bbox_xywh": [
+            10.1235,
+            20.0004,
+            30.5555,
+            40.0004
+          ]
+        }
+      ],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-G-E1-002-01",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [],
+      "hold_reasons": []
+    },
+    {
+      "id": "SYN-G-E1-003-01",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.875,
+          "bbox_xywh": [
+            10.1235,
+            20.0004,
+            30.5555,
+            40.0004
+          ]
+        }
+      ],
+      "hold_reasons": [
+        "overexposed"
+      ]
+    },
+    {
+      "id": "SYN-G-E1-004-01",
+      "image_size": [
+        640,
+        480
+      ],
+      "detections": [
+        {
+          "class_index": 0,
+          "score": 0.875,
+          "bbox_xywh": [
+            10.1235,
+            20.0004,
+            30.5555,
+            40.0004
+          ]
+        }
+      ],
+      "hold_reasons": [
+        "camera_error"
+      ]
+    }
+  ]
+}

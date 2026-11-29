@@ -1,4 +1,4 @@
-"""E01 최종 평가 경로(training/final_eval.py, 실행 조건 · 평가 계약 v1 §4).
+"""E01 최종 평가 경로(training/final_eval.py, 검증 규칙 · 평가 계약 v1 §4).
 
 학습 중 차단 · 미완료 거부 · 해시 불일치 거부 · 중복 거부 · 정상 1회 · 접근 기록 · 동결 뒤 holdout.
 """
@@ -64,6 +64,18 @@ def env(base, tmp_path, monkeypatch):
     return work, base[1]
 
 
+def _fz(work):
+    """검증 규칙: test 는 작업 폴더의 유일한 동결 뒤에만 — 합성 격자(2 실행)를 먼저 동결한다."""
+    p = work / "frozen.json"
+    if not p.exists():
+        fe.freeze_runs(work, ["loc-s1", "pooled"], p, expect_n=2)
+    return p
+
+
+def _opens(work):
+    return [r for r in _log(work) if r["event"] == "open"]
+
+
 def _log(work):
     p = fe.access_log_path(work)
     return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
@@ -123,26 +135,30 @@ def test_holdout_needs_frozen_manifest(env):
 
 def test_incomplete_run_is_refused(env):
     work, data = env
+    fz = _fz(work)
     for rid in ("half", "no-such-run"):
         with pytest.raises(fe.RunNotReady):
-            fe.final_test(work, rid, data=data, approval=None, device="cpu")
-    assert _log(work) == []
+            fe.verify_run(work, rid)
+        with pytest.raises(fe.CheckpointMismatch, match="동결 목록에 없는"):
+            fe.final_test(work, rid, data=data, approval=None, device="cpu", frozen=fz)
+    assert _opens(work) == []
 
 
 def test_checkpoint_hash_mismatch_is_refused(env):
     work, data = env
+    fz = _fz(work)
     ck = next((work / "checkpoints" / "pooled").glob("round_0001.pt"))
     b = bytearray(ck.read_bytes())
     b[-1] ^= 1
     ck.write_bytes(bytes(b))
     with pytest.raises(fe.CheckpointMismatch, match="sha256"):
-        fe.final_test(work, "pooled", data=data, approval=None, device="cpu")
-    assert _log(work) == []
+        fe.final_test(work, "pooled", data=data, approval=None, device="cpu", frozen=fz)
+    assert _opens(work) == []
 
 
 def test_final_test_once_then_duplicate_refused(env):
     work, data = env
-    out = fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu")
+    out = fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu", frozen=_fz(work))
     res = json.loads(Path(out["file"]).read_text())
     assert res["split"] == "test" and set(res["scores"]) == {"s1", "s2", "s3"}  # 비교군이 같은 test
     assert all(n > 0 for n in res["n_images"].values())
@@ -150,11 +166,13 @@ def test_final_test_once_then_duplicate_refused(env):
     v = fe.verify_run(work, "loc-s1")
     assert res["checkpoint"]["sha256"] == v.checkpoint_sha256
     with pytest.raises(DuplicateFinalEval):
-        fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu")
-    fe.final_test(work, "pooled", data=data, approval=None, device="cpu")  # 다른 실행은 따로 1회
+        fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu", frozen=_fz(work))
+    fe.final_test(
+        work, "pooled", data=data, approval=None, device="cpu", frozen=_fz(work)
+    )  # 다른 실행은 따로 1회
 
     rows = _log(work)
-    opens = [r for r in rows if r["event"] == "open"]
+    opens = _opens(work)
     assert [(r["run_id"], r["split"]) for r in opens] == [("loc-s1", "test"), ("pooled", "test")]
     o = opens[0]
     assert (
@@ -169,11 +187,11 @@ def test_final_test_once_then_duplicate_refused(env):
 
 def test_access_log_is_append_only(env):
     work, data = env
-    fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu")
+    fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu", frozen=_fz(work))
     before = fe.access_log_path(work).read_bytes()
     with pytest.raises(DuplicateFinalEval):
-        fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu")
-    fe.final_test(work, "pooled", data=data, approval=None, device="cpu")
+        fe.final_test(work, "loc-s1", data=data, approval=None, device="cpu", frozen=_fz(work))
+    fe.final_test(work, "pooled", data=data, approval=None, device="cpu", frozen=_fz(work))
     assert fe.access_log_path(work).read_bytes().startswith(before)
 
 
@@ -222,8 +240,8 @@ def test_freeze_then_holdout_once(env, tmp_path):
     doc = json.loads(frozen.read_text())
     assert [r["run_id"] for r in doc["runs"]] == ["loc-s1", "pooled"]
     assert doc["runs"][1]["checkpoint"]["sha256"] == fe.verify_run(work, "pooled").checkpoint_sha256
-    with pytest.raises(FileExistsError):
-        fe.freeze_runs(work, ["pooled", "loc-s1"], frozen, expect_n=2)  # 고정 파일은 새로만
+    with pytest.raises(EvalAssetDenied, match="이미 동결"):  # 작업 폴더당 하나(검증 규칙)
+        fe.freeze_runs(work, ["pooled", "loc-s1"], frozen, expect_n=2)
 
     outs = fe.final_holdout(work, frozen, data=data, approval=None, device="cpu")
     assert [o["run_id"] for o in outs] == ["loc-s1", "pooled"]
@@ -233,8 +251,10 @@ def test_freeze_then_holdout_once(env, tmp_path):
     assert all(
         r["split"] == "holdout" and r["frozen_manifest_sha256"] == info["sha256"] for r in opens
     )
-    with pytest.raises(EvalAssetDenied, match="이미"):
-        fe.final_holdout(work, frozen, data=data, approval=None, device="cpu")
+    # 검증 규칙: 이어 하기 — done 은 다시 열지 않고 건너뛴다(원장 open 줄 증가 0)
+    again = fe.final_holdout(work, frozen, data=data, approval=None, device="cpu")
+    assert all(o.get("skipped") == "done" for o in again)
+    assert len([r for r in _log(work) if r["event"] == "open"]) == len(opens)
 
 
 def test_holdout_refuses_unlogged_or_changed_manifest(env, tmp_path):

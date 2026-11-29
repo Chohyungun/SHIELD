@@ -1,0 +1,1528 @@
+{
+  "cases": [
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            100.0,
+            199.78854625550662,
+            160.0,
+            240.22907488986783
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "100",
+            "45352/227",
+            "160",
+            "54532/227"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            630,
+            150,
+            1008,
+            405
+          ]
+        ]
+      },
+      "frame_wh": [
+        4032,
+        1816
+      ],
+      "group": "approved9",
+      "id": "wide_axis_scale",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            630.0,
+            151.33333333333334,
+            1008.0,
+            403.55555555555554
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "630",
+            "454/3",
+            "1008",
+            "3632/9"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            630.0,
+            151.333,
+            378.0,
+            252.222
+          ]
+        ],
+        "input_xyxy": [
+          [
+            100,
+            200,
+            160,
+            240
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          288
+        ],
+        "new_wh_exact_rational": [
+          640,
+          288
+        ],
+        "pad_ltrb": [
+          0,
+          176,
+          0,
+          176
+        ],
+        "r_binary64": 0.15873015873015872,
+        "scale_xy_rational": [
+          "10/63",
+          "36/227"
+        ]
+      },
+      "note": "가로 2.2:1, 축별 배율(sx ≠ sy) — 공통 r 로 역변환하면 y 가 어긋난다",
+      "stored_wh": [
+        4032,
+        1816
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            150.0,
+            500.0,
+            170.0,
+            560.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "150",
+            "500",
+            "170",
+            "560"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            30,
+            1500,
+            90,
+            1680
+          ]
+        ]
+      },
+      "frame_wh": [
+        1080,
+        1920
+      ],
+      "group": "approved9",
+      "id": "tall",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            30.0,
+            1500.0,
+            90.0,
+            1680.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "30",
+            "1500",
+            "90",
+            "1680"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            30.0,
+            1500.0,
+            60.0,
+            180.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            150,
+            500,
+            170,
+            560
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          360,
+          640
+        ],
+        "new_wh_exact_rational": [
+          360,
+          640
+        ],
+        "pad_ltrb": [
+          140,
+          0,
+          140,
+          0
+        ],
+        "r_binary64": 0.3333333333333333,
+        "scale_xy_rational": [
+          "1/3",
+          "1/3"
+        ]
+      },
+      "note": "세로 사진, 좌우 패딩",
+      "stored_wh": [
+        1080,
+        1920
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            320.0,
+            100.05286343612335,
+            400.0,
+            150.00881057268722
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "320",
+            "22712/227",
+            "400",
+            "34052/227"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            2016,
+            530,
+            2520,
+            845
+          ]
+        ]
+      },
+      "frame_wh": [
+        4032,
+        1816
+      ],
+      "group": "approved9",
+      "id": "rectangular_input",
+      "input_wh": [
+        640,
+        320
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            2016.0,
+            529.6666666666666,
+            2520.0,
+            844.9444444444445
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "2016",
+            "1589/3",
+            "2520",
+            "15209/18"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            2016.0,
+            529.667,
+            504.0,
+            315.278
+          ]
+        ],
+        "input_xyxy": [
+          [
+            320,
+            100,
+            400,
+            150
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          288
+        ],
+        "new_wh_exact_rational": [
+          640,
+          288
+        ],
+        "pad_ltrb": [
+          0,
+          16,
+          0,
+          16
+        ],
+        "r_binary64": 0.15873015873015872,
+        "scale_xy_rational": [
+          "10/63",
+          "36/227"
+        ]
+      },
+      "note": "직사각 입력 640×320",
+      "stored_wh": [
+        4032,
+        1816
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            0.0,
+            139.0,
+            640.0,
+            500.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "0",
+            "139",
+            "640",
+            "500"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            0,
+            0,
+            1280,
+            722
+          ]
+        ]
+      },
+      "frame_wh": [
+        1280,
+        722
+      ],
+      "group": "approved9",
+      "id": "odd_padding",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            0.0,
+            0.0,
+            1280.0,
+            722.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "0",
+            "0",
+            "1280",
+            "722"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            0.0,
+            0.0,
+            1280.0,
+            722.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            0,
+            139,
+            640,
+            500
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          361
+        ],
+        "new_wh_exact_rational": [
+          640,
+          361
+        ],
+        "pad_ltrb": [
+          0,
+          139,
+          0,
+          140
+        ],
+        "r_binary64": 0.5,
+        "scale_xy_rational": [
+          "1/2",
+          "1/2"
+        ]
+      },
+      "note": "홀수 패딩 — 남는 1픽셀은 아래",
+      "stored_wh": [
+        1280,
+        722
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            0.0,
+            319.0,
+            640.0,
+            321.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "0",
+            "319",
+            "640",
+            "321"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            0,
+            0,
+            1280,
+            5
+          ]
+        ]
+      },
+      "frame_wh": [
+        1280,
+        5
+      ],
+      "group": "approved9",
+      "id": "half_even_down",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            0.0,
+            0.0,
+            1280.0,
+            5.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "0",
+            "0",
+            "1280",
+            "5"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            0.0,
+            0.0,
+            1280.0,
+            5.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            0,
+            319,
+            640,
+            321
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          2
+        ],
+        "new_wh_exact_rational": [
+          640,
+          2
+        ],
+        "pad_ltrb": [
+          0,
+          319,
+          0,
+          319
+        ],
+        "r_binary64": 0.5,
+        "scale_xy_rational": [
+          "1/2",
+          "2/5"
+        ]
+      },
+      "note": "2.5 → 2(동점 짝수)",
+      "stored_wh": [
+        1280,
+        5
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            0.0,
+            318.0,
+            640.0,
+            322.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "0",
+            "318",
+            "640",
+            "322"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            0,
+            0,
+            1280,
+            7
+          ]
+        ]
+      },
+      "frame_wh": [
+        1280,
+        7
+      ],
+      "group": "approved9",
+      "id": "half_even_up",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            0.0,
+            0.0,
+            1280.0,
+            7.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "0",
+            "0",
+            "1280",
+            "7"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            0.0,
+            0.0,
+            1280.0,
+            7.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            0,
+            318,
+            640,
+            322
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          4
+        ],
+        "new_wh_exact_rational": [
+          640,
+          4
+        ],
+        "pad_ltrb": [
+          0,
+          318,
+          0,
+          318
+        ],
+        "r_binary64": 0.5,
+        "scale_xy_rational": [
+          "1/2",
+          "4/7"
+        ]
+      },
+      "note": "3.5 → 4(동점 짝수)",
+      "stored_wh": [
+        1280,
+        7
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            0.0,
+            319.0,
+            640.0,
+            320.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "0",
+            "319",
+            "640",
+            "320"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            0,
+            0,
+            4096,
+            1
+          ]
+        ]
+      },
+      "frame_wh": [
+        4096,
+        1
+      ],
+      "group": "approved9",
+      "id": "minimum_dimension",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            0.0,
+            0.0,
+            4096.0,
+            1.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "0",
+            "0",
+            "4096",
+            "1"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            0.0,
+            0.0,
+            4096.0,
+            1.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            0,
+            319,
+            640,
+            320
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          1
+        ],
+        "new_wh_exact_rational": [
+          640,
+          1
+        ],
+        "pad_ltrb": [
+          0,
+          319,
+          0,
+          320
+        ],
+        "r_binary64": 0.15625,
+        "scale_xy_rational": [
+          "5/32",
+          "1"
+        ]
+      },
+      "note": "0.15625 → max(1, 0) = 1",
+      "stored_wh": [
+        4096,
+        1
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            600.0,
+            176.0,
+            640.0,
+            189.95594713656388
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "600",
+            "176",
+            "640",
+            "43120/227"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            3780,
+            0,
+            4032,
+            88
+          ]
+        ]
+      },
+      "frame_wh": [
+        4032,
+        1816
+      ],
+      "group": "approved9",
+      "id": "clip_and_discard",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            3780.0,
+            0.0,
+            4032.0,
+            88.27777777777777
+          ],
+          [
+            630.0,
+            0.0,
+            756.0,
+            0.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "3780",
+            "0",
+            "4032",
+            "1589/18"
+          ],
+          [
+            "630",
+            "0",
+            "756",
+            "0"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            3780.0,
+            0.0,
+            252.0,
+            88.278
+          ]
+        ],
+        "input_xyxy": [
+          [
+            600,
+            170,
+            650,
+            190
+          ],
+          [
+            100,
+            10,
+            120,
+            30
+          ]
+        ],
+        "retain": [
+          true,
+          false
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          288
+        ],
+        "new_wh_exact_rational": [
+          640,
+          288
+        ],
+        "pad_ltrb": [
+          0,
+          176,
+          0,
+          176
+        ],
+        "r_binary64": 0.15873015873015872,
+        "scale_xy_rational": [
+          "10/63",
+          "36/227"
+        ]
+      },
+      "note": "원본 밖 자르기 · 패딩 안 상자는 자른 뒤 높이 0 이라 버림",
+      "stored_wh": [
+        4032,
+        1816
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [],
+        "expected_input_xyxy_rational": [],
+        "frame_xyxy": []
+      },
+      "frame_wh": [
+        4032,
+        1816
+      ],
+      "group": "approved9",
+      "id": "empty",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [],
+        "expected_frame_xyxy_rational": [],
+        "expected_record_xywh": [],
+        "input_xyxy": [],
+        "retain": []
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          288
+        ],
+        "new_wh_exact_rational": [
+          640,
+          288
+        ],
+        "pad_ltrb": [
+          0,
+          176,
+          0,
+          176
+        ],
+        "r_binary64": 0.15873015873015872,
+        "scale_xy_rational": [
+          "10/63",
+          "36/227"
+        ]
+      },
+      "note": "상자 없음",
+      "stored_wh": [
+        4032,
+        1816
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            64.0,
+            128.0,
+            320.0,
+            400.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "64",
+            "128",
+            "320",
+            "400"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            300,
+            600,
+            1500,
+            1875
+          ]
+        ]
+      },
+      "frame_wh": [
+        3000,
+        3000
+      ],
+      "group": "supplement",
+      "id": "square",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            300.0,
+            600.0,
+            1500.0,
+            1875.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "300",
+            "600",
+            "1500",
+            "1875"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            300.0,
+            600.0,
+            1200.0,
+            1275.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            64,
+            128,
+            320,
+            400
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          640,
+          640
+        ],
+        "new_wh_exact_rational": [
+          640,
+          640
+        ],
+        "pad_ltrb": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "r_binary64": 0.21333333333333335,
+        "scale_xy_rational": [
+          "16/75",
+          "16/75"
+        ]
+      },
+      "note": "정사각 원본, 패딩 0",
+      "stored_wh": [
+        3000,
+        3000
+      ]
+    },
+    {
+      "exif_orientation": 6,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            127.61904761904762,
+            190.47619047619048,
+            175.23809523809524,
+            253.96825396825398
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "2680/21",
+            "4000/21",
+            "3680/21",
+            "16000/63"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            300,
+            1200,
+            600,
+            1600
+          ]
+        ]
+      },
+      "frame_wh": [
+        3024,
+        4032
+      ],
+      "group": "supplement",
+      "id": "exif6_portrait",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            126.0,
+            1260.0,
+            504.0,
+            1512.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "126",
+            "1260",
+            "504",
+            "1512"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            126.0,
+            1260.0,
+            378.0,
+            252.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            100,
+            200,
+            160,
+            240
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          480,
+          640
+        ],
+        "new_wh_exact_rational": [
+          480,
+          640
+        ],
+        "pad_ltrb": [
+          80,
+          0,
+          80,
+          0
+        ],
+        "r_binary64": 0.15873015873015872,
+        "scale_xy_rational": [
+          "10/63",
+          "10/63"
+        ]
+      },
+      "note": "EXIF 6 — 적용 프레임은 가로 · 세로가 바뀐다",
+      "stored_wh": [
+        4032,
+        3024
+      ]
+    },
+    {
+      "exif_orientation": 8,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            199.78854625550662,
+            100.0,
+            240.22907488986783,
+            160.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "45352/227",
+            "100",
+            "54532/227",
+            "160"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            150,
+            630,
+            405,
+            1008
+          ]
+        ]
+      },
+      "frame_wh": [
+        1816,
+        4032
+      ],
+      "group": "supplement",
+      "id": "exif8_axis_scale",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            151.33333333333334,
+            630.0,
+            403.55555555555554,
+            1008.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "454/3",
+            "630",
+            "3632/9",
+            "1008"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            151.333,
+            630.0,
+            252.222,
+            378.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            200,
+            100,
+            240,
+            160
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          288,
+          640
+        ],
+        "new_wh_exact_rational": [
+          288,
+          640
+        ],
+        "pad_ltrb": [
+          176,
+          0,
+          176,
+          0
+        ],
+        "r_binary64": 0.15873015873015872,
+        "scale_xy_rational": [
+          "36/227",
+          "10/63"
+        ]
+      },
+      "note": "EXIF 8 — wide_axis_scale 의 전치",
+      "stored_wh": [
+        4032,
+        1816
+      ]
+    },
+    {
+      "exif_orientation": 3,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            150.0,
+            500.0,
+            170.0,
+            560.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "150",
+            "500",
+            "170",
+            "560"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            30,
+            1500,
+            90,
+            1680
+          ]
+        ]
+      },
+      "frame_wh": [
+        1080,
+        1920
+      ],
+      "group": "supplement",
+      "id": "exif3_no_swap",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            30.0,
+            1500.0,
+            90.0,
+            1680.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "30",
+            "1500",
+            "90",
+            "1680"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            30.0,
+            1500.0,
+            60.0,
+            180.0
+          ]
+        ],
+        "input_xyxy": [
+          [
+            150,
+            500,
+            170,
+            560
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": false,
+        "new_wh": [
+          360,
+          640
+        ],
+        "new_wh_exact_rational": [
+          360,
+          640
+        ],
+        "pad_ltrb": [
+          140,
+          0,
+          140,
+          0
+        ],
+        "r_binary64": 0.3333333333333333,
+        "scale_xy_rational": [
+          "1/3",
+          "1/3"
+        ]
+      },
+      "note": "EXIF 3 — 180° 회전, 크기 그대로",
+      "stored_wh": [
+        1080,
+        1920
+      ]
+    },
+    {
+      "exif_orientation": 1,
+      "forward": {
+        "expected_input_xyxy": [
+          [
+            0.0,
+            288.0,
+            640.0,
+            351.0
+          ]
+        ],
+        "expected_input_xyxy_rational": [
+          [
+            "0",
+            "288",
+            "640",
+            "351"
+          ]
+        ],
+        "frame_xyxy": [
+          [
+            0,
+            0,
+            7424,
+            725
+          ]
+        ]
+      },
+      "frame_wh": [
+        7424,
+        725
+      ],
+      "group": "supplement",
+      "id": "binary64_tie",
+      "input_wh": [
+        640,
+        640
+      ],
+      "inverse": {
+        "expected_frame_xyxy": [
+          [
+            0.0,
+            11.507936507936508,
+            7424.0,
+            725.0
+          ]
+        ],
+        "expected_frame_xyxy_rational": [
+          [
+            "0",
+            "725/63",
+            "7424",
+            "725"
+          ]
+        ],
+        "expected_record_xywh": [
+          [
+            0.0,
+            11.508,
+            7424.0,
+            713.492
+          ]
+        ],
+        "input_xyxy": [
+          [
+            0,
+            289,
+            640,
+            351
+          ]
+        ],
+        "retain": [
+          true
+        ]
+      },
+      "letterbox": {
+        "binary64_differs_from_exact": true,
+        "new_wh": [
+          640,
+          63
+        ],
+        "new_wh_exact_rational": [
+          640,
+          62
+        ],
+        "pad_ltrb": [
+          0,
+          288,
+          0,
+          289
+        ],
+        "r_binary64": 0.08620689655172414,
+        "scale_xy_rational": [
+          "5/58",
+          "63/725"
+        ]
+      },
+      "note": "정확값 62.5 동점, binary64 곱 62.50000000000001 → 63(정본) · 정확 유리수는 62",
+      "stored_wh": [
+        7424,
+        725
+      ]
+    }
+  ],
+  "generator": "training.geometry_golden",
+  "model_io_version": "nova508.model_io/v0.1",
+  "orientation_map": {
+    "orientations": [
+      {
+        "exif_orientation": 1,
+        "frame_wh": [
+          5,
+          3
+        ],
+        "point_xy": [
+          1,
+          0
+        ]
+      },
+      {
+        "exif_orientation": 2,
+        "frame_wh": [
+          5,
+          3
+        ],
+        "point_xy": [
+          3,
+          0
+        ]
+      },
+      {
+        "exif_orientation": 3,
+        "frame_wh": [
+          5,
+          3
+        ],
+        "point_xy": [
+          3,
+          2
+        ]
+      },
+      {
+        "exif_orientation": 4,
+        "frame_wh": [
+          5,
+          3
+        ],
+        "point_xy": [
+          1,
+          2
+        ]
+      },
+      {
+        "exif_orientation": 5,
+        "frame_wh": [
+          3,
+          5
+        ],
+        "point_xy": [
+          0,
+          1
+        ]
+      },
+      {
+        "exif_orientation": 6,
+        "frame_wh": [
+          3,
+          5
+        ],
+        "point_xy": [
+          2,
+          1
+        ]
+      },
+      {
+        "exif_orientation": 7,
+        "frame_wh": [
+          3,
+          5
+        ],
+        "point_xy": [
+          2,
+          3
+        ]
+      },
+      {
+        "exif_orientation": 8,
+        "frame_wh": [
+          3,
+          5
+        ],
+        "point_xy": [
+          0,
+          3
+        ]
+      }
+    ],
+    "point_xy": [
+      1,
+      0
+    ],
+    "stored_wh": [
+      5,
+      3
+    ]
+  },
+  "schema": "nova508.model_io.geometry_golden/v0.1",
+  "scope": "기하만 — EXIF 적용 프레임 크기 · letterbox 크기 · 패딩 · 좌표 순방향 · 역방향 · 자르기 · 유지 · 레코드 xywh. 화소 보간 · 모델 출력 · 폰 · 양자화 검증이 아니다. 기하 골든 통과를 변환 · 양자화 정확도 통과라고 부르지 않는다. 합성 골든 통과를 실폰 동작이라고 부르지 않는다.",
+  "synthetic": true,
+  "tolerance": {
+    "coords_abs_px": 1e-06,
+    "coords_rtol": 0,
+    "count": "exact",
+    "integers": "exact",
+    "r_binary64": "exact",
+    "record_xywh": "exact",
+    "retain": "exact"
+  }
+}

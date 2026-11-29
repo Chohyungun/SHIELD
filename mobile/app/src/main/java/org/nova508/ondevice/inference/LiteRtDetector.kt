@@ -24,6 +24,7 @@ class LiteRtDetector(modelFile: File, private val sidecar: ModelSidecar, val req
     private val inQuant = sidecar.json.getJSONObject("input").optJSONObject("quant")
     private val outQuant = sidecar.json.getJSONObject("output").optJSONObject("quant")
     private val int8Buf: ByteArray?
+    private val expectedOutputElements = sidecar.outputShape.fold(1) { a, b -> a * b }
 
     init {
         val t0 = SystemClock.elapsedRealtimeNanos()
@@ -45,6 +46,14 @@ class LiteRtDetector(modelFile: File, private val sidecar: ModelSidecar, val req
         fallbackReason = reason
         inputs = model.createInputBuffers()
         outputs = model.createOutputBuffers()
+        // 출력은 raw 한 개뿐이어야 한다(끝단 NMS 등 여러 출력 모델 거부). 원소 수는 첫 실행에서 sidecar shape 와 대조한다.
+        if (outputs.size != 1) {
+            val n = outputs.size
+            inputs.forEach { it.close() }
+            outputs.forEach { it.close() }
+            model.close()
+            throw IllegalStateException("model has $n outputs (raw [1, 4+nc, A] single output expected)")
+        }
         createMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
         int8Buf = if (inQuant != null) ByteArray(sidecar.inputH * sidecar.inputW * 3) else null
     }
@@ -60,11 +69,15 @@ class LiteRtDetector(modelFile: File, private val sidecar: ModelSidecar, val req
             inputs[0].writeFloat(nhwc)
         }
         model.run(inputs, outputs)
-        if (outQuant == null) return outputs[0].readFloat()
-        val scale = outQuant.getDouble("scale")
-        val zp = outQuant.getInt("zero_point")
-        val raw = outputs[0].readInt8()
-        return FloatArray(raw.size) { ((raw[it] - zp) * scale).toFloat() }
+        val out = if (outQuant == null) outputs[0].readFloat() else {
+            val scale = outQuant.getDouble("scale")
+            val zp = outQuant.getInt("zero_point")
+            val raw = outputs[0].readInt8()
+            FloatArray(raw.size) { ((raw[it] - zp) * scale).toFloat() }
+        }
+        // 같은 원소 수의 전치 배치([1, A, 4+nc])는 이 검사로 못 잡는다 — sidecar shape 를 근거로 삼는다(미확인)
+        check(out.size == expectedOutputElements) { "output elements ${out.size} != sidecar shape ${sidecar.outputShape}" }
+        return out
     }
 
     fun info(): JSONObject = JSONObject().put("runtime", "litert").put("litert_android", "2.3.0")

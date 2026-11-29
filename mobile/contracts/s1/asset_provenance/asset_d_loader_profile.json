@@ -1,0 +1,11 @@
+{
+ "commit": "a417f47198d5d6acb7dbfddf6c07528d4ce46371",
+ "file_count": 1,
+ "manifest": null,
+ "manifest_sha256": null,
+ "review_state": "source_accepted_port_execution_pending",
+ "set": "asset_d_loader_profile",
+ "source_root": "server/knowledge_v1_s1/20261120b",
+ "total_bytes": 1524,
+ "track": "D"
+}

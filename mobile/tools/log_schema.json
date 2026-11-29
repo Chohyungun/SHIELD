@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "nova508.c.session_log.v0",
-  "title": "모듈 폰 측정 세션 로그 v0 (header · frames · resources · footer)",
+  "title": "폰 측정 세션 로그 v0 (header · frames · resources · footer)",
   "$defs": {
     "ms": {"type": ["number", "null"], "minimum": 0},
     "header": {
@@ -57,7 +57,15 @@
       "type": "object",
       "required": ["t_ns", "phase", "plugged", "thermal_status"],
       "properties": {"phase": {"enum": ["idle", "probe", "warmup", "measure", "flight"]},
-                     "plugged": {"type": "boolean"}}
+                     "plugged": {"type": "boolean"},
+                     "headroom": {"type": ["number", "null"]},
+                     "headroom_sampled": {"type": "boolean"},
+                     "headroom_state": {"enum": ["ok", "nan", "unsupported_api", "not_sampled"]}},
+      "if": {"required": ["headroom_state"]},
+      "then": {"required": ["headroom", "headroom_sampled"],
+               "if": {"properties": {"headroom_state": {"const": "ok"}}},
+               "then": {"properties": {"headroom": {"type": "number"}, "headroom_sampled": {"const": true}}},
+               "else": {"properties": {"headroom": {"type": "null"}}}}
     },
     "footer": {
       "type": "object",

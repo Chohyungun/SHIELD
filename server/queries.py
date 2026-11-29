@@ -44,7 +44,7 @@ def _model_status(row, current: dict | None) -> str:
 
 
 def _summary(row, counts: dict[int, int], current) -> dict:
-    return {
+    result = {
         "server_seq": row.server_seq,
         "event_id": row.event_id,
         "captured_at": local_capture_time(row.captured_at_utc, row.captured_tz_offset_min),
@@ -68,6 +68,10 @@ def _summary(row, counts: dict[int, int], current) -> dict:
         "report_id": row.report_id,
         "report_status": row.report_status,
     }
+    if row.schema_version == "nova508.inspection_event.v0.2":
+        body = json.loads(row.body_json)
+        result.update(schema_version=row.schema_version, time_basis=body["capture"]["time_basis"])
+    return result
 
 
 def list_events(engine: Engine, filters: EventFilters, cursor: int | None, limit: int):

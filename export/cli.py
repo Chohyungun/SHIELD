@@ -3,9 +3,9 @@
     python -m export.cli convert --config export/configs/standin_tiny.yaml --out <새 디렉터리>
     python -m export.cli verify --dir <변환 디렉터리>
 
-    python -m export.cli convert --config export/configs/m507_yolo11n_640.yaml --out <새 디렉터리> \
-        --checkpoint <best.pt> --checkpoint-sha256 <기록 sha> --calib-dir <yolo/train/images> \
-        --compare-dir <yolo/val/images>
+    python -m export.cli convert --config export/configs/e01_yolo11n_640.yaml --out <새 디렉터리> \
+        --run-id <E01 실행 run_id> --checkpoint <last.pt> --checkpoint-sha256 <기록 sha> \
+        --calib-dir <yolo/train/images> --compare-dir <yolo/val/images>
 
 Mac(합성 · 소형) 과 Colab(실 체크포인트) 이 같은 명령을 쓴다. 실 체크포인트(model.kind=checkpoint) 는
 ultralytics .pt 를 sha256 대조 뒤 적재한다(1102a). 실데이터 경로(--calib-dir · --compare-dir) 는 로컬 승인
@@ -46,6 +46,14 @@ def load_config(path: str | Path) -> dict:
         return yaml.safe_load(f)
 
 
+def normalized_output(cfg: dict) -> bool:
+    """출력 좌표가 0–1 정규화인지. v2 설정은 output.box_units, v1 은 output.coords(둘 다 있으면 거부)."""
+    out = cfg["output"]
+    if ("box_units" in out) == ("coords" in out):
+        raise ValueError("output needs exactly one of box_units (sidecar v2) or coords (v1)")
+    return manifest.output_coords(out, 2 if "box_units" in out else 1) == "normalized"
+
+
 def build_model(cfg: dict, args: argparse.Namespace | None = None):
     m = cfg["model"]
     hw = tuple(cfg["imgsz"])
@@ -55,7 +63,7 @@ def build_model(cfg: dict, args: argparse.Namespace | None = None):
         if cfg["output"]["kind"] != "raw":
             raise NotImplementedError("CLI compares raw outputs only")
         return checkpoint.load_ultralytics(args.checkpoint, args.checkpoint_sha256, nc=m["nc"],
-                                           normalize_coords=cfg["output"]["coords"] == "normalized",
+                                           normalize_coords=normalized_output(cfg),
                                            imgsz=hw)
     if args is not None and args.checkpoint:
         raise ValueError(f"--checkpoint given but model.kind={m['kind']!r}")
@@ -65,17 +73,32 @@ def build_model(cfg: dict, args: argparse.Namespace | None = None):
         if cfg["output"]["kind"] != "raw":
             raise NotImplementedError("CLI compares raw outputs only; e2e is covered by tests (단계 7)")
         return standin.build_ultralytics(m["yaml"], nc=m["nc"], seed=m["seed"],
-                                         normalize_coords=cfg["output"]["coords"] == "normalized",
+                                         normalize_coords=normalized_output(cfg),
                                          imgsz=hw)
     raise ValueError(f"unknown model kind {m['kind']!r}")
 
 
-def class_list(class_map_version: str, nc: int) -> list[dict]:
-    if class_map_version == "synth-cmap-0":  # 서버 의 합성 맵과 같은 꼴
+def class_list(class_map_version: str, nc: int, sidecar_version: int = 1) -> list[dict]:
+    """sidecar classes. v2 는 E 등록 맵 사본의 행(category_id), 미등록 맵은 거부. v1 은 예전 꼴(측정 전용)."""
+    if sidecar_version == 2:
+        return manifest.sidecar_classes(class_map_version, nc)
+    if class_map_version == "synth-cmap-0":  # v1(측정 전용) 예전 꼴 — 사건을 만들지 않는다
         return [{"index": i, "class_id": i, "name": f"합성결함{i}"} for i in range(nc)]
-    if class_map_version == "m507-scratch-nc1" and nc == 1:  # 모듈 중간 과제 단일 클래스(data.yaml names)
+    if class_map_version == "m507-scratch-nc1" and nc == 1:  # 중간 과제 단일 클래스(data.yaml names)
         return [{"index": 0, "class_id": 0, "name": "scratch"}]
-    raise NotImplementedError(f"class map {class_map_version!r}: 데이터 의 class_map 계약 파일 소비 전")
+    raise NotImplementedError(f"class map {class_map_version!r}: A 의 class_map 계약 파일 소비 전")
+
+
+def resolve_run_id(cfg: dict, args: argparse.Namespace) -> None:
+    """설정의 model.run_id 가 null 이면(E01 — 비교군 · 시드마다 다름) --run-id 가 필요하다. 둘 다 있으면 거부."""
+    m = cfg["model"]
+    given = getattr(args, "run_id", None)
+    if m.get("run_id") is None:
+        if not given:
+            raise ValueError("model.run_id is null in config: pass --run-id")
+        m["run_id"] = given
+    elif given:
+        raise ValueError(f"--run-id given but config fixes model.run_id={m['run_id']!r}")
 
 
 def weights_sha256(model) -> str:
@@ -139,11 +162,17 @@ def _output_spec(r: runners.LiteRtRunner, cfg: dict) -> dict:
 
 def convert(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
+    resolve_run_id(cfg, args)
     if args.checkpoint and cfg["model"]["kind"] != "checkpoint":
         raise ValueError(f"--checkpoint given but model.kind={cfg['model']['kind']!r}")
     real = cfg["model"]["kind"] == "checkpoint" or cfg.get("calibration", {}).get("source") == "image_dir" \
         or "image_dir" in cfg["compare"]["kinds"]
     approval = realdata.load_approval(realdata.LOCAL_CONFIG) if real else None
+    frame = cfg.get("preprocess", {}).get("frame")
+    if frame not in (None, "exif_applied"):
+        # D19: realdata.read_label_frame 은 EXIF 를 적용한다. 다른 프레임을 선언한 설정(예: M507 v3 의
+        # stored_no_exif_rotation)으로 다시 변환하면 sidecar 선언과 실제 입력이 어긋나므로 거부한다.
+        raise ValueError(f"preprocess.frame {frame!r} not supported since D19 (exif_applied only)")
     out = Path(args.out)
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f"output directory not empty (append-only): {out.name}")
@@ -189,7 +218,8 @@ def convert(args: argparse.Namespace) -> int:
             path, family=family, model_version=m["model_version"],
             class_map_version=m["class_map_version"], contract_version=cfg["contract_version"],
             precision=prec, input_spec=_input_spec(r, cfg), output_spec=_output_spec(r, cfg),
-            classes=class_list(m["class_map_version"], m["nc"]), thresholds=cfg["thresholds"])
+            classes=class_list(m["class_map_version"], m["nc"], cfg.get("sidecar_version", 1)),
+            thresholds=cfg["thresholds"], sidecar_version=cfg.get("sidecar_version", 1))
         side_path = out / f"{path.stem}.json"
         side_sha = manifest.write_json(side_path, side)
         artifacts.append({"file": path.name, "precision": prec, "bytes": path.stat().st_size,
@@ -269,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--checkpoint-sha256", default=None)
     c.add_argument("--calib-dir", default=None)
     c.add_argument("--compare-dir", default=None)
+    c.add_argument("--run-id", default=None, help="설정의 model.run_id 가 null 일 때만(E01 비교군 · 시드)")
     v = sub.add_parser("verify", help="manifest 의 sha256 재계산 · sidecar 대조")
     v.add_argument("--dir", required=True)
     args = ap.parse_args(argv)

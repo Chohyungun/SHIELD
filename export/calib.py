@@ -1,9 +1,9 @@
 """INT8 보정 표본. train 범위만 허용한다.
 
-- 공통 보류 평가셋 · 사일로 val/test 는 보정에 쓰지 않는다(docs/REPRODUCIBILITY.md 불변조건 2).
+- 공통 보류 평가셋 · 사일로 val/test 는 보정에 쓰지 않는다(평가셋 격리 규칙).
 - from_image_dir(1102a): 승인된 로컬 경로(realdata.require_approved) 의 YOLO train 폴더에서 seed 고정 n 장.
   이미지는 읽기만 하고 남기지 않는다. descriptor 에는 파일명 목록 대신 해시만 둔다.
-- from_manifest: 데이터 의 데이터 manifest 계약 소비는 아직 없다(거부).
+- from_manifest: A 의 데이터 manifest 계약 소비는 아직 없다(거부).
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def from_image_dir(image_dir, n: int, seed: int, hw: tuple[int, int], approval: 
     desc = {"source": "image_dir", "smoke_only": False, "split": split, "n": n, "seed": seed,
             "candidates": len(files), "ids_sha256": sel["ids_sha256"], "shape": list(data.shape),
             "data_sha256": hashlib.sha256(data.tobytes()).hexdigest(),
-            "preprocess": "stored frame (no EXIF rotation), letterbox pad 114, PIL bilinear",
+            "preprocess": "EXIF-applied frame (D19), letterbox pad 114, PIL bilinear",
             "approval": approval["approval"]}
     return CalibrationSet(data, desc)
 

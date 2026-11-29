@@ -1,0 +1,26 @@
+{
+  "schema": "nova508.llm.statement-s1.v1",
+  "mode": "synthetic_stub",
+  "gate_sha256": "1d9eeb48b923181a6cea030dc6350da5e2eba76d6f03dd0e0ef9f1ae0942cfa6",
+  "d_commit": "adea206aef9808386cfee07f853d50ceb816d057",
+  "d_handoff_sha256": "dc60b5870bb5df89da66521afdb89b17857250eb1c275ac2c5108d86fdf56268",
+  "d_snapshot_sha256": "1befcab06040068b44051d70de4334b45c8b3d12875dfac24fb700a0b244c30f",
+  "d_golden_manifest_sha256": "7af3f1606a36a3278f0f742c2d45f4158c83069d0a178f467a0f7c137207a655",
+  "d_golden_approval_policy_ref": "synthetic-human-review-policy-v1",
+  "budget": {"status": "proposal_not_resource_gate", "input_tokens": 1536, "output_tokens": 512, "total_tokens": 2048},
+  "catalog": [
+    {"key":"observed","section":"observations","assertion":"observation","text":"검출 항목은 원본 관찰 표를 확인해야 합니다.","role":"snapshot","limitations":["snapshot_rendered_by_c"]},
+    {"key":"empty","section":"observations","assertion":"observation","text":"검출 없음.","role":"empty","limitations":["not_a_normality_verdict"]},
+    {"key":"cause_unknown","section":"causes","assertion":"abstention","text":"미상","role":"abstention","limitations":["cause_unconfirmed"]},
+    {"key":"action_hold","section":"actions","assertion":"abstention","text":"보류","role":"abstention","limitations":["action_deferred"]},
+    {"key":"missing_context","section":"checks","assertion":"check","text":"미입력 검사 조건을 확인해 주세요.","role":"missing_context","limitations":["context_missing"]},
+    {"key":"confirm_context","section":"checks","assertion":"check","text":"입력한 검사 조건이 맞는지 확인해 주세요.","role":"confirm_context","limitations":["input_confirmation_not_diagnosis"]},
+    {"key":"no_check","section":"checks","assertion":"abstention","text":"추가 확인은 보류합니다.","role":"abstention","limitations":["check_deferred"]},
+    {"key":"scope_question","section":"checks","assertion":"check","text":"근거의 적용 조건을 확인해 주세요.","role":"scope_question","limitations":["scope_unknown"]},
+    {"key":"grounded_check","section":"checks","assertion":"check","text":"합성 근거의 확인 항목을 추가로 확인해야 합니다.","role":"grounded","kind":"check","relations":["direct","common_reference"],"limitations":["synthetic_support_only"]},
+    {"key":"grounded_action","section":"actions","assertion":"candidate","text":"합성 공통 절차의 후보이며 미확정입니다.","role":"grounded","kind":"action","relations":["common_reference"],"limitations":["common_reference","candidate_unconfirmed"]},
+    {"key":"grounded_cause","section":"causes","assertion":"candidate","text":"합성 근거에 따른 원인 후보이며 미확정입니다.","role":"grounded","kind":"cause","relations":["direct"],"limitations":["candidate_unconfirmed"]},
+    {"key":"definition","section":"observations","assertion":"observation","text":"합성 용어 설명이며 해당 사건의 실관찰이 아닙니다.","role":"grounded","kind":"definition","relations":["direct","common_reference"],"limitations":["document_not_case_observation"]},
+    {"key":"literature_observation","section":"observations","assertion":"observation","text":"합성 문헌의 관찰 사례이며 해당 사건의 실관찰이 아닙니다.","role":"grounded","kind":"observation","relations":["direct","common_reference"],"limitations":["document_not_case_observation"]}
+  ]
+}

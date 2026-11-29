@@ -1,4 +1,4 @@
-"""서브셋 importer(구현 규약 ①~⑥, 조건 B2).
+"""서브셋 importer(구현 규약 §2-1 ①~⑥, 조건 B2).
 
 COMPLETE · SHA256SUMS · 사용 shard 해시를 모두 확인하고, tar entry 를 검사한 뒤에만 새 빈 폴더로
 추출한다. 추출한 이미지마다 subset_images.csv 의 image_sha256 과 대조한다.
@@ -41,8 +41,8 @@ def _safe_rel(rel: str) -> str:
     return p.as_posix()
 
 
-def verify_subset(src: Path) -> dict[str, str]:
-    """①②: COMPLETE = sha256(SHA256SUMS), SHA256SUMS 의 모든 파일 해시 일치. {상대경로: sha256}."""
+def subset_manifest(src: Path) -> dict[str, str]:
+    """COMPLETE 가 봉인한 SHA256SUMS 의 상대경로와 해시를 읽는다."""
     sums_path, complete_path = src / "SHA256SUMS", src / "COMPLETE"
     if not complete_path.is_file() or not sums_path.is_file():
         raise SubsetIntegrityError("COMPLETE 또는 SHA256SUMS 가 없다 — 미완성 서브셋")
@@ -63,6 +63,12 @@ def verify_subset(src: Path) -> dict[str, str]:
     for rel in REQUIRED:
         if rel not in listed:
             raise SubsetIntegrityError(f"필수 파일이 SHA256SUMS 에 없다: {rel}")
+    return listed
+
+
+def verify_subset(src: Path) -> dict[str, str]:
+    """①②: COMPLETE 와 SHA256SUMS 의 모든 파일을 대조한다."""
+    listed = subset_manifest(src)
     for rel, digest in listed.items():
         path = src / rel
         if not path.is_file() or sha256_file(path) != digest:

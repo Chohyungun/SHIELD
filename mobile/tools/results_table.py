@@ -77,9 +77,13 @@ def battery_trend(d: Path, step_s: float = 60.0) -> dict:
             if not w:
                 break
             temps = [r["battery_temp_c"] for r in w if r.get("battery_temp_c") is not None]
+            status = [r["thermal_status"] for r in w if r.get("thermal_status") is not None]
+            hr = [r["headroom"] for r in w if r.get("headroom_state") == "ok" and r.get("headroom") is not None]
             rows.append({"min": k, "battery_pct": w[-1].get("battery_pct"),
                          "battery_temp_c": float(np.mean(temps)) if temps else None,
-                         "thermal_status_max": max((r.get("thermal_status") or 0) for r in w),
+                         "thermal_status_max": max(status) if status else None,
+                         "headroom_max": max(hr) if hr else None,
+                         "headroom_states": sorted({r.get("headroom_state") or "unrecorded" for r in w}),
                          "plugged_any": any(r.get("plugged") for r in w)})
             k += 1
     e = s.get("energy") or {}
@@ -105,10 +109,14 @@ def markdown(rows: list[dict], device: str, battery: dict | None, input_desc: st
                    f"{_fmt(r['e2e_p50'])} | {_fmt(r['e2e_p95'])} | {_fmt(r['fps'])} | {_fmt(r['pss_mb_max'], 0)} |")
     if battery:
         out += ["", f"#### 배터리 추세(세션 {battery['session_id']}, 종료 {battery['end_reason']})", "",
-                "| 분 | 배터리 % | 배터리 온도 °C | thermal 최대 | USB 연결 |", "|---|---|---|---|---|"]
+                "| 분 | 배터리 % | 배터리 온도 °C | thermal 최대 | headroom 최대 | USB 연결 |",
+                "|---|---|---|---|---|---|"]
         for b in battery["rows"]:
             t = "—" if b["battery_temp_c"] is None else f"{b['battery_temp_c']:.1f}"
-            out.append(f"| {b['min']} | {b['battery_pct']} | {t} | {b['thermal_status_max']} | "
+            st = "—" if b["thermal_status_max"] is None else b["thermal_status_max"]
+            why = ",".join(x for x in b["headroom_states"] if x not in {"ok", "not_sampled"})
+            hr = (f"{b['headroom_max']:.2f}" if b["headroom_max"] is not None else f"—({why})" if why else "—")
+            out.append(f"| {b['min']} | {b['battery_pct']} | {t} | {st} | {hr} | "
                        f"{'예' if b['plugged_any'] else '아니오'} |")
         out.append("")
         out.append(f"J/frame: {battery['j_per_frame']:.3f}" if battery["energy_valid"] else
@@ -136,13 +144,28 @@ def main(argv: list[str] | None = None) -> int:
     origin = sorted({str(x["header"]["config"].get("data_origin")) for x in ss})
     input_desc = (f"이미지 {img.get('n', '?')}장(후보 {img.get('candidates', '?')}장 중 seed {img.get('seed', '?')}, "
                   f"목록 sha256 {str(img.get('ids_sha256', '?'))[:12]}…) 반복 재생, data_origin={','.join(origin)}, "
-                  "저장 프레임(EXIF 미적용)")
+                  f"{frame_desc(x['header'] for x in ss)}")
     out.write_text(markdown(rows, device, battery, input_desc), encoding="utf-8")
     out.with_suffix(".json").write_text(json.dumps({"label": LABEL, "device": device, "rows": rows,
                                                     "battery": battery}, ensure_ascii=False, indent=1) + "\n",
                                         encoding="utf-8")
     print(out)
     return 0
+
+
+def frame_desc(headers) -> str:
+    """앱 판본으로 입력 프레임 규약을 적는다: 0.2.0(검증 규칙) 부터 EXIF 적용 프레임(D19), 그 전은 저장 프레임."""
+    def applied(h) -> bool | None:
+        try:
+            return tuple(int(p) for p in str(h["app"]["version"]).split(".")[:3]) >= (0, 2, 0)
+        except (KeyError, TypeError, ValueError):
+            return None
+    kinds = {applied(h) for h in headers}
+    if kinds == {True}:
+        return "EXIF 적용 프레임(D19)"
+    if kinds == {False}:
+        return "저장 프레임(EXIF 미적용, 0.1.x 앱)"
+    return "프레임 규약 혼합 또는 판본 미상 — 섞어 비교하지 않는다"
 
 
 if __name__ == "__main__":

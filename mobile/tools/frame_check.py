@@ -1,8 +1,10 @@
-"""프레임 규약 대조(1102a): 앱이 모델에 넣은 프레임 크기와 검출 좌표가 저장 프레임(EXIF 회전 전) 기준인지 본다.
+"""프레임 규약 대조(1102a, D19 로 갱신): 앱이 모델에 넣은 프레임 크기와 검출 좌표가 EXIF 적용 프레임 기준인지 본다.
 
 - 앱 쪽: 세션 frames.jsonl 의 src(w, h, ref) · dets(원본 픽셀 COCO xywh, score, class).
-- 참조 쪽: Mac 에서 같은 이미지를 export.realdata(EXIF 미적용) → 같은 TFLite → export.nms 로 후처리.
-- 판정: 크기가 저장 프레임과 같고(회전했다면 w · h 가 뒤바뀐다), 점수 순 상위 검출끼리 IoU 가 기준 이상.
+- 참조 쪽: Mac 에서 같은 이미지를 export.realdata.read_label_frame(EXIF 적용) → 같은 TFLite → export.nms 로 후처리.
+- 기하 수정(검증 규칙) 전 앱 로그의 dets 는 공통 r 역변환 값이다. header 의 app.git_commit 으로 구별하고,
+  수정 전후 로그를 섞어 대조하지 않는다.
+- 판정: 크기가 EXIF 적용 프레임과 같고(한쪽만 회전했다면 w · h 가 뒤바뀐다), 점수 순 상위 검출끼리 IoU 가 기준 이상.
   리사이즈 보간이 달라(앱 Bitmap 쌍선형 vs PIL) 점수 · 좌표가 조금 다를 수 있어 IoU 로 본다.
 """
 
@@ -67,18 +69,18 @@ def compare(app: dict, ref_wh: tuple[int, int], ref_dets: list[dict], top_k: int
 
 
 def reference(image: Path, tflite: Path) -> tuple[tuple[int, int], list[dict]]:
-    """Mac 참조: 저장 프레임(EXIF 미적용) → 같은 TFLite → nms.postprocess_raw(sidecar 임계값 · 좌표 단위)."""
-    from export import nms, realdata, runners
+    """Mac 참조: EXIF 적용 프레임 → 같은 TFLite → nms.postprocess_raw(sidecar 임계값 · 좌표 단위)."""
+    from export import manifest, nms, realdata, runners
 
     side = json.loads(tflite.with_suffix(".json").read_text(encoding="utf-8"))
     h, w = side["input"]["h"], side["input"]["w"]
-    rgb, _ = realdata.read_stored_frame(image)
+    rgb, _ = realdata.read_label_frame(image)
     x, _ = realdata.letterbox_nchw(rgb, h, w)
     raw = runners.LiteRtRunner(tflite).run(x)[0]
     t = side["thresholds"]
     dets = nms.postprocess_raw(raw, conf=t["score"], iou=t["iou"], max_det=int(t["max_det"]),
                                src_w=rgb.shape[1], src_h=rgb.shape[0], dst_w=w, dst_h=h,
-                               coords=side["output"].get("coords", "input_pixels"))
+                               coords=manifest.output_coords(side["output"], side["sidecar_version"]))
     return (rgb.shape[1], rgb.shape[0]), dets
 
 

@@ -1,6 +1,6 @@
-"""웹 화면(서버 렌더링) — 이벤트 목록 · 상세 · 보고서 검토 · 수정 이력 · 모델 · 운영 (구현 규약).
+"""웹 화면(서버 렌더링) — 이벤트 목록 · 상세 · 보고서 검토 · 수정 이력 · 모델 · 운영 (구현 규약 §5).
 
-127.0.0.1 바인딩 · 무인증 전제(승인 조건). 쓰기 폼은 같은 출처(Origin/Referer) 만 받는다.
+127.0.0.1 바인딩 · 무인증 전제(게이트 D-Q6). 쓰기 폼은 같은 출처(Origin/Referer) 만 받는다.
 Jinja2 autoescape 를 켠다. 외부 스크립트 · 글꼴 · CDN 을 쓰지 않는다(CSP 'self').
 각 화면 <main data-state> 는 loading · empty · filtered-empty · error · ready 중 하나다(시험 고리).
 """
@@ -24,8 +24,9 @@ from server import db, models_registry, queries
 from server.notify.status import listing as notification_listing
 from server.notify.worker import resume_failed
 from server.report.service import TRANSITIONS, ReportError
+from server.report.template_v02 import TIME_BASIS_KO
 from server.report.template_v1 import HOLD_REASON_KO, SECTION_KEYS, SECTION_TITLES
-from webapp.report_view import blocks
+from webapp.report_view import SYSTEM_GENERATORS, blocks
 from webapp.report_view import present as present_report
 
 HERE = Path(__file__).resolve().parent
@@ -67,7 +68,10 @@ templates.env.filters.update(utc=_utc, phone=_phone)
 templates.env.globals.update(REPORT_STATUS_KO=REPORT_STATUS_KO, ACTION_KO=ACTION_KO,
                              MODEL_STATUS_KO=MODEL_STATUS_KO, POLICY_KO=POLICY_KO,
                              SOURCE_KO=SOURCE_KO, SECTION_TITLES=SECTION_TITLES,
-                             SECTION_KEYS=SECTION_KEYS, HOLD_REASON_KO=HOLD_REASON_KO)
+                             SECTION_KEYS=SECTION_KEYS,
+                             HOLD_REASON_KO={**HOLD_REASON_KO, "overexposed": "과노출",
+                                             "camera_error": "카메라 오류"},
+                             TIME_BASIS_KO=TIME_BASIS_KO)
 
 
 def _svc(request: Request):
@@ -190,7 +194,8 @@ def events_page(request: Request):
         ctx = {**_common(request), **_list_ctx(request)}
     except SQLAlchemyError:
         return _db_down(request)
-    return _page(request, "events_list.html", ctx)
+    name = "events_list_v02.html" if any(it.get("time_basis") for it in ctx["items"]) else "events_list.html"
+    return _page(request, name, ctx)
 
 
 @router.get("/fragments/events-table", response_class=HTMLResponse)
@@ -199,7 +204,8 @@ def events_fragment(request: Request):
         ctx = _list_ctx(request)
     except SQLAlchemyError:
         return HTMLResponse("저장소를 읽을 수 없다", status_code=503)
-    return _page(request, "_events_table.html", ctx)
+    name = "_events_table_v02.html" if any(it.get("time_basis") for it in ctx["items"]) else "_events_table.html"
+    return _page(request, name, ctx)
 
 
 # ---- 상세 ----------------------------------------------------------------------
@@ -251,7 +257,9 @@ def event_page(request: Request, event_id: str):
         ctx = {**_common(request), **e, "page_state": "ready"}
     except SQLAlchemyError:
         return _db_down(request)
-    return _page(request, "event_detail.html", ctx)
+    name = ("event_detail_v02.html" if e["ev"]["schema_version"] == "nova508.inspection_event.v0.2"
+            else "event_detail.html")
+    return _page(request, name, ctx)
 
 
 # ---- 보고서 검토 ----------------------------------------------------------------
@@ -279,7 +287,7 @@ def _report_page(request: Request, event_id: str, message: str | None = None,
                                             db.report_revisions.c.facts_json).where(
                     db.report_revisions.c.report_id == rep["report_id"],
                     db.report_revisions.c.revision == 1)).first()
-            if first and first.generator == "template_v1":
+            if first and first.generator in SYSTEM_GENERATORS:
                 original = json.loads(first.sections_json)
                 facts = json.loads(first.facts_json) if first.facts_json else None
         actions = [a for (frm, a) in TRANSITIONS if frm == st]
@@ -298,7 +306,9 @@ def _report_page(request: Request, event_id: str, message: str | None = None,
                "form_values": values, "edit_blocks": edit_blocks}
     except SQLAlchemyError:
         return _db_down(request)
-    return _page(request, "report_review.html", ctx, status)
+    name = ("report_review_v02.html" if e["ev"]["schema_version"] == "nova508.inspection_event.v0.2"
+            else "report_review.html")
+    return _page(request, name, ctx, status)
 
 
 @router.get("/events/{event_id}/report", response_class=HTMLResponse)

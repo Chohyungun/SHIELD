@@ -15,3 +15,7 @@
 완료와 통과를 구분한다. Colab `SUMMARY.json`이 생겨도 Android 단계·지식표 v1 확정·QA 사람 검수·본학습·실기기 성능은 별도다. 자연어 근거의 지지 여부는 이 smoke의 정확 필드 대조만으로 입증하지 않는다. `review_form.md`는 이후 지식표/QA 전수 1차·20% 2차 사람 검수의 빈 양식이다.
 
 수동 노트북 개정 2는 Colab native 실행을 CUDA 필수로 한다. 모델 수신 전에 `nvcc`·CUDA build cache·`CUDA0`를 확인하고, 생성/임베딩마다 실제 GPU layer offload를 기록한다. stdout·stderr·종료 코드는 실패 검사 전에 새 파일로 게시한다. 생성 결과는 원본 stdout과 고정 runtime의 EOG 표식만 분리한 텍스트를 모두 보존한다. JSON 내용·fence를 고치는 처리는 없으며 빈 출력/JSON 실패는 별도 상태로 보고한다. Android 경로는 CPU 설정을 유지한다.
+
+1111a의 `qa_family`는 내장 합성 메타데이터 750개만 받는 별도 CLI다. `python -m llm.qa_family --out <새 폴더>`로 사건·이미지·촬영 묶음·설명 변형의 연결 성분과 seed 0의 525/75/150 분할을 기록한다. 원천 분할과 QA 분할을 따로 보존하며 V 가족은 평가에 넣지 않는다. 실제 JSONL 수신·QA 생성·학습 경로는 없다. K 승인표 열은 가정이며 실제 승인표가 아니다.
+
+`embedding_compare`는 기존 합성 벡터·어휘 전용 토큰 기록만 재집계한다. HF 입력의 명시적 `<|im_end|>` 뒤에 native가 `<|endoftext|>`를 추가한 차이를 확인했다. `python -m llm.build_embedding_notebook --out <새 폴더>`는 이 차이를 비롯한 한 요인씩의 대조 노트북만 로컬에 만든다. 노트북은 별도 실행 게이트·자산 해시·독립 Colab CPU VM이 필요하다. 설치·다운로드·Drive 접근은 수행하지 않는다. 기존 smoke 설정과 vl2b 진단 노트북은 바꾸지 않는다.

@@ -1,0 +1,116 @@
+{
+ "schema": "c1116c-sidecar-coords-cases-v1",
+ "note": "sidecar output 좌표 키 판정의 Python(export/manifest.py output_coords) · Kotlin(ModelSidecar.outputCoords) 공통 사례. expect null = 거부.",
+ "cases": [
+  {
+   "id": "v2_input_px",
+   "sidecar_version": 2,
+   "output": {
+    "box_units": "input_px"
+   },
+   "expect": "input_pixels"
+  },
+  {
+   "id": "v2_normalized_input",
+   "sidecar_version": 2,
+   "output": {
+    "box_units": "normalized_input"
+   },
+   "expect": "normalized"
+  },
+  {
+   "id": "v2_both_keys",
+   "sidecar_version": 2,
+   "output": {
+    "box_units": "input_px",
+    "coords": "input_pixels"
+   },
+   "expect": null
+  },
+  {
+   "id": "v2_coords_only",
+   "sidecar_version": 2,
+   "output": {
+    "coords": "normalized"
+   },
+   "expect": null
+  },
+  {
+   "id": "v2_neither",
+   "sidecar_version": 2,
+   "output": {},
+   "expect": null
+  },
+  {
+   "id": "v2_unknown_units",
+   "sidecar_version": 2,
+   "output": {
+    "box_units": "pixels"
+   },
+   "expect": null
+  },
+  {
+   "id": "v2_units_spelled_like_coords",
+   "sidecar_version": 2,
+   "output": {
+    "box_units": "input_pixels"
+   },
+   "expect": null
+  },
+  {
+   "id": "v1_input_pixels",
+   "sidecar_version": 1,
+   "output": {
+    "coords": "input_pixels"
+   },
+   "expect": "input_pixels"
+  },
+  {
+   "id": "v1_normalized",
+   "sidecar_version": 1,
+   "output": {
+    "coords": "normalized"
+   },
+   "expect": "normalized"
+  },
+  {
+   "id": "v1_both_keys",
+   "sidecar_version": 1,
+   "output": {
+    "coords": "normalized",
+    "box_units": "normalized_input"
+   },
+   "expect": null
+  },
+  {
+   "id": "v1_units_only",
+   "sidecar_version": 1,
+   "output": {
+    "box_units": "input_px"
+   },
+   "expect": null
+  },
+  {
+   "id": "v1_neither",
+   "sidecar_version": 1,
+   "output": {},
+   "expect": null
+  },
+  {
+   "id": "v1_unknown_coords",
+   "sidecar_version": 1,
+   "output": {
+    "coords": "pixels"
+   },
+   "expect": null
+  },
+  {
+   "id": "v3_unknown_version",
+   "sidecar_version": 3,
+   "output": {
+    "box_units": "input_px"
+   },
+   "expect": null
+  }
+ ]
+}

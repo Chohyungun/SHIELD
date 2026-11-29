@@ -1,0 +1,13 @@
+# 합성 클래스 맵 — 1단계 시험 · 데모 전용. AI Hub 71447 의 category_id 나 결함 이름과 대응하지 않는다.
+# 실제 맵은 A 소유 data/class_map_v0.yaml(공통 결정 X1) 이다.
+class_map_version: synth-cmap-0
+synthetic: true
+classes:
+  - {aihub_id: 9000, det_index: 0, name_ko: 합성결함0, name_en: synth_defect_0}
+  - {aihub_id: 9001, det_index: 1, name_ko: 합성결함1, name_en: synth_defect_1}
+  - {aihub_id: 9002, det_index: 2, name_ko: 합성결함2, name_en: synth_defect_2}
+  - {aihub_id: 9003, det_index: 3, name_ko: 합성결함3, name_en: synth_defect_3}
+  - {aihub_id: 9004, det_index: 4, name_ko: 합성결함4, name_en: synth_defect_4}
+  - {aihub_id: 9005, det_index: 5, name_ko: 합성결함5, name_en: synth_defect_5}
+  - {aihub_id: 9006, det_index: 6, name_ko: 합성결함6, name_en: synth_defect_6}
+  - {aihub_id: 9007, det_index: 7, name_ko: 합성결함7, name_en: synth_defect_7}

@@ -92,3 +92,30 @@ def test_scratch_cell_r4_runs_scope_only_and_requires_r3_report(tmp_path):
     assert out["support"]["sha256"] in text
     for banned in ("getpass", "api.deepseek", ".post(", "upload/drive", "drive.mount"):
         assert banned not in text
+
+
+def test_b4_notebook_new_runtime_key_only_in_paid_cell(tmp_path):
+    import ast
+
+    from vlm import pilot
+    out = nb.build_b4(tmp_path / "out", "V-20261108", local_config(tmp_path))
+    assert out["notebook"]["name"] == "V_pilot_B4_진단재개_20261111.ipynb"
+    notebook = json.loads((tmp_path / "out" / out["notebook"]["name"]).read_text())
+    assert nb.compile_cells(notebook) == 5
+    code = ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"]
+    assert all(not c.get("outputs") for c in notebook["cells"] if c["cell_type"] == "code")
+    setup, mount, prep, paid, replay_cell = code
+    assert ast.literal_eval(nb.B4_EXPECTED_LITERAL) == pilot.B4_EXPECTED
+    assert nb.B4_EXPECTED_LITERAL in mount and nb.PILOT_CAPS_LITERAL in mount and nb.PILOT_CAPS_LITERAL in paid
+    for body in (setup, mount, prep, replay_cell):
+        assert "getpass" not in body and "run_diag_b4" not in body
+    assert "prepare()" in prep and "recover_ledger()" in prep and nb.ANNOTATIONS["sha256"] in prep
+    assert "getpass.getpass(" in paid and "GetPassWarning" in paid and "del _key" in paid
+    assert "run_diag_b4(_key)" in paid and "prepare()" not in paid
+    assert paid.index("20 * V_pilot_mod.DIAG_RESERVE <= Decimal('0.45')") < paid.index("getpass.getpass(")
+    for body in code:
+        for banned in ("sk-", "rclone", ".post(", "upload/drive", "print(_key", "run_pilot", "continue_pilot"):
+            assert banned not in body
+    assert "V_pilot_prep_b4.json" in setup and "CPU" in mount
+    with zipfile.ZipFile(tmp_path / "out" / out["support"]["name"]) as z:
+        assert "vlm/diag_table.py" in z.namelist()

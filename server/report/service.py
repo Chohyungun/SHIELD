@@ -1,7 +1,7 @@
 """보고서 생성 · 복구 · 판 · 검토 상태.
 
 생성은 reports.status='pending' 일 때만 1판을 쓴다(확인과 삽입을 한 트랜잭션에서 — 두 번 생성되지 않음).
-pending 행은 수집 트랜잭션에서 이벤트와 함께 생기므로(검증 항목), 커밋 뒤 · 생성 전에 프로세스가 죽어도
+pending 행은 수집 트랜잭션에서 이벤트와 함께 생기므로(게이트 D1), 커밋 뒤 · 생성 전에 프로세스가 죽어도
 남아 있다가 기동 복구 스캐너(recover_pending) 나 중복 재전송에서 생성된다.
 생성 중 예외는 failed + 오류 문구로 남긴다. 자동 재시도는 pending 에만 한다(기동 반복 사고 방지).
 """
@@ -87,10 +87,21 @@ class ReportService:
             cmap = self.class_maps.get(row.class_map_version)
             if cmap is None:
                 raise RuntimeError(f"클래스 맵 {row.class_map_version!r} 가 등록돼 있지 않다")
-            facts = build_facts(json.loads(row.body_json), body_sha256=row.body_sha256,
-                                tz_offset_min=row.captured_tz_offset_min, class_map=cmap,
-                                knowledge=self.knowledge)
-            draft = generate(facts)
+            norm = json.loads(row.body_json)
+            if norm["schema_version"] == "nova508.inspection_event.v0.2":
+                from server.report import template_v02
+
+                facts = template_v02.build_facts(norm, body_sha256=row.body_sha256,
+                                                tz_offset_min=row.captured_tz_offset_min,
+                                                class_map=cmap, knowledge=self.knowledge)
+                draft = template_v02.generate(facts)
+                generator, author = template_v02.GENERATOR, template_v02.AUTHOR
+            else:
+                facts = build_facts(norm, body_sha256=row.body_sha256,
+                                    tz_offset_min=row.captured_tz_offset_min, class_map=cmap,
+                                    knowledge=self.knowledge)
+                draft = generate(facts)
+                generator, author = GENERATOR, AUTHOR
         except Exception as exc:  # noqa: BLE001 — 생성 실패는 이벤트를 지우지 않고 보고서에 남긴다
             with self.engine.begin() as conn:
                 conn.execute(update(r).where(r.c.report_id == row.report_id)
@@ -106,7 +117,7 @@ class ReportService:
                 if cur != "pending":
                     return cur
                 conn.execute(insert(db.report_revisions).values(
-                    report_id=row.report_id, revision=1, generator=GENERATOR, author=AUTHOR,
+                    report_id=row.report_id, revision=1, generator=generator, author=author,
                     created_at=now, header_md=draft.header_md,
                     sections_json=json.dumps(draft.sections, ensure_ascii=False),
                     rendered_md=render_document(draft.header_md, draft.sections),

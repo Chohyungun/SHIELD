@@ -3,7 +3,8 @@
     python -m mobile.tools.fixtures --write
 
 - percentile_cases.json: numpy.percentile(linear) 기대값 — 앱의 화면 표시용 Stats 가 같은 값을 내는지.
-- sidecar_identity_cases.json: export/manifest.py 의 sidecar → header → 서버 이벤트 model 블록 사상(게이트 X1).
+- sidecar_identity_cases.json: export/manifest.py 의 sidecar v2(sidecar_doc — export 와 같은 경로, E 합성 맵
+  synth-cmap-0 category 9000+i) → header → 사건 model 블록 사상(게이트 X1).
 - nms_cases.json 은 export/nms.py 가 만든다.
 """
 
@@ -33,31 +34,32 @@ def percentile_cases() -> dict:
             "numpy": np.__version__, "qs": qs, "cases": cases}
 
 
-def _sidecar(precision: str, h: int, w: int, in_dtype: str) -> dict:
-    fam = "tiny-synth0-000000000000"
-    return {
-        "sidecar_version": 1, "model_id": f"{fam}-{precision}", "model_version": "0.0.0-synth",
-        "artifact_sha256": (precision.encode().hex() * 64)[:64], "class_map_version": "synth-cmap-0",
-        "family": fam, "artifact_file": f"tiny_{precision}.tflite", "artifact_bytes": 1000,
-        "contract_version": "nova508.model_io/v0", "precision": precision,
-        "input": {"h": h, "w": w, "layout": "NHWC", "dtype": in_dtype},
-        "output": {"kind": "raw", "shape": [1, 12, 84], "dtype": "float32", "coords": "input_pixels"},
-        "classes": [{"index": i, "class_id": i, "name": f"합성결함{i}"} for i in range(8)],
-        "thresholds": {"score": 0.25, "iou": 0.7, "max_det": 100, "status": "provisional"},
-    }
+def _sidecar(precision: str, h: int, w: int, in_dtype: str, box_units: str) -> dict:
+    fam = "yolo11n-synth0-000000000000"
+    nc = 8
+    return manifest.sidecar_doc(
+        f"synth_{precision}.tflite", (precision.encode().hex() * 64)[:64], 1000, family=fam,
+        model_version="0.0.0-synth", class_map_version="synth-cmap-0",
+        contract_version="nova508.model_io/v0", precision=precision,
+        input_spec={"h": h, "w": w, "layout": "NHWC", "dtype": in_dtype, "frame": "exif_applied"},
+        output_spec={"kind": "raw", "box_format": "cxcywh", "box_units": box_units, "score": "sigmoid",
+                     "shape": [1, 4 + nc, manifest.anchors(h, w)], "dtype": "float32"},
+        classes=manifest.sidecar_classes("synth-cmap-0", nc),
+        thresholds={"score": 0.25, "iou": 0.7, "max_det": 100, "status": "provisional"},
+        sidecar_version=2)
 
 
 def sidecar_identity_cases() -> dict:
-    specs = [("fp32", 64, 96, "float32", "cpu"), ("fp16", 640, 640, "float32", "gpu"),
-             ("int8", 288, 640, "float32", "cpu"), ("int8io", 288, 640, "int8", "other")]
+    specs = [("fp32", 64, 96, "float32", "cpu", "input_px"), ("fp16", 640, 640, "float32", "gpu", "normalized_input"),
+             ("int8", 288, 640, "float32", "cpu", "normalized_input"), ("int8io", 288, 640, "int8", "other", "input_px")]
     cases = []
-    for prec, h, w, dt, delegate in specs:
-        side = _sidecar(prec, h, w, dt)
+    for prec, h, w, dt, delegate, units in specs:
+        side = _sidecar(prec, h, w, dt, units)
         header = manifest.header_model_block(side, file_bytes=123456)
         event = manifest.event_model_block(header, runtime="litert", delegate=delegate)
         cases.append({"sidecar": side, "file_bytes": 123456, "runtime": "litert", "delegate": delegate,
                       "expected_header": header, "expected_event": event})
-    return {"fixture_version": 1, "generator": "mobile/tools/fixtures.py", "cases": cases}
+    return {"fixture_version": 2, "generator": "mobile/tools/fixtures.py", "cases": cases}
 
 
 FIXTURES = {"percentile_cases.json": percentile_cases,

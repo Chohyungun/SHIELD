@@ -8,6 +8,7 @@
     <application
         android:allowBackup="false"
         android:label="NOVA508 검사">
+        <activity android:name=".s1.android.AnalysisActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

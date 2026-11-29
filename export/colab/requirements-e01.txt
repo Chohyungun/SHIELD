@@ -1,0 +1,22 @@
+# Python 3.13 / CPU. Public versions; only torch/torchvision may carry +cpu.
+# Colab installation/runtime compatibility still needs the integration gate.
+torch==2.14.1
+torchvision==0.29.1
+ultralytics==8.4.184
+numpy==2.4.6
+pillow==13.0.0
+pyyaml==6.0.3
+omegaconf==2.4.0
+pydantic==2.14.1
+opencv-python==5.0.0.93
+pycocotools==2.0.11
+onnx==1.23.2
+onnxruntime==1.31.0
+onnxslim==0.1.98
+onnx2tf==1.28.8
+tensorflow==2.21.0
+tf-keras==2.21.0
+ai-edge-litert==2.3.0
+sng4onnx==2.0.1
+onnx-graphsurgeon==0.6.1
+psutil==7.2.2

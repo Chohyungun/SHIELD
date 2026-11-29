@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova508:llm:s1:golden_manifest:v0.2",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "nova508.llm.s1-goldens.v0.2"
+    },
+    "dataset_version": {
+      "enum": [
+        "s1-phone-phase1-v0.2",
+        "s1-phone-phase2-v0.1",
+        "s1-phone-phase2-v0.2"
+      ]
+    },
+    "synthetic": {
+      "const": true
+    },
+    "deployment": {
+      "enum": [
+        "test_resources_only_not_app_assets",
+        "test_resources_with_app_asset_subset"
+      ]
+    },
+    "reader": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "nova508.s1.json-reader.v1"
+        },
+        "max_depth": {
+          "const": 64
+        },
+        "max_number_token_chars": {
+          "const": 64
+        },
+        "max_exponent_digits": {
+          "const": 4
+        },
+        "violation": {
+          "const": "INVALID_JSON/parse"
+        },
+        "order": {
+          "const": "utf8_decode>limits>position_ordered_parse"
+        }
+      },
+      "required": [
+        "profile",
+        "max_depth",
+        "max_number_token_chars",
+        "max_exponent_digits",
+        "violation",
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "oracles": {
+      "type": "object",
+      "properties": {
+        "L_commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "D_commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "required": [
+        "L_commit",
+        "D_commit",
+        "source_files"
+      ],
+      "additionalProperties": false
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "class_map_pin": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "file_sha256"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purpose",
+          "class_map_pin"
+        ]
+      }
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "execute": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs_required": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "inputs_optional": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expected_fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "compare": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "execute",
+          "inputs_required",
+          "inputs_optional",
+          "expected_fields",
+          "compare"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "sha256",
+          "size_bytes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
+          },
+          "layer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "guards": {
+            "type": "object"
+          },
+          "mutation_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_source": {
+            "type": "string",
+            "pattern": "^(manual_literal|carried_v0\\.1|[LD]_[0-9a-f]{7}_[a-z_]+)(\\+(manual_literal|[LD]_[0-9a-f]{7}_[a-z_]+))*$"
+          },
+          "expected": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "case_id",
+          "layer",
+          "profile",
+          "inputs",
+          "guards",
+          "mutation_of",
+          "expected_source",
+          "expected"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset_version",
+    "synthetic",
+    "deployment",
+    "reader",
+    "oracles",
+    "profiles",
+    "layers",
+    "files",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "description": "L test-resource package v0.2. A JVM consumer executes and compares every case from this manifest and the package files alone: layers[layer] states the execution rule, required/optional input names and the exact expected field set; there is no hidden mapping or hard-coded input in the Python observer. Manifest bytes are canonical. Each result block {valid, primary_code, stage} has valid iff code and stage are null. Within one layer no two cases share the same input bundle (input file bytes by name; inputs named *_expected are expectation files and excluded). expected_source names where the expectation came from: manual_literal (literal in the producer's stdlib-only expectation module, never from a contract implementation), carried_v0.1 (same ID and expectation as package s1-phone-phase1-v0.1), or an oracle call of the adopted L core (L_b23d8dc_*) or D (D_adea206_*). File paths are safe relative POSIX paths. reader fixes the L JSON reader limits; D namespace limit codes are not fixed here."
+}

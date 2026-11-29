@@ -1,0 +1,143 @@
+# nova508.model_io/v0.1 — 모델 입출력 · 전처리 · 후처리 계약(기계 판독본)
+name: nova508.model_io
+version: v0.1
+status: draft  # C · E 확인, 승인 전
+
+frame:
+  definition: exif_applied  # EXIF Orientation 을 적용한 프레임 = 라벨 프레임(D19). 상자는 다시 회전하지 않는다
+  swap_orientations: [5, 6, 7, 8]  # 이 값이면 적용 프레임 (w, h) = (h_s, w_s)
+  out_of_range_orientation: identity  # 1~8 밖 값은 회전 없이 그대로(현재 동작 기술, 거부 규칙 아님 — Q3)
+
+letterbox:
+  size_rule: binary64  # 정본(검증 규칙)
+  ops: ["r = min(fl(W / w), fl(H / h))", "s = fl(n * r)", "new = max(1, rint(s))"]  # fl = binary64 올바른 반올림, rint = 동점 짝수
+  pad: "pad_x = floor((W - new_w) / 2), pad_y = floor((H - new_h) / 2)"  # 남는 1픽셀은 오른쪽 · 아래
+  pad_value: 114
+  interpolation: bilinear  # 화소 연산 — 기하 골든 밖
+  scale: "sx = new_w / w, sy = new_h / h"  # 축별 실제 배율, r 은 참고값
+
+transform:
+  forward: "x_in = x * new_w / w + pad_x, y_in = y * new_h / h + pad_y"  # 자르지 않음
+  inverse: "x = (x_in - pad_x) * w / new_w, y = (y_in - pad_y) * h / new_h, 그다음 [0, w] x [0, h] 로 자름"
+  retain: "자른 뒤 x2 > x1 and y2 > y1"
+  tolerance: {integers: exact, retain: exact, count: exact, coords_abs_px: 1.0e-6, coords_rtol: 0}
+
+input:
+  color: RGB
+  decode_dtype: uint8
+  layout: {pytorch: NCHW, onnx: NCHW, tflite: NHWC}  # tflite 는 선언값 — B 코드는 만들지 않는다
+  normalize: {dtype: float32, scale: "1/255", mean: null, std: null}
+
+raw_output:
+  shape: [1, "4+nc", "A"]
+  anchors: "A = (H/8)(W/8) + (H/16)(W/16) + (H/32)(W/32)"
+  rows: "0-3 = cx, cy, w, h; 4.. = 시그모이드 클래스 점수(objectness 없음)"
+  box_units: [input_px, normalized_input]  # 변환물마다 C 가 선언. normalized_input 이면 x · w 에 W, y · h 에 H 를 한 번만 곱한다
+  end2end: reject_as_raw  # 끝단 NMS 포함 모델을 raw 로 읽지 않는다
+
+postprocess:
+  label: argmax_single_label
+  conf_compare: ">="
+  nms: {type: per_class, suppress: "IoU > iou", impl: torchvision.ops.batched_nms}
+  max_det: "NMS 뒤 점수 내림차순 상위"
+
+profiles:
+  e01-scratch-nc1:
+    configs: [configs/train/base.yaml, configs/train/e01_v1.yaml]
+    arch: yolo11n
+    nc: 1
+    input_wh: [640, 640]
+    raw_output_shape: [1, 5, 8400]
+    det_classes: [302]
+    class_map: e01-scratch-nc1-v1
+    postprocess:
+      eval: {conf: 0.001, iou: 0.7, max_det: 300}
+      deploy: {conf: 0.25, iou: 0.7, max_det: 300}  # max_det 300 은 이 profile 에만(R4)
+  base:
+    configs: [configs/train/base.yaml]
+    postprocess:
+      eval: {conf: 0.001, iou: 0.7, max_det: 300}
+      deploy: {conf: 0.25, iou: 0.7, max_det: 100}  # v0 · 합성 smoke 그대로(R4)
+
+class_map:
+  name: e01-scratch-nc1-v1
+  nc: 1
+  rows: [{class_index: 0, category_id: 302}]
+  parent: aihub71447-cmap-v0
+  training_provenance_format: "<서브셋 classes.yaml class_map_version>+select[302]"  # 학습 출처 문자열, 배포 맵 이름 아님
+
+record:
+  model_io_version_string: nova508.model_io/v0  # B 레코드 문자열은 그대로(Q5). 기하는 이 판본 frame · letterbox · transform 과 같다
+  field_map: {det_index: class_index, aihub_id: category_id}  # det_index 는 사건 detection_index 가 아니다
+  bbox_decimals: 3
+  score_decimals: 6
+  rounding: "binary64 값의 소수 3자리 동점 짝수(B). 서버는 HALF_UP — 골든 값은 경계에서 2·coords_abs_px 보다 멀다"
+  order: [score desc, det_index asc, x asc, y asc]  # B 레코드 순서. 사건 배열은 C 후처리 순서(M05)
+
+golden_geometry:
+  path: configs/train/geometry_golden_v01.json
+  sha256: c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1
+  cases: {approved9: 9, supplement: 5}
+  orientation_map: 8
+  record_boundary_margin_px: 2.0e-6  # = 2 · transform.tolerance.coords_abs_px. 레코드 값의 반올림 경계 거리는 이보다 커야 한다
+  record_boundary_min_distance_px: "1/6000"  # 현재 14종의 최소 거리(정확 유리수)
+  max_retained_per_case: 1  # 다중 검출 정렬 · 점수 동점 · NMS 는 검증 범위 밖
+
+v0_files_unchanged:
+  configs/train/model_io_v0.yaml: 074f821b27b55cd03682b1aca97d5784d5a686462052913b5fbfa8d08cef2e5c
+  configs/train/golden_detections_v0.json: a69b460a8951bc3ee9932c762a2e01b6396c2846ad87753ad587384d4abe9bcf
+
+# 문서 수식 ↔ 코드 줄(기준 커밋 528c6e9 = 9e24178 과 같은 내용). 시험 T12 가 줄 범위 안의 문자열을 대조한다.
+code_refs:
+  - {id: exif_decode, file: training/data.py, lines: [233, 248], must_contain: ['ImageOps.exif_transpose(im).convert("RGB")']}
+  - {id: exif_size_check, file: training/data.py, lines: [243, 247], must_contain: ["EXIF 적용 프레임 크기"]}
+  - {id: letterbox_on_frame, file: training/data.py, lines: [303, 303], must_contain: ["letterbox_params(img.shape[1], img.shape[0]"]}
+  - {id: forward_call, file: training/data.py, lines: [305, 305], must_contain: ["boxes_to_input(xyxy, lb)"]}
+  - {id: chw, file: training/data.py, lines: [331, 331], must_contain: ["img.transpose(2, 0, 1)"]}
+  - {id: batch_stack, file: training/data.py, lines: [339, 341], must_contain: ["torch.stack"]}
+  - {id: select_remap, file: training/data.py, lines: [98, 98], must_contain: ["remap = {class_map.det_aihub_ids.index(a): i"]}
+  - {id: select_version, file: training/data.py, lines: [99, 99], must_contain: ["+select["]}
+  - {id: identity_class_map_version, file: training/data.py, lines: [193, 193], must_contain: ['"class_map_version": index.class_map.version']}
+  - {id: pad_value, file: training/preprocess.py, lines: [14, 14], must_contain: ["PAD_VALUE = 114"]}
+  - {id: axis_scale, file: training/preprocess.py, lines: [29, 35], must_contain: ["return self.new_w / self.w", "return self.new_h / self.h"]}
+  - {id: letterbox_r, file: training/preprocess.py, lines: [42, 42], must_contain: ["r = min(in_w / w, in_h / h)"]}
+  - {id: letterbox_new, file: training/preprocess.py, lines: [43, 43], must_contain: ["new_w, new_h = max(1, round(w * r)), max(1, round(h * r))"]}
+  - {id: letterbox_pad, file: training/preprocess.py, lines: [44, 44], must_contain: ["(in_w - new_w) // 2, (in_h - new_h) // 2"]}
+  - {id: raster, file: training/preprocess.py, lines: [50, 52], must_contain: ["cv2.INTER_LINEAR", "PAD_VALUE"]}
+  - {id: forward, file: training/preprocess.py, lines: [56, 60], must_contain: ["b[:, [0, 2]] * lb.sx + lb.pad_x", "b[:, [1, 3]] * lb.sy + lb.pad_y"]}
+  - {id: inverse, file: training/preprocess.py, lines: [63, 67], must_contain: ["np.clip((b[:, [0, 2]] - lb.pad_x) / lb.sx, 0, lb.w)", "np.clip((b[:, [1, 3]] - lb.pad_y) / lb.sy, 0, lb.h)"]}
+  - {id: record_version_v0, file: training/postprocess.py, lines: [20, 20], must_contain: ['MODEL_IO_VERSION = "nova508.model_io/v0"']}
+  - {id: record_decimals, file: training/postprocess.py, lines: [21, 22], must_contain: ["BBOX_DECIMALS = 3", "SCORE_DECIMALS = 6"]}
+  - {id: raw_float32, file: training/postprocess.py, lines: [66, 66], must_contain: ["raw.detach().float().cpu()"]}
+  - {id: cxcywh_xyxy, file: training/postprocess.py, lines: [69, 70], must_contain: ["cx - w / 2", "cx + w / 2"]}
+  - {id: argmax, file: training/postprocess.py, lines: [71, 71], must_contain: ["r[4:].max(0)"]}
+  - {id: conf_ge, file: training/postprocess.py, lines: [72, 72], must_contain: ["scores >= cfg.conf"]}
+  - {id: nms_max_det, file: training/postprocess.py, lines: [74, 74], must_contain: ["batched_nms(boxes, scores, cls, cfg.iou)[: cfg.max_det]"]}
+  - {id: retain, file: training/postprocess.py, lines: [85, 89], must_contain: ["(orig[:, 2] > orig[:, 0]) & (orig[:, 3] > orig[:, 1])"]}
+  - {id: record_fields, file: training/postprocess.py, lines: [113, 116], must_contain: ['"det_index": int(c)', '"aihub_id"', "round(float(s), SCORE_DECIMALS)", "round(float(v), BBOX_DECIMALS)"]}
+  - {id: record_order, file: training/postprocess.py, lines: [119, 119], must_contain: ['dets.sort(key=lambda d: (-d["score"], d["det_index"]']}
+  - {id: normalize_eval, file: training/evaluate.py, lines: [495, 496], must_contain: ["float() / 255.0", "raw[0] if isinstance(raw, (list, tuple)) else raw"]}
+  - {id: inverse_call, file: training/evaluate.py, lines: [504, 505], must_contain: ["to_original_boxes(b, lb)"]}
+  - {id: normalize_train, file: training/engine.py, lines: [94, 94], must_contain: ["float() / 255.0"]}
+  - {id: imgsz_multiple, file: training/config.py, lines: [28, 32], must_contain: ["x % 32"]}
+  - {id: evalcfg_defaults, file: training/config.py, lines: [84, 88], must_contain: ["conf_eval: float = Field(0.001", "nms_iou: float = Field(0.7", "max_det_deploy: int = Field(100"]}
+  - {id: det_classes_nc, file: training/config.py, lines: [161, 162], must_contain: ["len(self.data.det_classes) != self.model.nc"]}
+  - {id: e01_model, file: configs/train/e01_v1.yaml, lines: [16, 18], must_contain: ["arch: yolo11n", "nc: 1", "imgsz: [640, 640]"]}
+  - {id: e01_det_classes, file: configs/train/e01_v1.yaml, lines: [22, 22], must_contain: ["det_classes: [302]"]}
+  - {id: e01_eval, file: configs/train/e01_v1.yaml, lines: [28, 32], must_contain: ["conf_eval: 0.001", "nms_iou: 0.7", "max_det_eval: 300", "conf_deploy: 0.25", "max_det_deploy: 300"]}
+  - {id: base_eval, file: configs/train/base.yaml, lines: [46, 50], must_contain: ["conf_eval: 0.001", "max_det_deploy: 100"]}
+  - {id: v0_exif, file: configs/train/model_io_v0.yaml, lines: [11, 11], must_contain: ["reject_unless_absent_or_1"]}
+  - {id: v0_new_size, file: configs/train/model_io_v0.yaml, lines: [15, 15], must_contain: ["new_w = round(w * r)"]}
+  - {id: v0_layout, file: configs/train/model_io_v0.yaml, lines: [25, 25], must_contain: ["tflite: NHWC"]}
+  - {id: v0_anchors, file: configs/train/model_io_v0.yaml, lines: [31, 31], must_contain: ["A = (H/8)(W/8)"]}
+  - {id: v0_deploy, file: configs/train/model_io_v0.yaml, lines: [40, 40], must_contain: ["deploy: {conf: 0.25, max_det: 100}"]}
+  - {id: snapshot_allow, file: training/colab_entry.py, lines: [43, 50], must_contain: ['"training/"', '"configs/train/"']}
+  - {id: tie_rule_v0, file: training/golden.py, lines: [98, 105], must_contain: ["frac < 1e-6"]}
+
+# 설치 라이브러리 줄(판본이 바뀌면 시험이 실패한다 — 문서를 다시 확인).
+library_refs:
+  - {id: pil_exif_transpose, package: PIL, dist: pillow, version: 13.0.0, file: ImageOps.py, lines: [759, 768], must_contain: ["orientation = image_exif.get(ExifTags.Base.Orientation, 1)", "2: Image.Transpose.FLIP_LEFT_RIGHT", "8: Image.Transpose.ROTATE_90", "}.get(orientation)"]}
+  - {id: pil_exif_identity, package: PIL, dist: pillow, version: 13.0.0, file: ImageOps.py, lines: [801, 802], must_contain: ["return image.copy()"]}
+  - {id: yolo_inference, package: ultralytics, dist: ultralytics, version: 8.4.184, file: nn/modules/head.py, lines: [206, 217], must_contain: ['x["scores"].sigmoid()']}
+  - {id: yolo_decode_px, package: ultralytics, dist: ultralytics, version: 8.4.184, file: nn/modules/head.py, lines: [219, 226], must_contain: ["* self.strides"]}
+  - {id: litert_normalize, package: ultralytics, dist: ultralytics, version: 8.4.184, file: utils/export/litert.py, lines: [75, 75], must_contain: ["Normalize coordinate channels by input size"]}

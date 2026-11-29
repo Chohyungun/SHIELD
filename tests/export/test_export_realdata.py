@@ -1,7 +1,7 @@
-"""1102a: 실데이터 경로(fail-closed) · 프레임 규약(EXIF 회전 전 저장 프레임) · 체크포인트 적재 · train 보정.
+"""1102a: 실데이터 경로(fail-closed) · 프레임 규약(D19 — EXIF 적용 프레임, 검증 규칙) · 체크포인트 적재 · train 보정.
 
 실데이터는 쓰지 않는다 — 모든 이미지는 tmp_path 에 만든 합성 JPEG 이다. 골든 프레임 시험만 로컬 설정
-(configs/local/realdata.yaml 의 golden) 이 있을 때 데이터 가 지정한 이미지 1장으로 돈다.
+(configs/local/realdata.yaml 의 golden) 이 있을 때 A 가 지정한 이미지 1장으로 돈다.
 """
 
 from __future__ import annotations
@@ -36,11 +36,14 @@ def _approval(tmp_path, root):
 
 # --- 프레임 규약 ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("orientation", [None, 1, 6, 8])
-def test_read_stored_frame_never_applies_exif_rotation(tmp_path, orientation):
+@pytest.mark.parametrize("orientation,shape", [(None, (20, 40, 3)), (1, (20, 40, 3)), (3, (20, 40, 3)),
+                                               (6, (40, 20, 3)), (8, (40, 20, 3)),
+                                               (0, (20, 40, 3)), (9, (20, 40, 3))])
+def test_read_label_frame_applies_exif_orientation_once(tmp_path, orientation, shape):
+    # D19: 라벨 프레임 = EXIF 적용 프레임. 5~8 은 가로 · 세로가 바뀌고, 1~8 밖은 항등(model_io v0.1 §2).
     p = _jpeg(tmp_path / "a.jpg", 40, 20, orientation)
-    rgb, orient = realdata.read_stored_frame(p)
-    assert rgb.shape == (20, 40, 3) and rgb.dtype == np.uint8  # 회전했다면 (40, 20, 3)
+    rgb, orient = realdata.read_label_frame(p)
+    assert rgb.shape == shape and rgb.dtype == np.uint8
     assert orient == orientation
 
 
@@ -53,34 +56,36 @@ def test_letterbox_nchw_follows_app_rule(tmp_path):
     assert np.allclose(x[0, :, lb.top + 5: lb.top + lb.new_h - 5], 200 / 255)
 
 
-def test_stored_frame_coords_roundtrip_with_rotated_tag(tmp_path):
-    # 회전 태그가 있어도 좌표는 저장 프레임 픽셀: 저장 프레임 상자 → 모델 입력 좌표 → postprocess → 같은 상자.
+def test_label_frame_coords_roundtrip_with_rotated_tag(tmp_path):
+    # 회전 태그(6)가 있으면 라벨 프레임은 1816×4032: 라벨 프레임 상자 → 모델 입력 좌표 → postprocess → 같은 상자.
     p = _jpeg(tmp_path / "rot6.jpg", 4032, 1816, orientation=6)
-    rgb, _ = realdata.read_stored_frame(p)
+    rgb, _ = realdata.read_label_frame(p)
+    assert (rgb.shape[1], rgb.shape[0]) == (1816, 4032)
     box = [1000.0, 500.0, 200.0, 140.0]
     got = realdata.roundtrip_box(box, rgb.shape[1], rgb.shape[0], 640, 640)
     assert got == pytest.approx(box, abs=1e-6)
 
 
-def test_cv2_imread_applies_exif_rotation_so_export_must_not_use_it(tmp_path):
-    # 근거: OpenCV(cv2.imread · imdecode, ultralytics patches.imread 포함) 는 Orientation 6 을 회전해 읽는다.
-    # 학습 · 평가가 이 경로로 읽으면 저장 프레임 좌표의 라벨과 어긋난다 — 데이터 · 학습 에 보고(좌표 규칙).
+def test_cv2_imread_and_label_frame_agree_on_exif_rotation(tmp_path):
+    # OpenCV(cv2.imread · imdecode, ultralytics patches.imread 포함) 는 Orientation 6 을 회전해 읽는다(02_C_report
+    # §13-3). D19 이후 export 도 EXIF 를 적용하므로 같은 크기를 읽는다. IGNORE_ORIENTATION 만 저장 프레임이다.
     import cv2
 
     p = _jpeg(tmp_path / "o6.jpg", 40, 20, orientation=6)
     assert cv2.imread(str(p)).shape[:2] == (40, 20)
     assert cv2.imread(str(p), cv2.IMREAD_COLOR | cv2.IMREAD_IGNORE_ORIENTATION).shape[:2] == (20, 40)
-    assert realdata.read_stored_frame(p)[0].shape[:2] == (20, 40)
+    assert realdata.read_label_frame(p)[0].shape[:2] == (40, 20)
 
 
 def test_golden_frame_coords(tmp_path):
-    golden = realdata.golden_spec()  # 데이터 지정 전이면 None
+    # D19 이후 golden 의 width · height · boxes_xywh 는 EXIF 적용 프레임 값으로 읽는다(A 확인 전 — 구현 규약 보고 미확인).
+    golden = realdata.golden_spec()  # A 지정 전이면 None
     if golden is None:
-        pytest.skip("데이터 골든 프레임 미지정(configs/local/realdata.yaml golden)")
+        pytest.skip("데이터 모듈 골든 프레임 미지정(configs/local/realdata.yaml golden)")
     assert realdata.sha256_file(golden["path"]) == golden["sha256"]
-    rgb, orient = realdata.read_stored_frame(golden["path"])
+    rgb, orient = realdata.read_label_frame(golden["path"])
     assert (rgb.shape[1], rgb.shape[0]) == (golden["width"], golden["height"])
-    assert orient in {5, 6, 7, 8}  # 회전 표지가 있는 입력을 시험한다
+    assert orient in {5, 6, 7, 8}  # A 는 회전 표지가 있는 이미지를 고른다(검증 규칙 3)
     for box in golden["boxes_xywh"]:
         assert realdata.roundtrip_box(box, golden["width"], golden["height"], 640, 640) == \
             pytest.approx(box, abs=1e-6)

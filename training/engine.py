@@ -1,4 +1,4 @@
-"""자체 학습 루프(구현 규약): ultralytics trainer 없이 `model.loss` 만 쓴다.
+"""자체 학습 루프(구현 규약 §2-4): ultralytics trainer 없이 `model.loss` 만 쓴다.
 
 LR 은 전역 epoch 진행도 t 의 함수다 — 같은 t 에서 Local · Pooled · FedAvg 가 같은 LR 을 쓴다.
 비유한 손실 · 기울기 step 은 건너뛰고 세며, 연속 nan_patience 회면 SafetyAbort(안전 중단, 별도 기록).
@@ -110,6 +110,7 @@ def train_epochs(
     counters: Counters,
     memory: PeakMemory,
     nan_patience: int = 3,
+    on_epoch: Callable[[int, float], None] | None = None,
 ) -> None:
     """전역 epoch 번호들(epochs)을 차례로 돈다. 모델은 이미 device 위에 있어야 한다."""
     model.train()
@@ -117,6 +118,7 @@ def train_epochs(
     consecutive = 0
     try:
         for epoch in epochs:
+            t_epoch = time.perf_counter() if on_epoch is not None else None
             set_loss_epoch(model, epoch, total_epochs)
             loader = loader_for_epoch(epoch)
             nb = len(loader)
@@ -148,6 +150,9 @@ def train_epochs(
                 counters.samples_updated += int(batch["img"].shape[0])
                 counters.add_loss(items)
                 memory.sample()
+            if on_epoch is not None:
+                synchronize(device)
+                on_epoch(epoch + 1, time.perf_counter() - t_epoch)
     finally:
         synchronize(device)
         counters.train_seconds += time.perf_counter() - t0

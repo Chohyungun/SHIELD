@@ -1,4 +1,4 @@
-"""Colab Pro+ 단일 진입점(구현 규약). 이 모듈은 google.colab 을 import 하지 않는다 — 마운트는
+"""Colab Pro+ 단일 진입점(구현 규약 §8-1). 이 모듈은 google.colab 을 import 하지 않는다 — 마운트는
 노트북 셀(training/colab/runner.ipynb)이 하고, 여기서는 마운트된 Drive 작업 폴더 경로만 받는다.
 Drive API · rclone 을 쓰지 않는다(마운트 파일 입출력만).
 
@@ -36,7 +36,7 @@ from pathlib import Path, PurePosixPath
 
 from training.config import load_config
 from training.hashing import pretty_json_bytes, sha256_bytes, sha256_file
-from training.importer import import_subset
+from training.importer import IMPORT_MARKER, SubsetIntegrityError, import_subset
 from training.pretrained import PRETRAINED
 from training.store import publish_bytes
 
@@ -51,6 +51,7 @@ SNAPSHOT_ALLOW = (
 SNAPSHOT_MANIFEST = "SNAPSHOT.json"
 EXTRACT_MARKER = ".code_extract_complete.json"
 COPY_MARKER = ".copied_from_drive.json"
+COPY_REJECTED = ".copy_rejected.json"
 SUBPROCESS_ENV = {
     "PYTHONHASHSEED": "0",
     "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
@@ -80,6 +81,21 @@ def mount_smoke(drive_work: Path) -> dict:
     pub = publish_bytes(data, drive_work / "runs" / "_smoke", f"{stamp}.txt", exclusive=True)
     ok = sha256_file(pub.path) == sha256_bytes(data)
     return {"ok": ok, "path": str(pub.path), "sha256": pub.sha256, "listing": listing}
+
+
+def ledger_smoke(drive_work: Path) -> dict:
+    """최종 평가 원장과 같은 경로(flock · append · fsync · 해시 사슬)를 마운트 아래 새 파일로 시험한다(검증 규칙).
+
+    실제 원장(final_eval/access_log.jsonl)은 건드리지 않는다."""
+    from training.evaluate import append_access_row, read_ledger
+
+    path = Path(drive_work) / "final_eval" / "_smoke" / f"ledger_{_stamp()}.jsonl"
+    if path.exists():
+        raise FileExistsError(path)
+    shas = [append_access_row(path, {"event": "smoke", "k": k}) for k in range(2)]
+    rows = read_ledger(path)
+    ok = [h for _, h in rows] == shas and rows[1][0]["prev_sha256"] == shas[0]
+    return {"ok": ok, "path": str(path), "line_sha256": shas}
 
 
 # ---- ② 코드 스냅샷 -----------------------------------------------------------
@@ -213,21 +229,51 @@ def env_record() -> dict:
 # ---- ④ 데이터 -----------------------------------------------------------------
 def stage_subset(drive_work: Path, subset_id: str, vm_root: Path, approval: Path | None):
     """Drive 서브셋을 VM 로컬로 한 번에 복사한 뒤 importer 로 검증 · 해제. Drive 로 되돌려 쓰지 않는다."""
+    from training.e02_subset import BASE_REFS, copy_with_base_shards
+    from training.e02_subset import SCHEMA as E02_SUBSET_SCHEMA
+    from training.paths import check_data_source
+
     src = Path(drive_work) / "subsets" / subset_id
     complete = (src / "COMPLETE").read_text().strip()
     copies = Path(vm_root) / "subsets_src"
+    meta = src / "meta.json"
+    e02 = meta.is_file() and json.loads(meta.read_bytes()).get("schema") == E02_SUBSET_SCHEMA
+    if e02:
+        check_data_source(src, approval)
 
     def reusable(d: Path) -> bool:
         m = d / COPY_MARKER
-        return m.is_file() and json.loads(m.read_text())["complete"] == complete
+        return (
+            m.is_file()
+            and (not e02 or not (d / COPY_REJECTED).exists())
+            and json.loads(m.read_text())["complete"] == complete
+        )
 
     copy = next((d for d in sorted(copies.glob(f"{subset_id}.*")) if reusable(d)), None)
     if copy is None:  # 복사가 끊긴 폴더는 표지가 없어 재사용하지 않는다
         copy = copies / f"{subset_id}.{_stamp()}"
-        shutil.copytree(src, copy, copy_function=shutil.copy2)
-        (copy / COPY_MARKER).write_text(json.dumps({"complete": complete, "source": str(src)}))
+        if e02 and (src / BASE_REFS).is_file():
+            copy_with_base_shards(src, copy, approval)
+        else:
+            shutil.copytree(src, copy, copy_function=shutil.copy2)
+        source = f"subsets/{src.name}" if e02 else str(src)
+        (copy / COPY_MARKER).write_text(json.dumps({"complete": complete, "source": source}))
     dst = Path(vm_root) / "subsets" / f"{subset_id}.{complete[:12]}"
-    return import_subset(copy, dst, approval)
+    if e02:
+        use = next(
+            (d for d in sorted(dst.parent.glob(f"{dst.name}.*")) if (d / IMPORT_MARKER).is_file()),
+            None,
+        )
+        if use is not None:
+            dst = use
+        elif dst.exists() and any(dst.iterdir()) and not (dst / IMPORT_MARKER).is_file():
+            dst = dst.with_name(f"{dst.name}.{_stamp()}")
+    try:
+        return import_subset(copy, dst, approval)
+    except SubsetIntegrityError:
+        if e02:
+            (copy / COPY_REJECTED).touch(exist_ok=True)
+        raise
 
 
 # ---- ⑤ 실행 · 기록 -------------------------------------------------------------
@@ -259,7 +305,7 @@ class _LogParts:
 
 
 def fetch_weights(arch: str, dst_dir: Path, *, opener=None) -> Path:
-    """승인 URL 에서 VM 로컬로 1회 내려받고 sha256 · bytes 를 대조한다(실행 조건).
+    """승인 URL 에서 VM 로컬로 1회 내려받고 sha256 · bytes 를 대조한다(결정 1102b Q-E).
 
     이미 같은 해시 파일이 있으면 다시 받지 않는다. Drive(/content/drive) 아래로는 쓰지 않는다 — VM 밖 복사 0.
     대조에 실패한 내려받기는 .part 로 남기고 실패한다(로드 0).
@@ -290,6 +336,47 @@ def fetch_weights(arch: str, dst_dir: Path, *, opener=None) -> Path:
     return dst
 
 
+def _wait_child(proc, streams, log_sync_s, stop_marker=None):
+    import signal
+    import time
+
+    next_sync = time.monotonic() + log_sync_s
+    while True:
+        if stop_marker is not None and stop_marker.is_file():
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.wait()
+            return proc.returncode, True
+        wait = (
+            log_sync_s if stop_marker is None else min(10, max(0.01, next_sync - time.monotonic()))
+        )
+        try:
+            return proc.wait(timeout=wait), False
+        except subprocess.TimeoutExpired:
+            if stop_marker is None or time.monotonic() >= next_sync:
+                for stream in streams:
+                    stream.flush()
+                next_sync = time.monotonic() + log_sync_s
+
+
+def _copy_redacted(source, target, drive_work):
+    from training.e02_colab import redact_mount
+
+    for raw in iter(source.readline, b""):
+        target.write(redact_mount(raw.decode(errors="replace"), drive_work).encode())
+        target.flush()
+
+
 def run_entry(
     *,
     drive_work: Path,
@@ -305,21 +392,49 @@ def run_entry(
     stop_after_round: int | None,
     log_sync_s: float = LOG_SYNC_S,
     init_file: Path | None = None,
+    cache_images: bool = False,
+    e02_campaign: str | None = None,
 ) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from training.e02_colab import (
+        epoch20_check,
+        publish_parallel_stop,
+        redact_mount,
+        shared_stop_marker,
+        validate_training_session,
+    )
+
     drive_work, vm_root, code_dir = Path(drive_work), Path(vm_root), Path(code_dir)
+    verify_code_dir(drive_work / "code" / f"{code_commit}.tar", code_sha256, code_dir)
+    config_paths = [str(code_dir / c) for c in configs]
+    cfg = load_config(config_paths, overrides)
+    e02 = cfg.experiment == "E02"
+    env = env_record()
+    stop_marker = (
+        shared_stop_marker(drive_work, e02_campaign, run_id) if e02 and e02_campaign else None
+    )
+    halted = {"status": "stopped_epoch20", "run_id": run_id, "gpu": env["gpu"]}
+    if stop_marker is not None and stop_marker.is_file():
+        return halted
+    check = (
+        validate_training_session(cfg, env, drive_work, run_id, stop_after_round) if e02 else None
+    )
     smoke = mount_smoke(drive_work)
     if not smoke["ok"]:
         raise OSError("Drive 마운트 smoke 실패(다시 읽은 해시 불일치)")
-    verify_code_dir(drive_work / "code" / f"{code_commit}.tar", code_sha256, code_dir)
+    if e02:
+        smoke["path"] = Path(smoke["path"]).relative_to(drive_work).as_posix()
     colab_dir = drive_work / "runs" / run_id / "colab"
     stamp = _stamp()
-    env = env_record()
     record = {**env, "code_commit": code_commit, "code_sha256": code_sha256, "smoke": smoke}
+    if check:
+        record["epoch20_validation"] = check
     publish_bytes(pretty_json_bytes(record), colab_dir, f"env_{stamp}.json", exclusive=True)
     imported = stage_subset(drive_work, subset_id, vm_root, approval)
+    if stop_marker is not None and stop_marker.is_file():
+        return halted
 
-    config_paths = [str(code_dir / c) for c in configs]
-    cfg = load_config(config_paths, overrides)
     module = "fl.simulate" if cfg.arm == "fedavg" else "training.run"
     cmd = [sys.executable, "-m", module]
     cmd += [a for c in config_paths for a in ("--config", c)]
@@ -330,6 +445,8 @@ def run_entry(
         cmd += ["--approval", str(approval)]
     if stop_after_round:
         cmd += ["--stop-after-round", str(stop_after_round)]
+    if cache_images:
+        cmd += ["--cache-images"]
     if (
         init_file is not None
     ):  # model.init=file — 해시 대조는 학습 쪽 로더가 설정의 init_file_sha256 으로 한다
@@ -347,16 +464,33 @@ def run_entry(
     ]
     env_vars = {**os.environ, **SUBPROCESS_ENV, "PYTHONPATH": str(code_dir)}
     with open(log_path, "wb") as log, open(out_path, "wb") as out:
-        proc = subprocess.Popen(cmd, cwd=code_dir, env=env_vars, stdout=out, stderr=log)
-        while True:
-            try:
-                code = proc.wait(timeout=log_sync_s)
-                break
-            except subprocess.TimeoutExpired:
-                for s in streams:
-                    s.flush()
+        if e02:
+            with (
+                subprocess.Popen(
+                    cmd,
+                    cwd=code_dir,
+                    env=env_vars,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    start_new_session=stop_marker is not None,
+                ) as proc,
+                ThreadPoolExecutor(max_workers=2) as pool,
+            ):
+                readers = [
+                    pool.submit(_copy_redacted, source, target, drive_work)
+                    for source, target in ((proc.stdout, out), (proc.stderr, log))
+                ]
+                code, stopped = _wait_child(proc, streams, log_sync_s, stop_marker)
+                for reader in readers:
+                    reader.result()
+        else:
+            with subprocess.Popen(cmd, cwd=code_dir, env=env_vars, stdout=out, stderr=log) as proc:
+                code, stopped = _wait_child(proc, streams, log_sync_s)
     for s in streams:
         s.flush()
+    if stopped:
+        publish_bytes(pretty_json_bytes(halted), colab_dir, f"stopped_{stamp}.json", exclusive=True)
+        return halted
     if code != 0:
         raise RuntimeError(f"{module} 실패(code {code}) — 로그: {log_path}")
     summary = json.loads(out_path.read_text().strip().splitlines()[-1])
@@ -372,11 +506,22 @@ def run_entry(
         "log_sync_errors": [e for s in streams for e in s.errors],
         "gpu": env["gpu"],
     }
+    if e02:
+        result["log_sync_errors"] = [redact_mount(e, drive_work) for e in result["log_sync_errors"]]
     if stop_after_round:  # 게이트 Important 2: 첫 실행은 round 1 dry-run 뒤 보고
         name = f"metrics_round_{summary['rounds_done']:04d}.json"
         m = json.loads((drive_work / "runs" / run_id / name).read_text())
         keys = ("round", "peak_memory", "segment", "counters", "extra")
+        if e02:
+            keys += ("epochs_done", "val")
         result["dry_run"] = {k: m.get(k) for k in keys}
+        if e02 and cfg.arm == "pooled" and cfg.seed == 0 and m["epochs_done"] == 20:
+            validation = epoch20_check(drive_work, run_id)
+            result["epoch20_validation"] = validation
+            if stop_marker is not None and not validation["passed"]:
+                pub = publish_parallel_stop(stop_marker, run_id, validation)
+                result["status"] = "stopped_epoch20"
+                result["parallel_stop_sha256"] = pub.sha256
     return result
 
 
@@ -401,7 +546,7 @@ def record_cost(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Colab 진입점(모듈)")
+    ap = argparse.ArgumentParser(description="Colab 진입점")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("snapshot")
     s.add_argument("--repo", type=Path, default=Path("."))
@@ -421,10 +566,19 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--approval", type=Path)
     r.add_argument("--stop-after-round", type=int)
     r.add_argument("--init-file", type=Path)
+    r.add_argument("--cache-images", action="store_true")
+    r.add_argument("--e02-campaign")
     r.add_argument("--log-sync-s", type=float, default=LOG_SYNC_S)
     w = sub.add_parser("fetch-weights")
     w.add_argument("--arch", choices=sorted(PRETRAINED), required=True)
     w.add_argument("--dst-dir", type=Path, required=True)
+    g = sub.add_parser("stage")  # 최종 평가 노트북: 서브셋만 VM 로 준비(학습 하위 프로세스 없음)
+    g.add_argument("--drive-work", type=Path, required=True)
+    g.add_argument("--vm-root", type=Path, required=True)
+    g.add_argument("--subset-id", required=True)
+    g.add_argument("--approval", type=Path)
+    k = sub.add_parser("smoke")  # 마운트 smoke + 원장 smoke
+    k.add_argument("--drive-work", type=Path, required=True)
     c = sub.add_parser("cost")
     c.add_argument("--drive-work", type=Path, required=True)
     c.add_argument("--run-id", required=True)
@@ -445,6 +599,13 @@ def main(argv: list[str] | None = None) -> None:
         print(extract_code(a.tar, a.sha256, a.dst))
     elif a.cmd == "fetch-weights":
         print(fetch_weights(a.arch, a.dst_dir))
+    elif a.cmd == "stage":
+        print(stage_subset(a.drive_work, a.subset_id, a.vm_root, a.approval).root)
+    elif a.cmd == "smoke":
+        out = {"mount": mount_smoke(a.drive_work), "ledger": ledger_smoke(a.drive_work)}
+        print(json.dumps(out, ensure_ascii=False))
+        if not (out["mount"]["ok"] and out["ledger"]["ok"]):
+            sys.exit(1)
     elif a.cmd == "cost":
         print(record_cost(a.drive_work, a.run_id, a.phase, a.compute_units, a.note))
     else:
@@ -462,6 +623,8 @@ def main(argv: list[str] | None = None) -> None:
             stop_after_round=a.stop_after_round,
             log_sync_s=a.log_sync_s,
             init_file=a.init_file,
+            cache_images=a.cache_images,
+            e02_campaign=a.e02_campaign,
         )
         print(json.dumps(out, ensure_ascii=False, indent=2))
 

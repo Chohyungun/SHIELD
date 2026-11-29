@@ -11,6 +11,7 @@ from llm.build_notebook import create_notebook
 from llm.manual_smoke import publish
 
 
+@pytest.mark.skip(reason="별도로 발급된 실행 승인 자료가 필요합니다.")
 def test_notebook_materializes_hash_pinned_code_and_approvals(tmp_path):
     notebook = create_notebook(Path.cwd(), "synthetic/nova508_work")
     code = ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]

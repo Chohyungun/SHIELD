@@ -1,0 +1,42 @@
+{
+  "producer": "server_stand_in",
+  "producer_commit": "server-fixture-only",
+  "cases": [
+    {
+      "case_id": "G-E1-001",
+      "files": [
+        {
+          "file": "G-E1-001-01.json",
+          "sha256": "58bd72dfe09dedf8afc2355cd3695129a3767edffdf193a50ef7f4b083242b0f"
+        }
+      ]
+    },
+    {
+      "case_id": "G-E1-002",
+      "files": [
+        {
+          "file": "G-E1-002-01.json",
+          "sha256": "e4c439529f4273abb02d11e00bb787a4ca0fa1273e5b7200f9b7b54b7c1c5739"
+        }
+      ]
+    },
+    {
+      "case_id": "G-E1-003",
+      "files": [
+        {
+          "file": "G-E1-003-01.json",
+          "sha256": "77ececc7879080b069616900c961c946cacc3dc854ac008f547d6ef8e131b33b"
+        }
+      ]
+    },
+    {
+      "case_id": "G-E1-004",
+      "files": [
+        {
+          "file": "G-E1-004-01.json",
+          "sha256": "25e38b9b7c786e7bdba1a2663115bfb68df96ad82d541dd4b676240542065aa8"
+        }
+      ]
+    }
+  ]
+}

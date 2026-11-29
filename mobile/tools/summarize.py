@@ -147,6 +147,23 @@ def _windows(meas: list[dict], resources: list[dict], window_s: float) -> list[d
     return out
 
 
+def headroom_summary(resources: list[dict]) -> dict:
+    """thermal headroom(1111a): 값은 headroom_state == "ok" 인 실제 호출 샘플에서만 집계한다.
+
+    nan · unsupported_api · not_sampled 와 상태 칸이 없는 예전 로그("unrecorded") 는 개수만 센다 — 0 이나 직전 값으로
+    채워 정상 온도로 읽지 않는다. headroom 은 기기 열 여유 예측(1.0 = SEVERE 도달)이며 칩 · 배터리 온도가 아니다.
+    """
+    states: dict[str, int] = {}
+    for r in resources:
+        k = r.get("headroom_state") or "unrecorded"
+        states[k] = states.get(k, 0) + 1
+    ok = [r["headroom"] for r in resources if r.get("headroom_state") == "ok" and r.get("headroom") is not None]
+    return {"states": dict(sorted(states.items())),
+            "calls": sum(1 for r in resources if r.get("headroom_sampled")),
+            "ok_n": len(ok), "ok_min": min(ok) if ok else None, "ok_max": max(ok) if ok else None,
+            "ok_last": ok[-1] if ok else None}
+
+
 def _edge(meas: list[dict], edge_s: float, last: bool) -> dict:
     if not meas:
         return {}
@@ -163,6 +180,8 @@ def _edge(meas: list[dict], edge_s: float, last: bool) -> dict:
 
 def summarize(d: str | Path, window_s: float = 10.0, edge_s: float = 120.0) -> dict:
     s = load_session(d)
+    if s["header"].get("measurement_eligible") is False or s["header"].get("config", {}).get("s1_analysis") is True:
+        raise SchemaError("synthetic replay / S1 analysis sessions are excluded from measurement summaries")
     validate(s)
     h, frames, res, foot = s["header"], s["frames"], s["resources"], s["footer"]
     meas = [f for f in frames if not f["warmup"]]
@@ -190,7 +209,8 @@ def summarize(d: str | Path, window_s: float = 10.0, edge_s: float = 120.0) -> d
         "memory": {"pss_kb_max": max(pss) if pss else None, "model_file_bytes": m["bytes"]},
         "thermal": {"battery_temp_c_first": temps[0] if temps else None,
                     "battery_temp_c_last": temps[-1] if temps else None,
-                    "thermal_status_max": max((r["thermal_status"] for r in res), default=None)},
+                    "thermal_status_max": max((r["thermal_status"] for r in res), default=None),
+                    "headroom": headroom_summary(res)},
         "cold_start": foot.get("cold_start"),
         "energy": energy(h, res, len(meas)),
         "windows": _windows(meas, res, window_s),

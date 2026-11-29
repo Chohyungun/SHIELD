@@ -34,7 +34,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path, PurePosixPath
 
-from vlm import diag
+from vlm import diag, diag_table
 from vlm.c4 import (
     BASELINE,
     EventLog,
@@ -60,13 +60,25 @@ DIAG_RESERVE = Decimal("0.0122880")     # (8192 x 0.30 + 8192 x 1.20) / 1M
 CAPS = {"select_calls": 20, "diag_calls": 20, "pilot_usd": "0.45", "combined_stop_usd": "45", "ceiling_usd": "50"}
 EXPECTED_PRIORITY = 1849
 EXPECTED_EXCLUDED = {"protected_group": 1159, "protected_key": 597, "protected_crc": 1}
-EXPECTED_CONTENT_EXCLUSION = {"302_12_d9322b2a-211e-47b3-a2a4-e968362307de.jpg":
-                              ["302_19_56fccf27-0d22-4b59-a5cd-7c2ed013075c.jpg"]}
+EXPECTED_CONTENT_EXCLUSION = {"302_12_SYN-content-overlap.jpg":
+                              ["302_19_SYN-protected-overlap.jpg"]}
 MAX_IMAGE = 32 * 1024**2
 # Fixed before the B2 results (gate 1109 08:36): within the 20-image selection smoke, at most this many
 # outputs may end truncated at the pinned 6,144 cap (finish=length, cost known, no judgment, no re-call).
 # Any other non-judged selection result still stops the run.
 MAX_SELECT_TRUNCATED = 3
+# B4 (검증 규칙): a new runtime rebuilds the state from the Drive ledger only. Values fixed from the
+# 1109 transcripts (cell A2 lists, B2 r2 stop) before any B4 run; any difference stops before a key.
+B4_FOLDERS = {"select": "reference-selection-run", "diag": "reference-diagnostic-run"}
+B4_EXPECTED = {"lists_sha256_prefix": "10802ec13c8f09b5", "old_snapshot_sha256_prefix": "ee7efdc3ad1a9ba1",
+               "legacy_upper_usd": "12.0885831", "select_events": 33, "select_reserved": 16,
+               "select_status": {"judged": 14, "incomplete_no_retry": 1, "uncertain_no_retry": 1},
+               "select_upper_usd": "0.0414666", "diag_events": 1, "accounted_upper_usd": "12.1300497"}
+# Policy fields that may differ after a freshness refresh; everything else must be identical.
+REFRESHABLE = {"sha256", "run_id", "price_evidence", "model_evidence"}
+EVIDENCE_STABLE = {"price_evidence": ("url", "input_price_per_million", "output_price_per_million",
+                                      "reservation_basis"),
+                   "model_evidence": ("model", "available", "image_input_confirmed", "max_effort_confirmed")}
 
 
 def _truncated(outcome) -> bool:
@@ -682,6 +694,13 @@ class PilotRun:
         self.report["folders"] = {"select": self.out_select.path.name, "diag": self.out_diag.path.name}
 
     def _fresh_policies(self):
+        raw = self._price_page()
+        modelraw = self._model_list()
+        return self.make_policies(raw, modelraw, datetime.now(UTC))
+
+    @staticmethod
+    def _price_page() -> bytes:
+        """Official pricing page (no key). Stops when the column identity or the peak prices changed."""
         import requests
         from bs4 import BeautifulSoup
         with requests.Session() as s:
@@ -700,6 +719,11 @@ class PilotRun:
             if row[0] == "PEAK" and context:
                 prices[context] = Decimal(row[1].removeprefix("$"))
         check(prices == {"input": Decimal(".30"), "output": Decimal("1.20")}, "Official prices changed")
+        return raw
+
+    def _model_list(self) -> bytes:
+        """/models with the key (no billing): model present, image input, max effort, output cap."""
+        import requests
         with requests.Session() as s:
             s.trust_env = False
             with s.get(MODELS_URL, headers={"Authorization": "Bearer " + self._key}, timeout=(20, 60),
@@ -709,7 +733,7 @@ class PilotRun:
         check(len(matches) == 1 and "image" in matches[0].get("input_modalities", [])
               and "max" in matches[0].get("effort", {}).get("supported_levels", [])
               and matches[0].get("max_output_tokens", 0) >= diag.DIAG_OUTPUT_CAP, "Model capabilities not confirmed")
-        return self.make_policies(raw, modelraw, datetime.now(UTC))
+        return modelraw
 
     def make_policies(self, price_page: bytes, model_list: bytes, now) -> dict:
         mixed, runner = self.modules["deepseek_visual_mixed_7000"], self.modules["deepseek_visual_resume_runner"]
@@ -785,6 +809,172 @@ class PilotRun:
                 raise RuntimeError("Selection truncation limit exceeded")
             raise RuntimeError("Selection smoke result invalid; full reservation retained")
 
+    # ------------------------------------------------------------------ B4: new runtime, ledger-only state
+    def recover_ledger(self, *, price_check=None) -> str:
+        """B4 preparation, after ``prepare()`` in a NEW runtime (no key, no paid call, no Drive write).
+        Rebuilds both chains from the persisted ``ledger-*`` files only (no prior object), replays them and
+        checks them against the freshly prepared lists and old-ledger snapshot and against the values
+        fixed from the 1109 transcripts; then checks the official price page (no key) so that a changed
+        price stops before the key is asked for."""
+        check(self.prepared and self.dedup_done and not self.ran and self.budget is None, "prepare() first, once")
+        try:
+            return self._with_watchdog(lambda: self._recover(price_check or self._price_page))
+        finally:
+            self.report["requests"] = self.requests.summary()
+            self.report["recover_sha256"] = self._save_local("V_pilot_recover_b4.json")
+
+    def _recover(self, price_check):
+        self._phase("ledger_recover", self._load_chains)
+        self._phase("price_precheck", lambda: self.report.__setitem__("price_precheck", {
+            "checked_at": _now(), "page_sha256": sha(price_check())}))
+        self.recovered = True
+        return self.summary_recover()
+
+    def _load_chains(self):
+        exp = B4_EXPECTED
+        lists_sha = self.report["pilot_lists"]["sha256"]
+        snapshot_sha = self.report["postcheck"]["old_snapshot_sha256"]
+        check(lists_sha.startswith(exp["lists_sha256_prefix"]), "Re-prepared pilot lists differ from cell A2")
+        check(snapshot_sha.startswith(exp["old_snapshot_sha256_prefix"]), "Old ledger snapshot differs from cell A")
+        check(Decimal(self.legacy_upper) == Decimal(exp["legacy_upper_usd"]), "Legacy upper differs")
+        parent = Path(self.p["colab_vlm_dir"])
+        folders = {name: MountFolder(parent / B4_FOLDERS[name]) for name in ("select", "diag")}
+        chains = {}
+        for name, campaign, reserve in (("select", "072d", SELECT_RESERVE), ("diag", "072c", DIAG_RESERVE)):
+            files = sorted(folders[name].path.iterdir())
+            check(all(f.name.startswith(f"ledger-{name}-") for f in files), f"Unexpected file in the {name} folder")
+            events = [json.loads(f.read_bytes()) for f in files]
+            for f, event in zip(files, events, strict=True):
+                check(f.name == f"ledger-{name}-{event['sequence']:06d}-{event['sha256'][:16]}.json",
+                      f"{name} ledger file name differs from its content")
+            chain = Chain(name, campaign, reserve, folders[name].create)
+            replay(events, chain=name, campaign=campaign, reserve=reserve)  # raises on any break
+            chain.events = events
+            chains[name] = chain
+            base = events[0]
+            check(base["kind"] == "baseline" and base["lists_sha256"] == lists_sha
+                  and base["old_snapshot_sha256"] == snapshot_sha
+                  and Decimal(base["legacy_upper_usd"]) == Decimal(exp["legacy_upper_usd"])
+                  and base["caps"] == caps(), f"{name} ledger baseline differs from the re-prepared state")
+        sel, dg = chains["select"].state(), chains["diag"].state()
+        statuses = dict(Counter(e["outcome"]["status"] for e in sel.outcomes.values()))
+        order = [e["image_sha256"] for e in chains["select"].events if e["kind"] == "reservation"]
+        check(len(chains["select"].events) == exp["select_events"] and len(sel.reserved) == exp["select_reserved"]
+              and not sel.pending and statuses == exp["select_status"]
+              and sel.upper == Decimal(exp["select_upper_usd"])
+              and order == [r["image_sha256"] for r in self.select_rows[:exp["select_reserved"]]],
+              "Selection ledger differs from the 1109 stop")
+        check(len(chains["diag"].events) == exp["diag_events"] and not dg.reserved, "Diagnostic ledger not empty")
+        stop = min(Decimal(CAPS["combined_stop_usd"]), self.legacy_upper + Decimal(CAPS["pilot_usd"]))
+        self.budget = Budget(legacy_upper=self.legacy_upper, stop=stop, ceiling=Decimal(CAPS["ceiling_usd"]),
+                             chains=chains)
+        check(self.budget.total_upper() == Decimal(exp["accounted_upper_usd"]), "Accounted upper differs")
+        self.out_select, self.out_diag = folders["select"], folders["diag"]
+        self.old_policies = {"scratch": chains["select"].events[0]["policy"], "diag": chains["diag"].events[0]["policy"]}
+        self.state.update(select_calls=len(sel.reserved), diag_calls=0)
+        self.report["paid_calls"] = len(sel.reserved)  # cumulative over cells B and B2 r2
+        self.report["folders"] = dict(B4_FOLDERS)
+        self.report["ledger_recovered"] = {
+            "select_events": len(chains["select"].events), "select_reserved": len(sel.reserved),
+            "select_status": statuses, "select_upper_usd": str(sel.upper),
+            "select_last_sha256": chains["select"].events[-1]["sha256"],
+            "diag_events": len(chains["diag"].events), "diag_baseline_sha256": chains["diag"].events[0]["sha256"],
+            "accounted_upper_usd": str(self.budget.total_upper()), "stop_usd": str(stop),
+            "not_called_select": len(self.select_rows) - len(sel.reserved),
+            "old_policy_sha256": {k: v["sha256"] for k, v in self.old_policies.items()}}
+
+    def summary_recover(self) -> str:
+        rec = self.report["ledger_recovered"]
+        worst = Decimal(rec["accounted_upper_usd"]) - self.legacy_upper + CAPS["diag_calls"] * DIAG_RESERVE
+        return "\n".join([
+            "V B4 recover: OK (키 0 · 결제 0 · Drive 쓰기 0)",
+            (f"  lists_sha={self.report['pilot_lists']['sha256'][:16]}"
+             f" snapshot={self.report['postcheck']['old_snapshot_sha256'][:16]} diag_rows={len(self.diag_rows)}"),
+            "  ledger: " + json.dumps(rec, ensure_ascii=False),
+            f"  price_precheck: {json.dumps(self.report['price_precheck'])}",
+            f"  pilot worst case after diag 20: {worst} (<= {CAPS['pilot_usd']})"])
+
+    def run_diag_b4(self, key: str, *, policy_fetcher=None) -> str:
+        """B4 paid: fresh evidence (price page + /models with the key, the 05 procedure), policy identity
+        check against the ledger baselines, selection closure + policy refresh appended to the chains
+        (new files), then the 20-image diagnostic pilot with the 05 §3 stop rules and the result table."""
+        check(getattr(self, "recovered", False) and not self.ran, "recover_ledger() first; paid run once")
+        check(isinstance(key, str) and bool(key.strip()), "Empty provider key")
+        self.ran = True
+        self._key = key.strip()
+        try:
+            return self._with_watchdog(lambda: self._run_b4(policy_fetcher))
+        finally:
+            self._key = None
+            self._write_diag_jsonl()
+            self._write_diag_table()
+            self.report["finished"] = _now()
+            self.report["requests"] = self.requests.summary()
+            self.report["pilot_summary"] = self._pilot_summary()
+            self.report["pilot_sha256"] = self._save_local(self.report_name)
+
+    def _run_b4(self, policy_fetcher):
+        self.policies = self._phase("policies", lambda: (policy_fetcher or self._fresh_policies)())
+        self._phase("policy_identity", self._check_refreshed)
+        self._phase("old_snapshot", lambda: check(
+            self.modules["cold_restore_visual"]._snapshot(self.ro) == self.old_snapshot,
+            "Prior writer changed the old ledger"))
+        self._phase("ledger_marks", self._ledger_marks)
+        self._phase("diag_pilot", self._diag_pilot)
+        self._phase("readback", self._readback)
+        return self.summary_pilot()
+
+    def _check_refreshed(self):
+        """Only the evidence (and so run id / seal) may change; prices, caps, model, prompt stay identical."""
+        self.modules["deepseek_visual_mixed_7000"].validate_policy(self.policies["scratch"])
+        self.modules["deepseek_visual_resume_runner"].verify_sealed(self.policies["diag"])
+        for name in ("scratch", "diag"):
+            old, new = self.old_policies[name], self.policies[name]
+            check(set(old) == set(new) and all(old[k] == new[k] for k in old if k not in REFRESHABLE),
+                  f"Refreshed {name} policy differs beyond evidence")
+            for field, stable in EVIDENCE_STABLE.items():
+                check(all(old[field].get(k) == new[field].get(k) for k in stable), f"{name} {field} differs")
+                check(new[field]["checked_at"] > old[field]["checked_at"], "Evidence not newer")
+        check(self.policies["diag"]["prompt_sha256"] == sha(diag.prompt_bytes()), "Prompt changed")
+        self.report["policy_refresh"] = {
+            "evidence_checked_at": self.policies["scratch"]["price_evidence"]["checked_at"],
+            "model_checked_at": self.policies["scratch"]["model_evidence"]["checked_at"],
+            "scratch_sha256": self.policies["scratch"]["sha256"], "diag_sha256": self.policies["diag"]["sha256"],
+            "superseded": {k: v["sha256"] for k, v in self.old_policies.items()}}
+
+    def _ledger_marks(self):
+        """Chained, create-only records (replay ignores these kinds; accounting unchanged)."""
+        sel_chain = self.budget.chains["select"]
+        state = sel_chain.state()
+        not_called = [r["image_sha256"] for r in self.select_rows if r["image_sha256"] not in state.reserved]
+        sel_chain.append("closure", reason="selection_smoke_closed_by_decision_1109_0933",
+                         select_calls=len(state.reserved), not_called_image_sha256=not_called,
+                         select_upper_usd=str(state.upper))
+        self.budget.chains["diag"].append(
+            "policy_refresh", reason="evidence_expired_1110_b3_not_run_v1111a", policy=self.policies["diag"],
+            scratch_policy_sha256=self.policies["scratch"]["sha256"],
+            superseded_policy_sha256=self.old_policies["diag"]["sha256"])
+        self.report["select_closed"] = {"not_called": len(not_called), "select_calls": len(state.reserved)}
+
+    def _write_diag_table(self):
+        rows = getattr(self, "diag_table", None)
+        if not rows or getattr(self, "out_diag", None) is None:
+            return
+        try:
+            meta = {"diag_policy_sha256": self.policies["diag"]["sha256"],
+                    "prompt_sha256": self.policies["diag"]["prompt_sha256"],
+                    "lists_sha256": self.report["pilot_lists"]["sha256"],
+                    "evidence_checked_at": self.policies["diag"]["price_evidence"]["checked_at"],
+                    "model": MODEL, "created_at": _now()}
+            doc = diag_table.document(rows, meta=meta, reserve=DIAG_RESERVE, planned=len(self.diag_rows))
+            text = diag_table.markdown(doc)
+            self.report["diag_table"] = {
+                "json": self.out_diag.create("diag-pilot-table-v1.json", enc(doc)),
+                "md": self.out_diag.create("diag-pilot-table-v1.md", text.encode()), "summary": doc["summary"]}
+            (self.workdir / "V_pilot_table_b4.md").write_text(text)
+        except Exception as error:  # noqa: BLE001
+            self.report["diag_table_error"] = type(error).__name__
+
     def _close_select(self):
         """Record that the selection smoke ends here; nothing is called in this phase."""
         chain = self.budget.chains["select"]
@@ -829,8 +1019,8 @@ class PilotRun:
         policy = self.policies["diag"]
         template = diag.prompt_bytes()
         check(sha(template) == policy["prompt_sha256"], "Prompt changed after policy")
-        self.diag_records = []
-        for row in self.diag_rows:
+        self.diag_records, self.diag_table = [], []
+        for number, row in enumerate(self.diag_rows, 1):
             check(self.state["diag_calls"] < CAPS["diag_calls"], "Diagnostic call cap reached")
             original = self.load_original(row)
             jpeg = runner.prepare_jpeg(original, row["image_sha256"])
@@ -839,6 +1029,7 @@ class PilotRun:
                 frame_ok = picture.size == (row["label_width"], row["label_height"])
             if not frame_ok:  # D19: boxes are in the EXIF-applied frame; never send a mismatched frame
                 self.log.write("skip", chain="diag", image_key=row["image_key"], reason="frame_mismatch_no_call")
+                self.diag_table.append(diag_table.table_row(number, row, None, None))
                 continue
             mixed.validate_policy(self.policies["scratch"])  # price/model evidence freshness (24 h), per call
             system, user = diag.render(row["defect_class"], row["boxes"], template)
@@ -864,6 +1055,7 @@ class PilotRun:
                 outcome["response_raw_sha256"] = self.out_diag.create(
                     f"response-{row['image_sha256']}-{sha(raw)[:16]}.json", raw)["sha256"]
             self.budget.settle("diag", reservation, outcome)
+            self.diag_table.append(diag_table.table_row(number, row, outcome, response))
             validation = outcome.get("validation") or {}
             self.log.write("call", chain="diag", n=self.state["diag_calls"], status=outcome["status"],
                            cost=outcome.get("observed_cost_upper_usd"), schema_ok=validation.get("schema_ok"),

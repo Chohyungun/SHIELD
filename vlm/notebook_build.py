@@ -22,8 +22,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SUPPORT_FILES = ("vlm/__init__.py", "vlm/session.py", "vlm/errors.py", "vlm/ledger.py", "vlm/scope.py",
-                 "vlm/diag.py", "vlm/c4.py", "vlm/drive_copy.py", "vlm/pilot.py", "configs/vlm/diag_prompt_v1.txt")
-ANNOTATIONS = {"relative": "nova508_work/selections/e01_v1_1_20261103/e01_v1_1/annotations.jsonl",
+                 "vlm/diag.py", "vlm/diag_table.py", "vlm/c4.py", "vlm/drive_copy.py", "vlm/pilot.py", "configs/vlm/diag_prompt_v1.txt")
+ANNOTATIONS = {"relative": "nova508_work/selections/e01-reference-selection/e01_v1_1/annotations.jsonl",
                "sha256": "4b603639678ecf076301a357d52b003a8b7d709485535c6db425bb79d263c355"}
 PINNED_CONSTANTS = {  # hashes and sizes, not identifiers
     "a_checkpoint_sha256": "5ef66f729d51adcbf115fe265b3cc0a8df3924853b191b1c1b2e1de1ed5190fd",
@@ -245,7 +245,7 @@ print(V_pilot.prepare())
 
 def pilot_paid_cell() -> str:
     """Cell B (paid): only after the gate; the user types the key into getpass."""
-    return f"""# V 유료 파일럿 셀 B — 검토 책임자 게이트 통과 뒤, 사용자가 직접 키 입력. 선별 20 + 진단 20, 상한 US$0.45.
+    return f"""# V 유료 파일럿 셀 B — 게이트 통과 뒤, 사용자가 직접 키 입력. 선별 20 + 진단 20, 상한 US$0.45.
 # 키는 getpass 로만 받고 파일 · 로그 · 출력에 남기지 않는다. 실패해도 자동 재시도 없음(이 셀을 다시 돌리지 말 것).
 import getpass, json, warnings
 from decimal import Decimal
@@ -341,7 +341,7 @@ print('legacy_truncation', json.dumps(_stats, ensure_ascii=False, sort_keys=True
 
 def pilot_continue_cell(support_name: str, support_sha: str) -> str:
     """Cell B2 (paid): continue the stopped cell-B pilot in the same runtime."""
-    return f"""# V 유료 파일럿 이어 실행 셀 B2 — 검토 책임자 게이트 통과 뒤 사용자가 직접 키 입력. 셀 B 가 선별 9번째(출력 잘림)에서 멈춘 같은 런타임에서만.
+    return f"""# V 유료 파일럿 이어 실행 셀 B2 — 게이트 통과 뒤 사용자가 직접 키 입력. 셀 B 가 선별 9번째(출력 잘림)에서 멈춘 같은 런타임에서만.
 # 남은 선별 11 + 진단 20. 이미 호출한 9장은 다시 부르지 않음. 출력 잘림은 선별 20장 중 최대 3장까지 판정 없음으로 기록, 그 밖의 실패는 정지.
 import getpass, hashlib, io, json, sys, uuid, warnings, zipfile
 from decimal import Decimal
@@ -378,7 +378,7 @@ assert _s.get('pilot_spent_upper_usd') is None or Decimal(_s['pilot_spent_upper_
 
 def pilot_diag_only_cell(support_name: str, support_sha: str) -> str:
     """Cell B3 (paid): selection closed at 16 calls (decision 1109 09:33); diagnostic 20 only."""
-    return f"""# V 유료 진단 전용 셀 B3 — 검토 책임자 게이트 통과 뒤 사용자가 직접 키 입력. 셀 B2 r2 가 선별 16번째(불확실)에서 멈춘 같은 런타임에서만.
+    return f"""# V 유료 진단 전용 셀 B3 — 게이트 통과 뒤 사용자가 직접 키 입력. 셀 B2 r2 가 선별 16번째(불확실)에서 멈춘 같은 런타임에서만.
 # 선별 시험은 16회로 종결(남은 4장 호출 0, 종결 기록을 선별 원장 폴더에 새 파일로 남김) → 진단 20 만 실행.
 # 진단 정지: 불확실 · 예약 초과 · 모델 변경 · 사용량 상한 초과. validation_failed · incomplete(출력 잘림) 는 기록 후 계속.
 import getpass, hashlib, io, json, sys, uuid, warnings, zipfile
@@ -444,6 +444,148 @@ def build_pilot(out: Path, folder: str, resume: bool = False, cont: bool = False
     return result
 
 
+B4_EXPECTED_LITERAL = ("{'lists_sha256_prefix': '10802ec13c8f09b5', 'old_snapshot_sha256_prefix': 'ee7efdc3ad1a9ba1', "
+                       "'legacy_upper_usd': '12.0885831', 'select_events': 33, 'select_reserved': 16, "
+                       "'select_status': {'judged': 14, 'incomplete_no_retry': 1, 'uncertain_no_retry': 1}, "
+                       "'select_upper_usd': '0.0414666', 'diag_events': 1, 'accounted_upper_usd': '12.1300497'}")
+
+
+def b4_notebook(params: dict, support_name: str, support_sha: str, folder: str) -> dict:
+    """검증 규칙: new CPU runtime. Prepare again (no key), rebuild the ledger state from Drive only,
+    refresh the price/model evidence, then the 20-image diagnostic pilot (user key via getpass)."""
+    p = pprint.pformat(dict(sorted(params.items())), width=100, sort_dicts=True)
+    ast.literal_eval(p)
+    cells = [
+        _cell(f"""# V B4 · DeepSeek 진단 파일럿 재개 (검증 규칙)
+
+**새 CPU 런타임**에서 셀 1 → 2 → 3 순서로 실행합니다. E01 런타임 · 탭은 쓰지 않습니다.
+
+- 셀 3(준비, 키 0 · 결제 0 · Drive 쓰기 0): 고정 코드 · 과거 원장 복원 · 범위 · 엔진 SHA · 목록을 다시 만들고(약 45~60분),
+  Drive 원장(`072d-select` 33건 · `072c-diag` 1건)만으로 상태를 되살려 1109 기록값과 대조합니다. 공식 가격 페이지도 키 없이 확인합니다.
+- 셀 4(유료, **게이트 뒤**): 사용자가 키를 직접 입력 → `/models` 확인으로 근거 갱신 → 선별 종결 · 정책 갱신 기록(원장 새 파일)
+  → 진단 20(05 §3 정지 규칙, 자동 재시도 0) → 결과 표(Drive 새 파일 + 화면 출력).
+- 연결이 끊기면 **셀 5(다시 보기)만** 실행하세요. 셀 3 · 4 를 다시 실행하지 마세요.
+- 지원 코드: `{folder}/{support_name}` (sha256 `{support_sha}`)
+""", "markdown"),
+        _cell(f"""# 1. 고정값 — 수정하지 마세요.
+import os
+if globals().get('_v_b4_attempted') or os.path.exists('/content/V_pilot_prep_b4.json'):
+    raise RuntimeError('이미 실행한 런타임입니다. 셀 5 로 결과만 다시 보세요.')
+_v_b4_attempted = True
+PARAMS = {p}
+SUPPORT = {{'path': PARAMS['colab_vlm_dir'] + '/{support_name}', 'sha256': '{support_sha}'}}
+"""),
+        _cell(f"""# 2. Drive 연결 · 지원 코드 해시 확인 (키 0)
+import hashlib, io, json, sys, uuid, zipfile
+from decimal import Decimal
+from pathlib import Path
+if not os.environ.get('COLAB_RELEASE_TAG') or Path('/dev/nvidia0').exists():
+    raise RuntimeError('Colab CPU 런타임에서 실행하세요.')
+from google.colab import drive, auth
+drive.mount('/content/drive')
+auth.authenticate_user()
+import google.auth
+_credentials, _ = google.auth.default()
+_body = Path(SUPPORT['path']).read_bytes()
+if hashlib.sha256(_body).hexdigest() != SUPPORT['sha256']:
+    raise RuntimeError('지원 코드 ZIP 해시 불일치 — 중지')
+_root = Path('/content') / ('VB4_' + uuid.uuid4().hex)
+_root.mkdir()
+with zipfile.ZipFile(io.BytesIO(_body)) as _z:
+    _manifest = json.loads(_z.read('MANIFEST.json'))
+    if set(_z.namelist()) != set(_manifest) | {{'MANIFEST.json'}}:
+        raise RuntimeError('지원 코드 구성 불일치')
+    for _name, _digest in _manifest.items():
+        _data = _z.read(_name)
+        if hashlib.sha256(_data).hexdigest() != _digest:
+            raise RuntimeError('지원 코드 내부 해시 불일치')
+        (_root / _name).parent.mkdir(parents=True, exist_ok=True)
+        with (_root / _name).open('xb') as _f: _f.write(_data)
+sys.path.insert(0, str(_root))
+from vlm import pilot as V_pilot_mod
+assert V_pilot_mod.__file__.startswith(str(_root)), '지원 코드가 로드되지 않음'
+assert V_pilot_mod.CAPS == {PILOT_CAPS_LITERAL}, '상한 변경 — 중지'
+assert V_pilot_mod.DIAG_RESERVE == Decimal('0.0122880') and V_pilot_mod.SELECT_RESERVE == Decimal('0.0098304')
+assert V_pilot_mod.B4_EXPECTED == {B4_EXPECTED_LITERAL}, '기록값 변경 — 중지'
+print('support ok', SUPPORT['sha256'][:16])
+"""),
+        _cell(f"""# 3. 준비 — 키 0 · 결제 0 · Drive 쓰기 0 (약 45~60분, 1분마다 watchdog 줄)
+from google.auth.transport.requests import AuthorizedSession
+_project = PARAMS['colab_vlm_dir'].rsplit('/nova508_work/', 1)[0]
+PILOT_PARAMS = dict(PARAMS, annotations_path=_project + '/{ANNOTATIONS["relative"]}',
+                    annotations_sha256='{ANNOTATIONS["sha256"]}')
+_pilot_session = AuthorizedSession(_credentials)
+V_b4 = V_pilot_mod.PilotRun(_pilot_session, PILOT_PARAMS, prep_name='V_pilot_prep_b4.json',
+                            report_name='V_pilot_report_b4.json')
+print(V_b4.prepare())
+print(V_b4.recover_ledger())
+"""),
+        _cell(f"""# 4. 유료 — 게이트 통과 뒤에만. 사용자가 키를 직접 입력(저장 · 출력하지 않음, 실행 뒤 지움).
+import getpass, warnings
+assert globals().get('V_b4') is not None and V_b4.prepared and getattr(V_b4, 'recovered', False), '셀 3 미완료'
+assert not V_b4.ran and not Path('/content/V_pilot_report_b4.json').exists(), '이미 실행함 — 다시 돌리지 말 것'
+assert V_pilot_mod.CAPS == {PILOT_CAPS_LITERAL}, '상한 변경 — 중지'
+_rec = V_b4.report['ledger_recovered']
+assert Decimal(_rec['accounted_upper_usd']) == Decimal('12.1300497') and _rec['select_reserved'] == 16
+assert _rec['diag_events'] == 1 and _rec['not_called_select'] == 4
+assert len(V_b4.diag_rows) == 20 and V_b4.state['diag_calls'] == 0
+assert Decimal(_rec['accounted_upper_usd']) - V_b4.legacy_upper + 20 * V_pilot_mod.DIAG_RESERVE <= Decimal('0.45')
+with warnings.catch_warnings():
+    warnings.simplefilter('error', getpass.GetPassWarning)
+    _key = getpass.getpass('DeepSeek API 키 (저장 · 출력하지 않음): ')
+try:
+    print(V_b4.run_diag_b4(_key))
+except RuntimeError as _e:
+    print('중지(자동 재시도 없음):', _e)
+finally:
+    _key = None
+    del _key
+_s = V_b4.report['pilot_summary']
+print('pilot_summary', json.dumps(_s, ensure_ascii=False), 'report_sha256', V_b4.report.get('pilot_sha256'))
+print('policy_refresh', json.dumps(V_b4.report.get('policy_refresh'), ensure_ascii=False))
+print('diag_table', json.dumps({{k: v for k, v in V_b4.report.get('diag_table', {{}}).items() if k != 'summary'}}))
+_t = Path('/content/V_pilot_table_b4.md')
+print(_t.read_text() if _t.exists() else '결과 표 없음')
+assert _s['select_calls'] == 16 and _s['paid_calls'] <= 36 and _s.get('diag_calls', 0) <= 20, '호출 상한 위반'
+assert _s.get('pilot_spent_upper_usd') is None or Decimal(_s['pilot_spent_upper_usd']) <= Decimal('0.45'), '비용 상한 위반'
+"""),
+        _cell("""# 5. 다시 보기 — 연결이 끊겼을 때 이 셀만 실행 (키 0 · 쓰기 0)
+import json, hashlib
+from pathlib import Path
+for _n in ('V_pilot_report_b4.json', 'V_pilot_recover_b4.json', 'V_pilot_prep_b4.json'):
+    _p = Path('/content') / _n
+    if _p.exists():
+        _b = _p.read_bytes(); _r = json.loads(_b)
+        print(_n, hashlib.sha256(_b).hexdigest(), json.dumps(_r.get('pilot_summary') or _r.get('ledger_recovered')
+                                                                or _r.get('phases'), ensure_ascii=False)[:3000])
+        break
+_t = Path('/content/V_pilot_table_b4.md')
+print(_t.read_text() if _t.exists() else '결과 표 없음')
+_e = Path('/content/V_pilot_events.jsonl')
+print(''.join(_e.read_text().splitlines(keepends=True)[-15:]) if _e.exists() else '기록 없음')
+"""),
+    ]
+    return {"cells": cells, "metadata": {"colab": {"provenance": []}, "kernelspec": {"name": "python3",
+            "display_name": "Python 3"}, "language_info": {"name": "python"}}, "nbformat": 4, "nbformat_minor": 0}
+
+
+def build_b4(out: Path, folder: str, local_config: Path = ROOT / "configs/local/vlm.yaml") -> dict:
+    local = yaml.safe_load(Path(local_config).read_text())
+    legacy = json.loads(Path(local["legacy_params_json"]).read_text())
+    out.mkdir(parents=True, exist_ok=True)
+    zbody = support_zip()
+    zsha = sha(zbody)
+    support_name = f"V_support_{zsha[:16]}.zip"
+    (out / support_name).write_bytes(zbody)
+    notebook = b4_notebook(c4_params(local, legacy, folder), support_name, zsha, folder)
+    compile_cells(notebook)
+    body = (json.dumps(notebook, ensure_ascii=False, indent=1) + "\n").encode()
+    name = "V_pilot_B4_진단재개_20261111.ipynb"
+    (out / name).write_bytes(body)
+    return {"support": {"name": support_name, "sha256": zsha, "bytes": len(zbody)},
+            "notebook": {"name": name, "sha256": sha(body), "bytes": len(body)}, "local": local}
+
+
 def compile_cells(notebook: dict) -> int:
     """Every code cell must be valid Python (no shell magics are used)."""
     count = 0
@@ -461,7 +603,7 @@ def c4_params(local: dict, legacy: dict, folder: str) -> dict:
     params.update(
         a_checkpoint_id=local["a_checkpoint_id"],
         colab_vlm_dir=f"{project}/nova508_work/vlm/{folder}",
-        folder_072b=f"{project}/nova508_work/vlm/072b-20261107",
+        folder_072b=f"{project}/nova508_work/vlm/reference-ledger-run",
         legacy_support_zip=f"{project}/nova508_work/vlm/{local['legacy_support_zip_name']}",
         scope_dry_run=True, watchdog_seconds=60)
     return params
@@ -502,8 +644,13 @@ def main(argv=None):
     parser.add_argument("--pilot-resume", action="store_true", help="support ZIP + diagnostic D + resume A2 cells")
     parser.add_argument("--pilot-continue", action="store_true", help="support ZIP + truncation D3 + continue B2 r2 cells")
     parser.add_argument("--pilot-diag-only", action="store_true", help="support ZIP + diagnostic-only B3 cell")
+    parser.add_argument("--b4", action="store_true", help="support ZIP + B4 notebook (new runtime, 검증 규칙)")
     args = parser.parse_args(argv)
-    if args.pilot or args.pilot_resume or args.pilot_continue or args.pilot_diag_only:
+    if args.b4:
+        result = build_b4(args.out, args.folder)
+        local = result.pop("local")
+        kinds = ("support", "notebook")
+    elif args.pilot or args.pilot_resume or args.pilot_continue or args.pilot_diag_only:
         result = build_pilot(args.out, args.folder, resume=args.pilot_resume, cont=args.pilot_continue,
                              diag_only=args.pilot_diag_only)
         local = yaml.safe_load((ROOT / "configs/local/vlm.yaml").read_text())

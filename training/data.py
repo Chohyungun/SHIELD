@@ -1,4 +1,4 @@
-"""데이터 서브셋 어댑터 · 데이터셋 · 증강 · 분할 격리(학습 입력 규약).
+"""A 서브셋 어댑터 · 데이터셋 · 증강 · 분할 격리(구현 규약 §2-1 · §2-4 · §2-6).
 
 - 학습 대상 = scheme 일치 · 격리 아님 · task_det = 1. 정상(101)은 상자 없는 배경으로 포함.
 - test · holdout 은 allow_eval_assets=True(최종 평가 명령) 일 때만 연다.
@@ -161,7 +161,7 @@ def load_index(
 
 
 def _join_assignments(root: Path, rows: list[dict]) -> list[dict]:
-    """subset_images.csv 에 칸 열이 없으면 assignments.csv 를 붙인다(01_B §12-2 Q-A)."""
+    """subset_images.csv 에 칸 열이 없으면 assignments.csv 를 붙인다(구현 규약 §12-2 Q-A)."""
     path = root / "assignments.csv"
     if not path.is_file():
         raise ValueError(
@@ -224,7 +224,7 @@ def check_normal_fraction(items: list[Item], max_fraction: float) -> None:
 
 
 def calibration_list(index: SubsetIndex, silos: tuple[str, ...], n: int, seed: int) -> list[str]:
-    """INT8 보정 목록 — train 에서만 뽑는다(모바일 소비)."""
+    """INT8 보정 목록 — train 에서만 뽑는다(C 소비)."""
     keys = sorted(it.image_key for it in select(index, "train", silos))
     rng = np.random.default_rng(derive_seed(seed, "calibration"))
     return sorted(rng.choice(keys, size=min(n, len(keys)), replace=False).tolist())
@@ -235,7 +235,7 @@ def decode_rgb(path: Path, width: int, height: int) -> np.ndarray:
 
     EXIF Orientation 을 적용한 뒤(ImageOps.exif_transpose) 크기가 라벨 (width, height) 와 다르면 즉시
     오류다. 라벨 상자는 이 프레임 좌표 그대로 쓴다(변환 없음). D14 #3 의 저장 프레임 규칙 · "EXIF 표지가
-    있는 결함 거부" 는 폐기했다(스크래치 352/352 · 정상 1,258장 입력 감사).
+    있는 결함 거부" 는 폐기했다(검증 규칙, 근거 검증 규칙-4: 스크래치 352/352 · 정상 1,258 장).
     """
     with Image.open(path) as im:
         orientation = im.getexif().get(EXIF_ORIENTATION)
@@ -352,8 +352,9 @@ def collate(batch: list[dict]) -> dict:
 class EpochSampler(Sampler):
     """(seed, stream, epoch) 로 순열과 표본 시드를 정한다 — 워커 수와 무관하게 결정적."""
 
-    def __init__(self, n: int, seed: int, stream: str, epoch: int, shuffle: bool):
+    def __init__(self, n: int, seed: int, stream: str, epoch: int, shuffle: bool, *, include_epoch=False):
         self.n = n
+        self.epoch = epoch if include_epoch else None
         rng = np.random.default_rng(derive_seed(seed, stream, epoch))
         self.order = rng.permutation(n) if shuffle else np.arange(n)
         self.sample_seeds = rng.integers(0, 2**32, size=n, dtype=np.uint64)
@@ -363,7 +364,8 @@ class EpochSampler(Sampler):
 
     def __iter__(self):
         for pos, idx in enumerate(self.order):
-            yield int(idx), int(self.sample_seeds[pos])
+            key = int(idx), int(self.sample_seeds[pos])
+            yield key if self.epoch is None else (*key, self.epoch)
 
 
 def make_loader(
@@ -375,8 +377,9 @@ def make_loader(
     epoch: int,
     shuffle: bool,
     num_workers: int = 0,
+    include_epoch: bool = False,
 ) -> DataLoader:
-    sampler = EpochSampler(len(dataset), seed, stream, epoch, shuffle)
+    sampler = EpochSampler(len(dataset), seed, stream, epoch, shuffle, include_epoch=include_epoch)
     return DataLoader(
         dataset,
         batch_size=batch_size,

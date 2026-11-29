@@ -1,0 +1,33 @@
+{
+  "commit": "9e24178b142c2b6a6658abb7b4797d7d4ab18391",
+  "files": {
+    "configs/train/base.yaml": "8d0f97c9c683115384f3ff78ea11fc8d62034fe2446b3e2318822ed8770f506f",
+    "configs/train/e01_fedavg.yaml": "ffc2b02bb9659a8cb6ec5c7480194db24f14a64ebd39bb58a7c83330e4d94acd",
+    "configs/train/e01_pooled.yaml": "fbe796550c0f4d6b8fe258e18bc06d69b9790a32299ca8bb0e3d4a448380c11a",
+    "configs/train/e01_v1.yaml": "f9d2c272869fb5ccac90e37756dab766863453d52fd9ad9fe6b26b785dfccef3",
+    "training/__init__.py": "9c5b2a6eb4dc8c193368210a4cf8bea5c760384f5fcd7b5d59b178f1e88d4176",
+    "training/checkpoint.py": "2296e0bb4cf4d071107e5daf86153bf1a3615815f85cb18dc0bb4b4a0923d2bb",
+    "training/colab_entry.py": "9e8df9b53f1f5ab9121a62a9257038ae2a9cff0eb4825f95dcd2c3d326aa326c",
+    "training/config.py": "9827ff448edbe1ba67b98b6f0e65c6cd18d076b3336edbb6c1bd3c38a91f1de2",
+    "training/data.py": "11ab912d865440f61062043953b7c9f9a720d614b04399ae1268d0213b2afcd4",
+    "training/device.py": "299b3db1d2f36ea283cd4f5cd112d2b3018f8167c55a1cd3ab9fab9fdf99cd95",
+    "training/engine.py": "b3811c35cd051f5b4fe3878d04e43f4a7236b1c5afaabd1bc3a0330d2280e7a7",
+    "training/evaluate.py": "f7f5a5ac5d6ec564a17defe7dd0b3338eb6e9a91a1f850036fd736670bc480ff",
+    "training/final_eval.py": "51a3a1a7114268a7a74f6be17e11d6de1d861f27f3c5c73b568eada0955d80b6",
+    "training/golden.py": "17bf040e4532c9736f662805176ddcd270d7d47435e1fd93e00238b3ec4e35b2",
+    "training/handoff.py": "e8d0643b9001f204c434ed0aa3bd7d27371f097e1c31db35bb9b6eb461514d72",
+    "training/hashing.py": "be79e40a62729849f3f2ee6f36d9d1c452d0313af60dca69e007dfc6a80dba53",
+    "training/importer.py": "31d8dc253ad3b48e91c0d75d0e3a026c1528b71c150e2ec5869c995b7df5e778",
+    "training/model.py": "c9a7decd29de19bec50d03c39b33762bd4d41a89350982bd8091f551029cb9e5",
+    "training/paths.py": "c6d62aa6ae7b05325c82a26a0cbf211d41d9960bdf984adbb7bdf15b35b8ae04",
+    "training/postprocess.py": "2e4dd2cbaec4ce425f0b754c334e4be91dad8b14095dc47b9d5e0e60b02a13a6",
+    "training/preprocess.py": "7698042227c07648d96f4086a86cfcf7481a1f71b78361e7d0393b6b0f37acef",
+    "training/pretrained.py": "793834b224e8deee905dae37d3e8d7d89b4ac37a1b4e8f8a935a33cec4540869",
+    "training/run.py": "07f6a9977a8d4fd9174dbc2135bf11ca0ecf633a7f81725472b80bc47ac3f730",
+    "training/scoring.py": "d20d943b9e767b56fe0bd272d55c19acaa3a4412775039c4557489497703f625",
+    "training/seed.py": "990f6138df60a2b16eae985e172bee2fc48602cb8702e05c393ff5f4a43cc101",
+    "training/size_bins.py": "24d0bfbc5691b76475b6dcc98444af73f60dbd68121a33c83394ede4f38b4de0",
+    "training/size_evidence.py": "b609344fdf2072867826d3ae43ae224d27a148d2c843703624a2c5021f6c6cf7",
+    "training/store.py": "b1c572910f971bb1005b8cd16dbf7c7aa259d0ef110e23ae5922a4801691edaf"
+  }
+}

@@ -35,11 +35,19 @@ def test_letterbox_rounding_is_half_to_even():
 
 
 def test_inverse_letterbox_roundtrip():
+    # 축별 순방향(x·new_w/w + left) → 축별 역방향((x − left)·w/new_w) 이 원래 값으로 돌아온다(v0.1 §4).
     p = nms.letterbox_params(src_w=4032, src_h=1816, dst_w=640, dst_h=640)
     x0, y0, x1, y1 = 1000.0, 500.0, 1200.0, 640.0
-    fwd = [x0 * p.r + p.left, y0 * p.r + p.top, x1 * p.r + p.left, y1 * p.r + p.top]
-    back = nms.unletterbox_xyxy(np.array([fwd]), p, src_w=4032, src_h=1816)[0]
+    fwd = nms.letterbox_xyxy(np.array([[x0, y0, x1, y1]]), p, src_w=4032, src_h=1816)
+    assert fwd[0, 1] == pytest.approx(500 * 288 / 1816 + 176)  # 세로 배율 36/227, 공통 r(10/63) 아님
+    back = nms.unletterbox_xyxy(fwd, p, src_w=4032, src_h=1816)[0]
     assert back == pytest.approx([x0, y0, x1, y1], abs=1e-6)
+
+
+def test_letterbox_minimum_dimension_and_floor_padding():
+    # v0.1 §3: max(1, ·) — 4096×1 → 640×0 이 아니라 640×1, 패딩 ⌊(640 − 1)/2⌋ = 319 위 · 320 아래.
+    p = nms.letterbox_params(4096, 1, 640, 640)
+    assert (p.new_w, p.new_h, p.left, p.top, p.right, p.bottom) == (640, 1, 0, 319, 0, 320)
 
 
 def test_class_wise_nms_keeps_other_class_and_suppresses_same_class():
@@ -77,8 +85,8 @@ def test_output_is_original_pixel_coco_xywh_clipped():
                               dst_w=640, dst_h=640)[0]
     x, y, w, h = det["bbox_xywh"]
     assert y == 0.0  # 원본 위쪽 경계로 잘림
-    assert x == pytest.approx((320 - 32) / p.r) and w == pytest.approx(64 / p.r)
-    assert h == pytest.approx((cy + 20 - p.top) / p.r)
+    assert x == pytest.approx((320 - 32) * 4032 / p.new_w) and w == pytest.approx(64 * 4032 / p.new_w)
+    assert h == pytest.approx((cy + 20 - p.top) * 1816 / p.new_h)  # 세로는 세로 배율(축별)
 
 
 def test_fixture_file_is_current():
@@ -141,4 +149,4 @@ def test_partly_clipped_box_is_preserved_after_empty_boxes():
                                     src_w=4032, src_h=1816, dst_w=640, dst_h=640)
     assert len(detections) == 1
     assert detections[0]["anchor_index"] == 2
-    assert detections[0]["bbox_xywh"] == pytest.approx([1915.2, 0.0, 201.6, 94.5])
+    assert detections[0]["bbox_xywh"] == pytest.approx([1915.2, 0.0, 201.6, 15 * 1816 / 288])

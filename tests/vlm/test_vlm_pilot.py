@@ -233,9 +233,20 @@ def _prepared(tmp_path, transport, n_select=20, n_diag=20, frame=(4, 2)):
     return run, lines, out_parent
 
 
-def _policies():
-    return {"scratch": {"sha256": "s" * 64}, "diag": dict(_policy(), sha256="q" * 64,
-                                                         prompt_sha256=diag.sha(diag.prompt_bytes()))}
+def _evidence(when):
+    return {"price_evidence": {"url": pilot.PRICE_URL, "checked_at": when, "input_price_per_million": "0.30",
+                               "output_price_per_million": "1.20", "reservation_basis": "peak_no_cache_discount",
+                               "page_sha256": "p" + when},
+            "model_evidence": {"model": pilot.MODEL, "checked_at": when, "available": True, "sha256": "m" + when,
+                               "image_input_confirmed": True, "max_effort_confirmed": True}}
+
+
+def _policies(when="2026-11-08T23:22:00+00:00", tag="s"):
+    scratch = {"sha256": tag * 64, "run_id": "NOVA508-072d-scratch-" + when[:10], "model": pilot.MODEL,
+               "output_cap": 6144, "input_cap": 8192, **_evidence(when)}
+    return {"scratch": scratch, "diag": dict(_policy(), sha256=("q" if tag == "s" else "r") * 64,
+                                             run_id="NOVA508-072c-diag-" + when[:10],
+                                             prompt_sha256=diag.sha(diag.prompt_bytes()), **_evidence(when))}
 
 
 @pytest.fixture
@@ -397,7 +408,7 @@ def test_load_original_refuses_keys_outside_priority(tmp_path):
     run = pilot.PilotRun(None, {}, workdir=tmp_path, echo=lambda line: None)
     run.allowed = {"302_12_a.jpg"}
     with pytest.raises(RuntimeError, match="outside allowed scope"):
-        run.load_original({"image_key": "302_19_56fccf27-0d22-4b59-a5cd-7c2ed013075c.jpg"})
+        run.load_original({"image_key": "302_19_SYN-protected-overlap.jpg"})
 
 
 # ---------------------------------------------------------------- pinned code (subprocess, optional)
@@ -953,3 +964,156 @@ def test_diag_only_cell_compiles_and_keeps_the_key_out(tmp_path):
     assert "validate_policy(V_pilot2.policies['scratch'])" in body
     assert body.index("validate_policy(") < body.index("getpass.getpass(")
     assert "'0.0414666'" in body and "'12.1300497'" in body
+
+
+# ---------------------------------------------------------------- 검증 규칙: new runtime, ledger-only state
+NEW_WHEN = "2026-11-11T05:30:00+00:00"
+
+
+def _b4_world(tmp_path, monkeypatch):
+    """1109 end state on the 'mount' (B stop + B2 r2 stop), then a fresh object that only shares what a
+    re-run of prepare() reproduces (lists, snapshot, legacy upper) — never the prior objects' chains."""
+    b2, lines, out_parent = _stopped_b2(tmp_path, monkeypatch)
+    folders = {"select": next(p.name for p in out_parent.iterdir() if p.name.startswith("072d-select-")),
+               "diag": next(p.name for p in out_parent.iterdir() if p.name.startswith("072c-diag-"))}
+    sel = b2.budget.chains["select"].state()
+    monkeypatch.setattr(pilot, "B4_FOLDERS", folders)
+    monkeypatch.setattr(pilot, "B4_EXPECTED", dict(
+        pilot.B4_EXPECTED, lists_sha256_prefix=b2.report["pilot_lists"]["sha256"][:16],
+        old_snapshot_sha256_prefix="a" * 16, select_upper_usd=str(sel.upper),
+        accounted_upper_usd=str(b2.budget.total_upper())))
+
+    def fresh(transport):
+        run = pilot.PilotRun(None, b2.p, workdir=tmp_path, transport=transport, echo=lines.append,
+                             watchdog_seconds=3600, modules=b2.modules, prep_name="V_pilot_prep_b4.json",
+                             report_name="V_pilot_report_b4.json")
+        for name in ("select_rows", "diag_rows", "prior_reserved", "legacy_upper", "old_snapshot", "load_original"):
+            setattr(run, name, getattr(b2, name))
+        run.report.update(prep_sha256="f" * 64, pilot_lists=dict(b2.report["pilot_lists"]),
+                          postcheck=dict(b2.report["postcheck"]))
+        run.prepared = run.dedup_done = True
+        return run
+    return fresh, lines, out_parent, folders
+
+
+def _label_response(**override):
+    return _response(json.dumps(_label(**override), ensure_ascii=False), completion=2500)
+
+
+def test_b4_rebuilds_state_from_the_ledger_and_runs_the_diag_pilot(tmp_path, tiny_jpeg, monkeypatch):
+    fresh, lines, out_parent, folders = _b4_world(tmp_path, monkeypatch)
+    calls = []
+
+    def transport(key, payload):
+        calls.append(payload["max_tokens"])
+        if len(calls) == 2:
+            return _label_response(severity_basis="두께 120 µm 로 보아 불합격")  # forbidden: recorded, continue
+        if len(calls) == 6:
+            return _response("not json 합격")  # parse failure, raw text still screened
+        return _label_response()
+    b4 = fresh(transport)
+    text = b4.recover_ledger(price_check=lambda: b"price page")
+    rec = b4.report["ledger_recovered"]
+    assert "recover: OK" in text and rec["select_reserved"] == 16 and rec["not_called_select"] == 4
+    assert rec["diag_events"] == 1 and b4.report["paid_calls"] == 16 and not calls
+    summary = b4.run_diag_b4(KEY, policy_fetcher=lambda: _policies(NEW_WHEN, tag="t"))
+    s = b4.report["pilot_summary"]
+    assert calls == [8192] * 20 and s["paid_calls"] == 36 and s["select_calls"] == 16 and s["diag_calls"] == 20
+    assert s["diag_status"] == {"labeled": 18, "validation_failed": 2} and s["pending_reservations"] == 0
+    assert Decimal(s["pilot_spent_upper_usd"]) <= Decimal("0.45")
+    sel_dir, diag_dir = out_parent / folders["select"], out_parent / folders["diag"]
+    sel_events = [json.loads(p.read_bytes()) for p in sorted(sel_dir.glob("ledger-*"))]
+    assert len(sel_events) == 34 and sel_events[-1]["kind"] == "closure"
+    assert len(sel_events[-1]["not_called_image_sha256"]) == 4
+    diag_events = [json.loads(p.read_bytes()) for p in sorted(diag_dir.glob("ledger-*"))]
+    assert len(diag_events) == 42 and diag_events[1]["kind"] == "policy_refresh"
+    assert diag_events[1]["superseded_policy_sha256"] == "q" * 64 and diag_events[1]["policy"]["sha256"] == "r" * 64
+    assert {e["policy_sha256"] for e in diag_events if e["kind"] == "reservation"} == {"r" * 64}
+    replay(diag_events, chain="diag", campaign="072c", reserve=pilot.DIAG_RESERVE)
+    table = json.loads((diag_dir / "diag-pilot-table-v1.json").read_bytes())
+    rows = table["rows"]
+    assert len(rows) == 20 and [r["n"] for r in rows] == list(range(1, 21))
+    assert rows[1]["forbidden"] == {"verdict": True, "thickness": True, "certainty": False, "standard_clause": False}
+    assert rows[1]["label"]["severity_basis"].startswith("두께")  # values shown even when the schema check fails
+    assert rows[5]["parse"] == "json_parse_failed" and rows[5]["forbidden"]["verdict"] and rows[5]["label"] is None
+    assert rows[0]["gt"] == {"frame_wh": [4, 2], "box_count": 1, "boxes_xyxy_px": [[0.4, 0.2, 1.2, 0.6]],
+                             "boxes_xyxy_norm": [[0.1, 0.1, 0.3, 0.3]], "box_area_ratio": [0.04],
+                             "box_area_ratio_sum": 0.04, "box_area_ratio_union": 0.04}
+    assert rows[0]["response_raw_sha256"] and rows[0]["image_key"] == b4.diag_rows[0]["image_key"]
+    assert table["summary"]["forbidden_rows"] == 2 and table["summary"]["schema_ok"] == 19
+    assert table["summary"]["auto_criteria"] == {"schema_ok_ge_18": True, "forbidden_eq_0": False,
+                                                 "cost_le_reserve": True}
+    md = (diag_dir / "diag-pilot-table-v1.md").read_text()
+    assert md == (tmp_path / "V_pilot_table_b4.md").read_text() and b4.diag_rows[19]["image_key"] in md
+    assert len((diag_dir / "diag-pilot-v1.jsonl").read_text().splitlines()) == 20
+    assert b4.report["policy_refresh"]["evidence_checked_at"] == NEW_WHEN
+    assert KEY not in _all_text(tmp_path, lines) and KEY not in summary and b4._key is None
+
+
+@pytest.mark.parametrize("damage", ["extra_file", "tampered_event", "lists_changed", "snapshot_changed"])
+def test_b4_recover_refuses_any_difference_before_a_key(tmp_path, tiny_jpeg, monkeypatch, damage):
+    fresh, _lines, out_parent, folders = _b4_world(tmp_path, monkeypatch)
+    b4 = fresh(lambda key, payload: pytest.fail("no call expected"))
+    sel_dir = out_parent / folders["select"]
+    if damage == "extra_file":
+        (sel_dir / "closure-select-v1.json").write_text("{}")
+    elif damage == "tampered_event":
+        last = max(sel_dir.glob("ledger-*"))
+        body = json.loads(last.read_bytes())
+        body["outcome"]["status"] = "judged"
+        last.write_text(json.dumps(body))
+    elif damage == "lists_changed":
+        b4.report["pilot_lists"]["sha256"] = "0" * 64
+    else:
+        b4.report["postcheck"]["old_snapshot_sha256"] = "b" * 64
+    with pytest.raises(RuntimeError, match="ledger_recover"):
+        b4.recover_ledger(price_check=lambda: b"price page")
+    assert b4.budget is None and not getattr(b4, "recovered", False)
+    with pytest.raises(RuntimeError, match="recover_ledger"):
+        b4.run_diag_b4(KEY)
+
+
+@pytest.mark.parametrize("drift", ["output_cap", "price", "stale", "prompt"])
+def test_b4_refuses_policy_drift_with_no_ledger_write_and_no_call(tmp_path, tiny_jpeg, monkeypatch, drift):
+    fresh, _lines, out_parent, folders = _b4_world(tmp_path, monkeypatch)
+    calls = []
+    b4 = fresh(lambda key, payload: calls.append(1) or _label_response())
+    b4.recover_ledger(price_check=lambda: b"price page")
+    before = {p.name for d in folders.values() for p in (out_parent / d).iterdir()}
+    policies = _policies(NEW_WHEN, tag="t")
+    if drift == "output_cap":
+        policies["diag"]["output_cap"] = 16384
+    elif drift == "price":
+        policies["scratch"]["price_evidence"]["output_price_per_million"] = "2.40"
+    elif drift == "stale":
+        policies = _policies("2026-11-08T23:22:00+00:00", tag="t")
+    else:
+        policies["diag"]["prompt_sha256"] = "0" * 64
+    with pytest.raises(RuntimeError, match="policy_identity"):
+        b4.run_diag_b4(KEY, policy_fetcher=lambda: policies)
+    after = {p.name for d in folders.values() for p in (out_parent / d).iterdir()}
+    assert not calls and after == before and b4._key is None and b4.report["pilot_summary"]["diag_calls"] == 0
+
+
+def test_b4_stop_rule_keeps_the_partial_table(tmp_path, tiny_jpeg, monkeypatch):
+    fresh, _lines, out_parent, folders = _b4_world(tmp_path, monkeypatch)
+    calls = []
+    b4 = fresh(lambda key, payload: calls.append(1) or ({} if len(calls) == 4 else _label_response()))
+    b4.recover_ledger(price_check=lambda: b"price page")
+    with pytest.raises(RuntimeError, match="diag_pilot"):
+        b4.run_diag_b4(KEY, policy_fetcher=lambda: _policies(NEW_WHEN, tag="t"))
+    table = json.loads((out_parent / folders["diag"] / "diag-pilot-table-v1.json").read_bytes())
+    assert len(calls) == 4 and len(table["rows"]) == 4 and table["rows"][3]["status"] == "uncertain_no_retry"
+    assert table["rows"][3]["parse"] == "no_content" and b4.report["pilot_summary"]["pending_reservations"] == 0
+
+
+def test_diag_table_union_and_skipped_row():
+    from vlm import diag_table
+    assert diag_table.union_area([[0, 0, 0.5, 0.5], [0.25, 0.25, 0.75, 0.75]]) == pytest.approx(0.4375)
+    assert diag_table.union_area([[0, 0, 0.2, 0.2], [0.5, 0.5, 0.6, 0.6]]) == pytest.approx(0.05)
+    row = {"image_key": "k.jpg", "split": "train", "group_id": "g", "source_kind": "engine", "image_sha256": "0" * 64,
+           "boxes": [[0.0, 0.0, 0.5, 1.0]], "label_width": 3024, "label_height": 4032}
+    skipped = diag_table.table_row(1, row, None, None)
+    assert skipped["status"] == "skipped_no_call" and skipped["gt"]["boxes_xyxy_px"] == [[0.0, 0.0, 1512.0, 4032.0]]
+    doc = diag_table.document([skipped], meta={}, reserve=pilot.DIAG_RESERVE, planned=20)
+    assert doc["summary"]["called"] == 0 and "k.jpg" in diag_table.markdown(doc)

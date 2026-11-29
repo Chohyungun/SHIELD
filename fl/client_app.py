@@ -1,4 +1,4 @@
-"""Flower ClientApp — 사일로 k 의 지역 학습 · 평가(구현 규약).
+"""Flower ClientApp — 사일로 k 의 지역 학습 · 평가(구현 규약 §3-1 · §3-2).
 
 partition-id k → cfg.data.silos[k]. 앱은 팩토리로 만들고 클로저에는 경로 문자열만 담는다(데이터 객체를
 Ray 로 피클하지 않는다). 지역 학습은 Local · Pooled 와 같은 엔진 · 같은 난수 흐름(stream = 사일로 이름,
@@ -21,14 +21,13 @@ from flwr.clientapp import ClientApp
 from training.checkpoint import COUNTERS_SCHEMA
 from training.config import TrainConfig, load_config
 from training.data import (
-    DetectionDataset,
     SubsetIndex,
     load_index,
-    make_loader,
     n_train_images,
     select,
 )
 from training.device import PeakMemory, resolve_device
+from training.e02_augment import train_loader_factory
 from training.engine import Counters, build_optimizer, train_epochs
 from training.evaluate import evaluate_items
 from training.model import build_model, float_state, load_float_state, load_state_file
@@ -99,9 +98,15 @@ def client_train(
     cfg = loaded.cfg
     silo = cfg.data.silos[pid]
     _debug_hooks(env.spec, pid, r)
-    E, R, B = cfg.budget.local_epochs, cfg.budget.rounds, cfg.budget.batch_size
-    ds = DetectionDataset(
-        loaded.root, select(loaded.index, "train", (silo,)), cfg.model.imgsz, cfg.augment
+    E, R = cfg.budget.local_epochs, cfg.budget.rounds
+    cache = env.spec.get("image_cache")
+    epoch_loader = train_loader_factory(
+        cfg,
+        loaded.root,
+        select(loaded.index, "train", (silo,)),
+        silo,
+        cfg.runtime.num_workers,
+        Path(cache) if cache else None,
     )
     model = env.model_from(global_state, init_path, init_sha256)
     optimizer = build_optimizer(model, cfg.optim)
@@ -109,15 +114,7 @@ def client_train(
     t_start = time.time()
     train_epochs(
         model,
-        loader_for_epoch=lambda e: make_loader(
-            ds,
-            B,
-            seed=cfg.seed,
-            stream=silo,
-            epoch=e,
-            shuffle=True,
-            num_workers=cfg.runtime.num_workers,
-        ),
+        loader_for_epoch=lambda e: epoch_loader(epoch=e),
         epochs=range((r - 1) * E, r * E),
         optimizer=optimizer,
         optim_cfg=cfg.optim,

@@ -188,7 +188,7 @@ def test_e01_lite_grid_keeps_v1_contract_and_equal_exposure():
     assert (cfgs[-1].budget.local_epochs, cfgs[-1].budget.rounds) == (5, 10)
 
 
-# A 구현 규약 의 lite train 칸(정상, 스크래치) — 조립 전 수, 조립 meta counts 가 정본
+# 데이터 모듈 구현 규약 의 lite train 칸(정상, 스크래치) — 조립 전 수, 조립 meta counts 가 정본
 LITE_TRAIN = {"s1": (135, 292), "s2": (127, 231), "s3": (38, 60)}
 
 

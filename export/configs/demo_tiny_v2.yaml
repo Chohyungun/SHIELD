@@ -1,0 +1,24 @@
+# 연결 확인 전용. 랜덤 초기화 대역이며 학습·검출 품질·폰 성능의 근거가 아니다.
+config_version: 1
+sidecar_version: 2
+stem: tiny_demo
+model:
+  kind: tiny
+  arch: tiny
+  nc: 8
+  seed: 0
+  run_id: random-standin-seed0
+  model_version: 0.0.0-random-standin-demo
+  class_map_version: synth-cmap-0
+contract_version: nova508.model_io/v0
+imgsz: [64, 96]
+opset: 17
+precisions: [fp32]
+compare: {kinds: [noise, pattern, edge], n: 3, seed: 1}
+output:
+  kind: raw
+  box_format: cxcywh
+  box_units: input_px
+  score: sigmoid
+preprocess: {color: RGB, range: [0.0, 1.0], letterbox_pad: 114, resize: bilinear, frame: exif_applied}
+thresholds: {score: 0.25, iou: 0.7, max_det: 100, status: provisional}

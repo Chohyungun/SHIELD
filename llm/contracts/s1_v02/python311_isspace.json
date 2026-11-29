@@ -1,0 +1,49 @@
+{
+ "table": "nova508.s1.python-isspace.v1",
+ "python_version": "3.11.17",
+ "unicode_version": "14.0.0",
+ "definition": "Python 3.11 str.isspace() == str.strip() default whitespace. Used by the adopted core context value check (llm/statement_validation.py:169-175, cell['value'].strip()). Kotlin must use this table, not Char.isWhitespace().",
+ "count": 29,
+ "ranges": [
+  [
+   9,
+   13
+  ],
+  [
+   28,
+   32
+  ],
+  [
+   133,
+   133
+  ],
+  [
+   160,
+   160
+  ],
+  [
+   5760,
+   5760
+  ],
+  [
+   8192,
+   8202
+  ],
+  [
+   8232,
+   8233
+  ],
+  [
+   8239,
+   8239
+  ],
+  [
+   8287,
+   8287
+  ],
+  [
+   12288,
+   12288
+  ]
+ ]
+}

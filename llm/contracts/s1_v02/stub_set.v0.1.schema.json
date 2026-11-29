@@ -1,0 +1,505 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nova508.local/contracts/s1/stub_set.v0.1.schema.json",
+  "description": "앱 stub 목록(합성 전용). 세션 시작에 목록 바이트 sha 를 앱 상수와 대조하고(BUNDLE_HASH_MISMATCH), reader nova508.s1.json-reader.v1 로 읽고, 정규 바이트(INPUT_INVALID), 판본(UNSUPPORTED_VERSION), 이 schema(TYPE_MISMATCH), profile · 맵 pin(INPUT_INVALID), 사례 신원 · 근거 사례 규칙(INPUT_INVALID), 봉인 raw 파일(BUNDLE_HASH_MISMATCH), 기본 사례(context_sha256 null)의 분할과 근거 사례 키 유일성(INPUT_INVALID) 순으로 본다. stage 는 모두 stub_set. 선택은 guards 와 request 사실만 쓰고 기대값을 읽지 않는다. 근거 사례는 생성 단계에서 실제 조회 결과가 retrieval_expectation 과 같을 때만 봉인 raw 를 내고, 다르면 INPUT_INVALID/generation 전제조건 실패다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "synthetic",
+    "profile",
+    "class_map_pin",
+    "question",
+    "context_presets",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "nova508.llm.s1-stub-set.v0.1"
+    },
+    "synthetic": {
+      "const": true
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "class_map_pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "file_sha256"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "context_presets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "preset_id",
+          "source",
+          "request_context",
+          "context_sha256"
+        ],
+        "properties": {
+          "preset_id": {
+            "type": "string",
+            "pattern": "^E01-[a-z_]+$"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_context": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "coating_product",
+              "depth_observation",
+              "exposure",
+              "inspection_area",
+              "process_stage",
+              "substrate"
+            ],
+            "properties": {
+              "coating_product": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "origin"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "enum": [
+                      "human",
+                      "unknown"
+                    ]
+                  }
+                }
+              },
+              "depth_observation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "origin"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "enum": [
+                      "human",
+                      "unknown"
+                    ]
+                  }
+                }
+              },
+              "exposure": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "origin"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "enum": [
+                      "human",
+                      "unknown"
+                    ]
+                  }
+                }
+              },
+              "inspection_area": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "origin"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "enum": [
+                      "human",
+                      "unknown"
+                    ]
+                  }
+                }
+              },
+              "process_stage": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "origin"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "enum": [
+                      "human",
+                      "unknown"
+                    ]
+                  }
+                }
+              },
+              "substrate": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value",
+                  "origin"
+                ],
+                "properties": {
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ]
+                  },
+                  "origin": {
+                    "enum": [
+                      "human",
+                      "unknown"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "context_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "guards",
+          "behavior",
+          "raw_output",
+          "finish_reason",
+          "synthetic_counts",
+          "retrieval_expectation"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "pattern": "^E01_STUB_[A-Za-z0-9_]+$"
+          },
+          "guards": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "profile",
+              "class_map_pin",
+              "detection_count_min",
+              "detection_count_max",
+              "hold_flag",
+              "context_missing",
+              "context_sha256"
+            ],
+            "properties": {
+              "profile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "class_map_pin": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "file_sha256"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              },
+              "detection_count_min": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "detection_count_max": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000
+                  }
+                ]
+              },
+              "hold_flag": {
+                "type": "boolean"
+              },
+              "context_missing": {
+                "type": "boolean"
+              },
+              "context_sha256": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                ]
+              }
+            }
+          },
+          "behavior": {
+            "enum": [
+              "sealed_raw",
+              "precondition_failed"
+            ]
+          },
+          "raw_output": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "sha256",
+                  "size_bytes"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^raw/[0-9a-f]{64}\\.bin$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "size_bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1048576
+                  }
+                }
+              }
+            ]
+          },
+          "finish_reason": {
+            "const": "stop"
+          },
+          "synthetic_counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "input",
+              "output"
+            ],
+            "properties": {
+              "input": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "output": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            }
+          },
+          "retrieval_expectation": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "handle",
+                    "entry_id",
+                    "entry_sha256",
+                    "applicability"
+                  ],
+                  "properties": {
+                    "handle": {
+                      "type": "string",
+                      "pattern": "^e(0|[1-9][0-9]*)$"
+                    },
+                    "entry_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "entry_sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "applicability": {
+                      "enum": [
+                        "matched",
+                        "unknown"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "behavior": {
+                  "const": "sealed_raw"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "raw_output": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "path",
+                    "sha256",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^raw/[0-9a-f]{64}\\.bin$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1048576
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "behavior": {
+                  "const": "precondition_failed"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "raw_output": {
+                  "type": "null"
+                },
+                "retrieval_expectation": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

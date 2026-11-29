@@ -42,7 +42,7 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 .gradle/
-build/
+/build/
 .DS_Store
 .idea/
 .vscode/

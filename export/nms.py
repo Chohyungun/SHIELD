@@ -1,13 +1,15 @@
 """참조 후처리: raw `[4+nc, A]`(input_pixels/normalized cx, cy, w, h + 점수) → 원본 픽셀 COCO xywh.
 
 앱(Kotlin) 은 같은 규칙을 구현하고 `mobile/app/src/test/resources/nms_cases.json` 으로 일치를 확인한다.
-규칙(ultralytics LetterBox · NMS 기준, 입력·출력 계약 대조 필요):
-- letterbox: r = min(W/w, H/h), 새 크기 = round(w·r), round(h·r), 왼쪽 · 위 패딩 = round(dw − 0.1),
-  round(dh − 0.1). 반올림은 half-to-even(Python round = Kotlin Math.rint).
+규칙(기하는 model_io v0.1 §3 · §4 · 기하 골든 v0.1, NMS 는 ultralytics 와 같은 방향):
+- letterbox: r = min(W/w, H/h), 새 크기 = max(1, round(n·r)), 왼쪽 · 위 패딩 = ⌊(W − new_w)/2⌋,
+  ⌊(H − new_h)/2⌋(남는 1 px 은 오른쪽 · 아래). 반올림은 half-to-even(Python round = Kotlin Math.rint).
+  w · h 는 EXIF 적용 프레임 크기(D19).
 - 앵커마다 최고 점수 클래스 하나(같은 점수면 낮은 클래스 번호). 점수 ≥ conf 만 후보.
 - 점수 내림차순(같으면 낮은 앵커 번호 먼저) 으로 클래스별 greedy NMS: 같은 클래스 · IoU > iou 면 억제.
   max_det 개에서 멈춘다. 계산은 float64(Kotlin Double).
-- 역변환: x = (x_in − left) / r, y = (y_in − top) / r, 원본 [0, w] × [0, h] 로 자르고 COCO xywh(좌상단).
+- 역변환(축별): x = (x_in − left)·w/new_w, y = (y_in − top)·h/new_h, 원본 [0, w] × [0, h] 로 자르고
+  폭 · 높이가 엄격히 양수인 상자만 남겨 COCO xywh(좌상단).
 """
 
 from __future__ import annotations
@@ -29,6 +31,8 @@ class Letterbox:
     new_h: int
     left: int
     top: int
+    right: int
+    bottom: int
 
 
 def round_half_even(x: float) -> int:
@@ -36,17 +40,33 @@ def round_half_even(x: float) -> int:
 
 
 def letterbox_params(src_w: int, src_h: int, dst_w: int, dst_h: int) -> Letterbox:
+    if min(src_w, src_h, dst_w, dst_h) <= 0:
+        raise ValueError(f"sizes {src_w}x{src_h} -> {dst_w}x{dst_h}")
     r = min(dst_w / src_w, dst_h / src_h)
-    new_w, new_h = round_half_even(src_w * r), round_half_even(src_h * r)
-    dw, dh = (dst_w - new_w) / 2, (dst_h - new_h) / 2
-    return Letterbox(r, new_w, new_h, round_half_even(dw - 0.1), round_half_even(dh - 0.1))
+    new_w, new_h = max(1, round_half_even(src_w * r)), max(1, round_half_even(src_h * r))
+    left, top = (dst_w - new_w) // 2, (dst_h - new_h) // 2
+    return Letterbox(r, new_w, new_h, left, top, dst_w - new_w - left, dst_h - new_h - top)
 
 
 def unletterbox_xyxy(xyxy: np.ndarray, p: Letterbox, src_w: int, src_h: int) -> np.ndarray:
+    """입력 xyxy → 원본 프레임 xyxy(축별 역변환 뒤 자르기). 연산 순서는 Kotlin Letterbox.toFrame 과 같다."""
     b = np.asarray(xyxy, np.float64).copy()
-    b[:, [0, 2]] = np.clip((b[:, [0, 2]] - p.left) / p.r, 0.0, float(src_w))
-    b[:, [1, 3]] = np.clip((b[:, [1, 3]] - p.top) / p.r, 0.0, float(src_h))
+    b[:, [0, 2]] = np.clip((b[:, [0, 2]] - p.left) * src_w / p.new_w, 0.0, float(src_w))
+    b[:, [1, 3]] = np.clip((b[:, [1, 3]] - p.top) * src_h / p.new_h, 0.0, float(src_h))
     return b
+
+
+def letterbox_xyxy(xyxy: np.ndarray, p: Letterbox, src_w: int, src_h: int) -> np.ndarray:
+    """순방향(원본 프레임 → 입력): x_in = x·new_w/w + left, y_in = y·new_h/h + top. 자르지 않는다(v0.1 §4)."""
+    b = np.asarray(xyxy, np.float64).copy()
+    b[:, [0, 2]] = b[:, [0, 2]] * p.new_w / src_w + p.left
+    b[:, [1, 3]] = b[:, [1, 3]] * p.new_h / src_h + p.top
+    return b
+
+
+def retained(xyxy) -> bool:
+    """자른 뒤 유지 판정: 폭 · 높이 모두 엄격히 양수(v0.1 §4, Kotlin Postprocess.retained)."""
+    return bool(xyxy[2] > xyxy[0] and xyxy[3] > xyxy[1])
 
 
 def _iou(a: np.ndarray, b: np.ndarray) -> float:
@@ -86,7 +106,7 @@ def postprocess_raw(raw: np.ndarray, conf: float, iou: float, max_det: int, src_
     orig = unletterbox_xyxy(xyxy[kept], p, src_w, src_h)
     return [{"anchor_index": int(i), "class_index": int(cls[i]), "score": float(best[i]),
              "bbox_xywh": [float(b[0]), float(b[1]), float(b[2] - b[0]), float(b[3] - b[1])]}
-            for i, b in zip(kept, orig) if b[2] > b[0] and b[3] > b[1]]
+            for i, b in zip(kept, orig) if retained(b)]
 
 
 def _case(name: str, raw: np.ndarray, **params) -> dict:

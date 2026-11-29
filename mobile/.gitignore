@@ -1,11 +1,12 @@
-# Android · Gradle 빌드 산출물(루트 .gitignore 는 검토 책임자 소관이라 여기 둔다)
+# Android · Gradle 빌드 산출물.
+# build · captures 는 mobile/ 바로 아래만 — 소스 트리 안의 같은 이름 폴더를 가리지 않는다(검증 규칙).
 .gradle/
-build/
+/build/
 app/build/
 local.properties
 .kotlin/
 *.apk
 *.aab
 *.keystore
-captures/
+/captures/
 .cxx/

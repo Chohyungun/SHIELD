@@ -1,4 +1,4 @@
-"""평가(구현 규약 제안 — 정의 확정은 검토 책임자의 평가 계약).
+"""평가(구현 규약 §4 · §6 제안 — 정의 확정은 실행 담당자의 평가 계약).
 
 - mAP50:95 · mAP50: pycocotools, 평가 모드 탐지(conf 0.001 · max_det 300), maxDets = 평가 max_det, area all.
   클래스 평균은 GT 가 있는 클래스만(macro), GT 0 클래스는 None.
@@ -8,7 +8,7 @@
   계산해 `contract` 키에 넣는다. 자체 mAP 와 pycocotools mAP 는 같아야 한다(test_train_scoring).
 - test · holdout 은 `final=True` 로만 연다. 실행 · split 마다 1회(원장에 같은 run_id · split 이 있으면 거부), 열기
   전에 접근 기록(append-only)에 한 줄을 쓴다. holdout 은 동결 목록 sha256 이 있어야 연다. 최종 평가 명령은
-  `training.final_eval`(평가 계약 v1 §4, 실행 조건). 학습 · val 선택 경로는 이 함수를 부르지 않는다.
+  `training.final_eval`(평가 계약 v1 §4, 검증 규칙). 학습 · val 선택 경로는 이 함수를 부르지 않는다.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from training.data import (
     make_loader,
     select,
 )
-from training.hashing import pretty_json_bytes
+from training.hashing import pretty_json_bytes, sha256_bytes
 from training.postprocess import PostCfg, postprocess_raw, to_original_boxes
 from training.scoring import ImageScore, contract_info, score_image, summarize
 from training.store import Published, publish_bytes
@@ -253,22 +253,154 @@ def score_detection_set(
     }
 
 
-def read_access_log(access_log: Path) -> list[dict]:
+class LedgerTampered(EvalAssetDenied):
+    """원장 해시 사슬 끊김(줄 삭제 · 수정 · 순서 변경) 또는 원장 · 표지 · 결과 파일 불일치."""
+
+
+class FreezeMismatch(EvalAssetDenied):
+    """원장에 등록된 유일한 동결(첫 freeze 줄)이 없거나 그와 다른 동결 sha(검증 규칙)."""
+
+
+class ReopenMismatch(EvalAssetDenied):
+    """reopen 뒤 재열람 식별값이 최초 open · reopen 줄과 다름(검증 규칙)."""
+
+
+class InterruptedFinalEval(DuplicateFinalEval):
+    """open 만 있고 done 이 없는 (run, split) — reopen 전에는 열지 않는다."""
+
+
+def line_sha256(line: str) -> str:
+    return sha256_bytes(line.rstrip("\n").encode("utf-8"))
+
+
+def _parse_ledger(text: str, path: Path) -> list[tuple[dict, str]]:
+    """(행, 행 sha256) 목록. 각 행의 prev_sha256 = 바로 앞 행 원 바이트의 sha256(첫 행 null)."""
+    out, prev = [], None
+    for n, line in enumerate(x for x in text.split("\n") if x.strip()):
+        try:
+            row = json.loads(line)
+        except ValueError as e:
+            raise LedgerTampered(f"원장 {path.name} {n + 1}행을 읽을 수 없다") from e
+        if row.get("prev_sha256") != prev:
+            raise LedgerTampered(
+                f"원장 {path.name} {n + 1}행에서 해시 사슬이 끊겼다(삭제 · 수정 · 순서 변경)"
+            )
+        prev = line_sha256(line)
+        out.append((row, prev))
+    return out
+
+
+def read_ledger(access_log: Path) -> list[tuple[dict, str]]:
     p = Path(access_log)
-    if not p.exists():
-        return []
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+    return _parse_ledger(p.read_text(encoding="utf-8"), p) if p.exists() else []
 
 
-def append_access_row(access_log: Path, row: dict) -> None:
-    """append-only 한 줄(잠금 · fsync). 기존 줄은 고치지 않는다."""
-    Path(access_log).parent.mkdir(parents=True, exist_ok=True)
-    with open(access_log, "a", encoding="utf-8") as f:
+def read_access_log(access_log: Path) -> list[dict]:
+    """사슬을 검증한 행 목록(끊겼으면 LedgerTampered)."""
+    return [r for r, _ in read_ledger(access_log)]
+
+
+def append_access_row(access_log: Path, row: dict, check=None) -> str:
+    """append-only 한 줄(잠금 · 사슬 검증 · fsync). check(행 목록) 가 예외를 내면 쓰지 않는다. 새 행 sha256 반환."""
+    p = Path(access_log)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a+", encoding="utf-8") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        f.write(json.dumps(row, sort_keys=True, ensure_ascii=False) + "\n")
+        try:
+            f.seek(0)
+            rows = _parse_ledger(f.read(), p)
+            if check is not None:
+                check(rows)
+            line = json.dumps(
+                {**row, "prev_sha256": rows[-1][1] if rows else None},
+                sort_keys=True,
+                ensure_ascii=False,
+            )
+            f.seek(0, os.SEEK_END)
+            f.write(line + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+    return line_sha256(line)
+
+
+MARKER_PREFIX = (
+    "ledger_"  # final_ 접두어가 아니다 — reopen 의 "게시 0" 조건과 섞이지 않게(게이트 1111c a)
+)
+
+
+IDENTITY_KEYS = (
+    "checkpoint_sha256",
+    "frozen_manifest_sha256",
+    "model_state_sha256",
+    "result_sha256",
+)
+
+
+def registered_freeze(rows: list[tuple[dict, str]]) -> str | None:
+    """작업 폴더의 유일한 동결 = 원장 첫 freeze 줄의 sha256(검증 규칙)."""
+    return next((r["frozen_sha256"] for r, _ in rows if r.get("event") == "freeze"), None)
+
+
+def marker_name(split: str, event: str, k: int) -> str:
+    return f"{MARKER_PREFIX}{split}_{event}_{k}.json"
+
+
+def ledger_state(rows: list[tuple[dict, str]], run_id: str, split: str) -> dict:
+    sel = [(r, h) for r, h in rows if r.get("run_id") == run_id and r.get("split") == split]
+    by = {e: [(r, h) for r, h in sel if r.get("event") == e] for e in ("open", "reopen", "done")}
+    n = {e: len(v) for e, v in by.items()}
+    if n == {"open": 0, "reopen": 0, "done": 0}:
+        state = "fresh"
+    elif n["done"] >= 1:
+        state = "done"
+    elif n == {"open": 1, "reopen": 0, "done": 0}:
+        state = "interrupted"
+    elif n == {"open": 1, "reopen": 1, "done": 0}:
+        state = "reopened"
+    elif n["open"] >= 2 and n["done"] == 0:
+        state = "interrupted_twice"
+    else:
+        state = "invalid"
+    return {"state": state, "counts": n, "rows": by}
+
+
+def published_files(run_dir: Path, split: str) -> list[str]:
+    d = Path(run_dir)
+    return sorted(p.name for p in d.glob(f"final_{split}*")) if d.is_dir() else []
+
+
+def check_consistency(rows: list[tuple[dict, str]], run_dir: Path, run_id: str, split: str) -> dict:
+    """원장 상태 · 표지 수 · 결과 파일이 서로 맞는지(게이트 1111c a). 어긋나면 LedgerTampered."""
+    st = ledger_state(rows, run_id, split)
+    d = Path(run_dir)
+    for ev in ("open", "reopen"):
+        marks = sorted(d.glob(f"{MARKER_PREFIX}{split}_{ev}_*.json")) if d.is_dir() else []
+        if len(marks) != st["counts"][ev]:
+            raise LedgerTampered(
+                f"{run_id}/{split}: 원장 {ev} {st['counts'][ev]}줄 ≠ 표지 {len(marks)}개(원장 끝 줄 유실 의심)"
+            )
+        for (r, h), m in zip(st["rows"][ev], sorted(marks, key=lambda x: x.name), strict=True):
+            if json.loads(m.read_text(encoding="utf-8")).get("line_sha256") != h:
+                raise LedgerTampered(
+                    f"{run_id}/{split}: 표지 {m.name} 의 줄 sha256 이 원장과 다르다"
+                )
+    if published_files(d, split) and st["counts"]["open"] == 0:
+        raise LedgerTampered(f"{run_id}/{split}: 결과 파일이 있는데 원장에 open 이 없다")
+    return st
+
+
+def write_marker(run_dir: Path, split: str, event: str, k: int, row: dict, line_sha: str) -> Path:
+    d = Path(run_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / marker_name(split, event, k)
+    with open(path, "x", encoding="utf-8") as f:
+        json.dump({"row": row, "line_sha256": line_sha}, f, ensure_ascii=False, sort_keys=True)
+        f.write("\n")
         f.flush()
         os.fsync(f.fileno())
-        fcntl.flock(f, fcntl.LOCK_UN)
+    return path
 
 
 def open_eval_set(
@@ -284,38 +416,60 @@ def open_eval_set(
     frozen_manifest_sha256: str | None = None,
     extra: dict | None = None,
 ) -> list[Item]:
-    """test · holdout 은 최종 평가로만, 실행 · split 마다 1회. 원장 줄은 추론 전에 쓴다(열람 = 1회 사용)."""
+    """test · holdout 은 최종 평가로만, 실행 · split 마다 1회(예외: reopen 1회, 검증 규칙). 원장 줄은 추론 전에 쓰고
+    바로 open 표지를 실행 폴더에 배타 생성한다(열람 = 1회 사용)."""
     if split not in EVAL_ASSET_SPLITS:
         return select(index, split, silos)
     if not final:
         raise SplitAccessError(f"{split} 는 최종 평가(final=True)로만 연다")
-    if split == "holdout" and not frozen_manifest_sha256:
-        raise EvalAssetDenied("holdout 은 비교군 체크포인트 동결 목록(sha256)이 있어야 연다")
-    Path(access_log).parent.mkdir(parents=True, exist_ok=True)
-    with open(access_log, "a", encoding="utf-8") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)  # 확인 · 기록 사이 경합 차단
-        for row in read_access_log(access_log):
-            if row.get("run_id") == run_id and row.get("split") == split:
-                raise DuplicateFinalEval(
-                    f"{run_id} 의 {split} 최종 평가는 이미 {row.get('time_utc')} 에 열렸다(실행당 1회)"
-                )
-        items = select(index, split, silos, allow_eval_assets=True)
-        row = {
-            "event": "open",
-            "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-            "run_id": run_id,
-            "experiment": experiment,
-            "checkpoint_sha256": checkpoint_sha256,
-            "split": split,
-            "silos": list(silos) if split != "holdout" else [],
-            "n_images": len(items),
-            "frozen_manifest_sha256": frozen_manifest_sha256,
-            **(extra or {}),
-        }
-        lk.write(json.dumps(row, sort_keys=True, ensure_ascii=False) + "\n")
-        lk.flush()
-        os.fsync(lk.fileno())
-        fcntl.flock(lk, fcntl.LOCK_UN)
+    if not frozen_manifest_sha256:  # 검증 규칙: test 도 동결 뒤에만
+        raise EvalAssetDenied(f"{split} 는 비교군 체크포인트 동결 목록(sha256)이 있어야 연다")
+    run_dir = Path(access_log).parent / run_id
+    items = select(index, split, silos, allow_eval_assets=True)
+    row = {
+        "event": "open",
+        "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "run_id": run_id,
+        "experiment": experiment,
+        "checkpoint_sha256": checkpoint_sha256,
+        "split": split,
+        "silos": list(silos) if split != "holdout" else [],
+        "n_images": len(items),
+        "frozen_manifest_sha256": frozen_manifest_sha256,
+        **(extra or {}),
+    }
+    k = {}
+
+    def check(rows):
+        st = check_consistency(rows, run_dir, run_id, split)
+        if st["counts"]["done"] == 0 and published_files(run_dir, split):
+            raise DuplicateFinalEval(
+                f"{run_id}/{split}: done 없이 결과 파일이 일부 게시됐다 — 재실행 거부(사용자 결정)"
+            )
+        if st["state"] == "done":
+            raise DuplicateFinalEval(f"{run_id} 의 {split} 최종 평가는 이미 끝났다(실행당 1회)")
+        if st["state"] == "interrupted":
+            raise InterruptedFinalEval(f"{run_id}/{split}: 중단됨 — reopen 필요(사람 결정)")
+        if st["state"] == "interrupted_twice":
+            raise InterruptedFinalEval(f"{run_id}/{split}: 평가 중단 2회 — 사용자 결정")
+        if st["state"] not in ("fresh", "reopened"):
+            raise DuplicateFinalEval(f"{run_id}/{split}: 원장 상태 {st['state']} — 열지 않는다")
+        reg = registered_freeze(rows)
+        if reg is None or frozen_manifest_sha256 != reg:
+            raise FreezeMismatch(
+                f"{run_id}/{split}: 원장에 등록된 유일한 동결과 다르다(또는 동결 없음)"
+            )
+        if st["state"] == "reopened":  # M2: 최초 open · reopen 줄과 식별값이 모두 같아야 다시 연다
+            (first, _), (ro, _) = st["rows"]["open"][0], st["rows"]["reopen"][0]
+            for key in IDENTITY_KEYS:
+                if not (row.get(key) == first.get(key) == ro.get(key)):
+                    raise ReopenMismatch(
+                        f"{run_id}/{split}: {key} 가 최초 open · reopen 줄과 다르다"
+                    )
+        k["n"] = st["counts"]["open"] + 1
+
+    sha = append_access_row(access_log, row, check)
+    write_marker(run_dir, split, "open", k["n"], row, sha)
     return items
 
 
@@ -364,7 +518,10 @@ def evaluate_items(
     device: torch.device,
     batch_size: int,
     nc: int,
-) -> tuple[dict, dict[str, Detections]]:
+    return_deploy: bool = False,
+) -> tuple:
+    """(지표, 평가 모드 탐지). return_deploy=True 면 배포 모드 탐지도 셋째로 돌려준다(검증 규칙 증거용,
+    기본값은 기존 2-튜플 — run · fl · handoff 호출자 그대로)."""
     preds_eval, preds_deploy = predict(
         model,
         items,
@@ -377,6 +534,8 @@ def evaluate_items(
     scores = score_detection_set(
         items, preds_eval, preds_deploy, nc, eval_cfg.match_iou, eval_cfg.max_det_eval
     )
+    if return_deploy:
+        return scores, preds_eval, preds_deploy
     return scores, preds_eval
 
 

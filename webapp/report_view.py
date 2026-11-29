@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+SYSTEM_GENERATORS = frozenset({'template_v1', 'template_v02'})
+
 COPY = {
     "미상 — 출처가 확인된 원인 자료 없음": "원인 미확인(근거 자료 없음)",
     "보류 — 출처가 확인된 조치 후보 없음": "조치 보류(근거 자료 없음)",
@@ -73,7 +75,7 @@ def present(rep: dict | None, event_ctx: dict, original: dict | None = None,
         item['count'] += 1
         item['score'] = max(item['score'], det['score'])
     rev = rep.get('revision') if rep else None
-    inherited = {k: (rev['generator'] == 'template_v1' or
+    inherited = {k: (rev['generator'] in SYSTEM_GENERATORS or
                      (original is not None and k in original and
                       blocks(v) == blocks(original[k])))
                  for k, v in rev['sections'].items()} if rev else {}

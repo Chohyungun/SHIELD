@@ -1,0 +1,1008 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova508:llm:s1:analysis_local_record:v0.3",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "nova508.llm.analysis-local-record.v0.3"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "parent_request_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "parent_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "event_schema_version": {
+      "const": "nova508.inspection_event.v0.2"
+    },
+    "event_body": {
+      "type": "object",
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "server_body_sha256": {
+      "const": null
+    },
+    "server_body_reason": {
+      "const": "not_computed_offline"
+    },
+    "snapshot_profile": {
+      "const": "l-snapshot-token-preserving-v0.1"
+    },
+    "created_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$"
+    },
+    "platform": {
+      "enum": [
+        "jvm_test",
+        "android_emulator",
+        "android_device"
+      ]
+    },
+    "execution_location": {
+      "enum": [
+        "test_process",
+        "app_process"
+      ]
+    },
+    "generator_mode": {
+      "const": "synthetic_stub"
+    },
+    "generator_location": {
+      "const": "synthetic_local_stub"
+    },
+    "model_sha256": {
+      "const": null
+    },
+    "model_reason": {
+      "const": "not_applicable_synthetic_stub"
+    },
+    "validator_contract_ref": {
+      "const": "nova508.llm.statement-core.r2"
+    },
+    "validator_artifact_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "bundle_pin": {
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "approval_policy_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "const": "phone_distribution"
+        },
+        "allow_synthetic": {
+          "const": true
+        }
+      },
+      "required": [
+        "manifest_sha256",
+        "approval_policy_ref",
+        "purpose",
+        "allow_synthetic"
+      ],
+      "additionalProperties": false
+    },
+    "class_map_pin": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "name",
+        "file_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "generation_pin": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "nova508.llm.statement-s1.v1"
+        },
+        "policy_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "support_ledger_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "policy_sha256",
+        "support_ledger_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "retrieval_pin": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "nova508.llm.synthetic-retrieval.v2"
+        },
+        "config_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "common_concepts": {
+          "const": [
+            "GEN"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "config_sha256",
+        "common_concepts"
+      ],
+      "additionalProperties": false
+    },
+    "fixture_pin": {
+      "type": "object",
+      "properties": {
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "manifest_sha256",
+        "case_id"
+      ],
+      "additionalProperties": false
+    },
+    "attempt_version": {
+      "anyOf": [
+        {
+          "const": "nova508.llm.s1-attempt.v2"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "validation_version": {
+      "anyOf": [
+        {
+          "const": "nova508.llm.statement-validation.v2"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "terminal_state": {
+      "enum": [
+        "completed",
+        "failed",
+        "cancelled",
+        "blocked"
+      ]
+    },
+    "admission_error": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "enum": [
+                "parse",
+                "admission"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "stage",
+            "code",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fallback_signal": {
+      "enum": [
+        "none",
+        "template_requested",
+        "defer",
+        "blocked"
+      ]
+    },
+    "storage_receipt_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "call": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "call_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "request": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "request_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "snapshot": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "snapshot_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "retrieval": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "retrieval_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prompt_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "raw_output": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "raw_output_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempt": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempt_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "validation": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "validation_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draft": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "artifact_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "artifact_id",
+            "sha256",
+            "size_bytes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "draft_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "parent_request_id",
+    "parent_reason",
+    "event_id",
+    "event_schema_version",
+    "event_body",
+    "server_body_sha256",
+    "server_body_reason",
+    "snapshot_profile",
+    "created_at",
+    "platform",
+    "execution_location",
+    "generator_mode",
+    "generator_location",
+    "model_sha256",
+    "model_reason",
+    "validator_contract_ref",
+    "validator_artifact_sha256",
+    "bundle_pin",
+    "class_map_pin",
+    "generation_pin",
+    "retrieval_pin",
+    "fixture_pin",
+    "attempt_version",
+    "validation_version",
+    "terminal_state",
+    "admission_error",
+    "fallback_signal",
+    "storage_receipt_key",
+    "call",
+    "call_reason",
+    "request",
+    "request_reason",
+    "snapshot",
+    "snapshot_reason",
+    "retrieval",
+    "retrieval_reason",
+    "prompt",
+    "prompt_reason",
+    "raw_output",
+    "raw_output_reason",
+    "attempt",
+    "attempt_reason",
+    "validation",
+    "validation_reason",
+    "draft",
+    "draft_reason"
+  ],
+  "additionalProperties": false,
+  "description": "Immutable terminal record v0.2, separate from event v0.2. Record bytes must be canonical (INPUT_INVALID/local_record otherwise). Every nullable Ref requires a nonempty reason iff absent. Code rules beyond this schema (validate_local_record v0.2, order: sealed, reader v1, schema, canonical, parent != self and storage_receipt_key == request_id, platform jvm_test <=> execution_location test_process, calendar validity (year 0001-9999, leap years, hour 00-23, minute/second 00-59, exactly 6 fractional digits, Z), Ref bytes sha/size, event identity, then a branch). Blocked branch (attempt null): terminal_state and fallback_signal blocked, admission_error present with the admit stage verbatim (parse or admission), retrieval/prompt/raw_output/attempt/validation/draft null with reason not_run_admission_rejected, call null only with not_built, request/snapshot null with not_provided or not_built, not_built only for all three together; integrity only, no linkage re-check. Identity, configuration pins and the event body come from C's trusted state; call/request/snapshot Refs point at the bytes actually presented. ATTEMPT branch: every null Ref has reason not_produced_in_attempt; v0.1 linkage and ATTEMPT/VALIDATION rules apply. S1 has no server receipt link: server_body_sha256 is null with reason not_computed_offline. Patterns are full-string matches over ASCII [0-9a-f]; integer fields require a JSON integer token. C owns append-only storage, receipts keyed by request_id, atomicity and retention. No storage success is implied by this record.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "call": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "call_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "call_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "request": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "request_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "request_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "snapshot": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "snapshot_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "snapshot_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "retrieval": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retrieval_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "retrieval_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "prompt": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "prompt_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "prompt_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "raw_output": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "raw_output_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "raw_output_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "attempt": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "attempt_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "attempt_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "validation": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "validation_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "validation_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "draft": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "draft_reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "draft_reason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "attempt": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "attempt_version": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "attempt_version": {
+            "const": "nova508.llm.s1-attempt.v2"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "validation": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "validation_version": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "validation_version": {
+            "const": "nova508.llm.statement-validation.v2"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "parent_request_id": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parent_reason": {
+            "const": "initial_attempt"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "parent_reason": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

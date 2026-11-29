@@ -1,4 +1,4 @@
-"""FedAvg 시뮬레이션 진입점(구현 규약): `flwr.simulation.run_simulation` in-process 경로.
+"""FedAvg 시뮬레이션 진입점(구현 규약 §3-1): `flwr.simulation.run_simulation` in-process 경로.
 
 순차 실행: 클라이언트 자원 요구를 Ray 에 준 자원 전량(CPU 전부, CUDA 면 GPU 1)으로 잡아 동시에 1 클라이언트만 돈다.
 드라이버 + 하위 프로세스(Ray) RSS 합을 표본으로 재서 라운드마다 최댓값을 지표에 남긴다(게이트 Important 2).
@@ -23,6 +23,7 @@ from flwr.simulation import run_simulation
 from fl.client_app import make_client_app
 from fl.server_app import make_server_app
 from training.config import load_config
+from training.e02_augment import local_cache_dir
 
 
 class RssSampler:
@@ -129,10 +130,14 @@ def simulate(
     init_file: Path | None = None,
     code_commit: str | None = None,
     debug: dict | None = None,
+    cache_images: bool = False,
 ) -> SimOutcome:
     cfg = load_config(configs, overrides)
     if cfg.arm != "fedavg":
         raise ValueError("fl.simulate 는 arm=fedavg 만 돈다")
+    cache = local_cache_dir(work, cache_images)
+    if cache is not None and cfg.e02_augment is None:
+        raise ValueError("--cache-images requires E02 augmentation")
     spec = {
         "configs": [str(c) for c in configs],
         "overrides": list(overrides),
@@ -145,6 +150,7 @@ def simulate(
         "init_file": str(init_file) if init_file else None,
         "code_commit": code_commit,
         "debug": debug or {},
+        "image_cache": str(cache) if cache else None,
     }
     outcome: dict = {}
     sampler = RssSampler().start()
@@ -171,7 +177,7 @@ def simulate(
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="FedAvg 시뮬레이션(모듈)")
+    ap = argparse.ArgumentParser(description="FedAvg 시뮬레이션")
     ap.add_argument("--config", action="append", required=True)
     ap.add_argument("--set", action="append", default=[])
     ap.add_argument("--data", required=True, type=Path)
@@ -182,6 +188,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--stop-after-round", type=int)
     ap.add_argument("--init-file", type=Path)
     ap.add_argument("--code-commit")
+    ap.add_argument("--cache-images", action="store_true")
     a = ap.parse_args(argv)
     out = simulate(
         a.config,
@@ -194,6 +201,7 @@ def main(argv: list[str] | None = None) -> None:
         stop_after_round=a.stop_after_round,
         init_file=a.init_file,
         code_commit=a.code_commit,
+        cache_images=a.cache_images,
     )
     print(
         json.dumps(

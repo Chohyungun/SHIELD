@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="SHIELD 도장 검사 시연"
+        tools:replace="android:label"
+        android:networkSecurityConfig="@xml/demo_network_security_config">
+        <activity android:name=".MainActivity" tools:node="remove" />
+        <activity android:name=".s1.android.AnalysisActivity" tools:node="remove" />
+        <activity android:name=".demo.DemoActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

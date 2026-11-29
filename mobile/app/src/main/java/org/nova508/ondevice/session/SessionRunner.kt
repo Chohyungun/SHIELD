@@ -28,6 +28,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -42,7 +43,8 @@ interface UiSink {
 /**
  * 세션 하나: 모델 열기(sidecar sha256 확인) → 배터리 탐지(선택) → idle 기준(선택) → warm-up → 측정/운용.
  * 프레임마다 수신 · decode · 전처리 · 모델 · 후처리 · 표시를 한 기기 단조 시계로 나눠 기록하고,
- * 검출 · 보류 프레임은 서버 스키마 v0 이벤트로 로컬 큐에 넣는다(네트워크 없음).
+ * 검출 · 보류 프레임은 사건 스키마 v0.2 본문으로 로컬 큐에 넣는다(네트워크 없음). 사건은 sidecar 판 2 + 서버 등록
+ * 클래스 맵일 때만 만들고(ModelSidecar.classMapForEvents), 아니면 측정만 하고 header 에 사유를 적는다.
  */
 class SessionRunner(
     private val context: Context,
@@ -59,6 +61,10 @@ class SessionRunner(
     fun stop() { stopRequested = true }
 
     override fun run() {
+        if (cfg.detector == "replay") {
+            org.nova508.ondevice.s1.android.S1ReplaySession(context, cfg, sessionId, sourceFactory, ui) { stopRequested }.run()
+            return
+        }
         val dir = File(root, "sessions/$sessionId")
         val log = SessionLog(dir)
         File(root, "sessions/last_session.txt").writeText(sessionId)
@@ -71,18 +77,23 @@ class SessionRunner(
         var droppedPacing = 0L
         var droppedCamera = 0L
         var eventsQueued = 0L
+        val rejects = EventAssembly.RejectCounter()
         var endReason = "completed"
         try {
-            // 모델: sidecar 없거나 sha256 이 다르면 열지 않는다(검증 항목)
+            // 모델: sidecar 없거나 sha256 이 다르면 열지 않는다(게이트 C2)
             val modelFile = File(root, "models/${cfg.model}")
             val sidecar = ModelSidecar.parse(File(modelFile.parentFile, modelFile.nameWithoutExtension + ".json").readText())
             val tv0 = SystemClock.elapsedRealtimeNanos()
             sidecar.verify(modelFile)
             val verifyMs = (SystemClock.elapsedRealtimeNanos() - tv0) / 1e6
-            require(sidecar.outputKind == "raw") { "output kind ${sidecar.outputKind} not supported yet (input/output contract pending)" }
+            require(sidecar.outputKind == "raw") { "output kind ${sidecar.outputKind} not supported yet (학습 모듈 계약 대기)" }
+            // 사건용 등록 맵 확인은 모델을 열기 전에(sidecar v2 · 등록 행 불일치면 여기서 거부)
+            val classMap = sidecar.classMapForEvents()
+            val eventsDisabled: String? = sidecar.eventsDisabledReason()
             detector = LiteRtDetector(modelFile, sidecar, cfg.accel)
             val headerModel = sidecar.headerModelBlock(modelFile.length())
-            val eventModel = ModelSidecar.eventModelBlock(headerModel, "litert", delegateName(detector.applied))
+            val eventModel = ModelSidecar.eventModelRef(
+                ModelSidecar.eventModelBlock(headerModel, "litert", delegateName(detector.applied)))
             val nc = sidecar.outputShape[1] - 4
             val anchors = sidecar.outputShape[2]
             val dstW = sidecar.inputW
@@ -98,7 +109,16 @@ class SessionRunner(
             source = sourceFactory()
             val queue = EventQueue(context)
             val deviceId = deviceId()
-            log.header(header(sidecar, headerModel, detector, source, readings, probe, verifyMs))
+            val sessionFacts = EventAssembly.SessionFacts(
+                cfg.origin, cfg.siteId, deviceId, BuildConfig.VERSION_NAME, source.captureSource, cfg.zoneId,
+                sessionId, eventModel, InspectionEvent.Postprocess(sidecar.threshold("score"), sidecar.threshold("iou"),
+                    sidecar.threshold("max_det").toInt()),
+            )
+            log.header(header(sidecar, headerModel, detector, source, readings, probe, verifyMs)
+                .put("events", JSONObject().put("schema_version", InspectionEvent.SCHEMA)
+                    .put("queue_db_version", EventQueue.DB_VERSION)
+                    .put("class_map_version", sidecar.classMapVersion).put("sidecar_version", sidecar.sidecarVersion)
+                    .put("disabled", eventsDisabled ?: JSONObject.NULL)))
 
             val input = FloatArray(dstW * dstH * 3)
             val tStart = SystemClock.elapsedRealtimeNanos()
@@ -167,7 +187,8 @@ class SessionRunner(
                 // 이벤트(로컬 큐) — 검출 · 보류 프레임마다, 검출 없는 프레임은 시간창마다 1건
                 val holds = quality.holdReasons
                 val normalDue = (tP1 - lastNormalEventNs) / 1e9 >= cfg.normalEventWindowS
-                if (dets.isNotEmpty() || holds.isNotEmpty() || normalDue) {
+                val decision = EventAssembly.decide(classMap, dets, holds, normalDue)
+                if (decision is EventAssembly.Decision.Make) {
                     if (dets.isEmpty() && holds.isEmpty()) lastNormalEventNs = tP1
                     val jpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
                     val sha = sha256(jpeg)
@@ -176,15 +197,14 @@ class SessionRunner(
                         frameBytesStored += jpeg.size
                     }
                     val eventId = UUID.randomUUID().toString()
-                    val body = InspectionEvent.body(
-                        eventId, cfg.dataOrigin, cfg.siteId, deviceId, BuildConfig.VERSION_NAME,
-                        InspectionEvent.Capture(OffsetDateTime.now().toString(), source.captureSource, cfg.zoneId,
-                            frameIndex = frame.index, mediaRef = sessionId, sourceRef = frame.sourceRef),
-                        InspectionEvent.Image(sha, bmp.width, bmp.height, "image/jpeg", jpeg.size.toLong()),
-                        eventModel, sidecar.threshold("score"), sidecar.threshold("iou"),
-                        sidecar.threshold("max_det").toInt(), dets, sidecar::classId, holds,
-                    )
-                    if (queue.enqueue(eventId, body.toString(), sessionId, tP1)) eventsQueued++
+                    val offset = ZoneId.systemDefault().rules.getOffset(frame.wall)
+                    val facts = EventAssembly.FrameFacts(frame.wall, offset, frame.index, frame.sourceRef,
+                        bmp.width, bmp.height, sha, jpeg.size.toLong())
+                    when (val r = EventAssembly.build(eventId, sessionFacts, facts, dets, decision.map, holds)) {
+                        is EventAssembly.Outcome.Built -> if (queue.enqueue(r.eventId, r.body, sessionId, tP1)) eventsQueued++
+                        // 계약에 맞지 않는 사건은 만들지 않는다(fail-closed). 세션은 계속하고 수 · 첫 사유 · 규칙별 수를 footer 에.
+                        is EventAssembly.Outcome.Rejected -> rejects.add(r)
+                    }
                 }
 
                 if (framePoller.checkStopped()) break
@@ -211,8 +231,12 @@ class SessionRunner(
             runCatching { source?.close() }
             runCatching { detector?.close() }
             footer.put("end_reason", endReason).put("frames_processed", processed)
+                .put("s1", JSONObject().put("enabled", false).put("reason", "s1Analysis=false"))
                 .put("frames_dropped_pacing", droppedPacing).put("frames_dropped_camera", droppedCamera)
-                .put("events_queued", eventsQueued).put("end_wall", OffsetDateTime.now().toString())
+                .put("events_queued", eventsQueued).put("events_rejected", rejects.total)
+                .put("event_reject_first_reason", rejects.firstMessage ?: JSONObject.NULL)
+                .put("events_rejected_by_rule", JSONObject().also { o -> rejects.byRule().forEach { (k, v) -> o.put(k, v) } })
+                .put("end_wall", OffsetDateTime.now().toString())
             log.footer(footer)
             log.close()
             ui?.status("끝: $endReason · 처리 $processed · 세션 $sessionId")
@@ -256,13 +280,13 @@ class SessionRunner(
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         val b = r.battery()
-        val th = r.thermal()
         val cr = context.contentResolver
         return JSONObject()
             .put("schema", "nova508.c.session_header.v0")
             .put("session_id", sessionId)
             .put("created_wall", OffsetDateTime.now().toString())
             .put("config", cfg.toJson())
+            .put("s1", JSONObject().put("enabled", false).put("reason", "s1Analysis=false"))
             .put("app", JSONObject().put("version", BuildConfig.VERSION_NAME).put("git_commit", BuildConfig.GIT_COMMIT)
                 .put("build_type", BuildConfig.BUILD_TYPE).put("debuggable", BuildConfig.DEBUG))
             .put("device", JSONObject().put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL)
@@ -283,7 +307,7 @@ class SessionRunner(
                 .put("airplane_mode", Settings.Global.getInt(cr, Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
                 .put("plugged_start", b.optBoolean("plugged"))
                 .put("battery_pct_start", b.opt("battery_pct")).put("battery_temp_c_start", b.opt("battery_temp_c"))
-                .put("thermal_status_start", th.opt("thermal_status"))
+                .put("thermal_status_start", r.thermalStatus())
                 .put("sys_thermal_readable", r.sysThermalReadable()))
             .put("battery_probe", probe)
     }

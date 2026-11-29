@@ -35,16 +35,15 @@ class DeviceReadings(private val context: Context) {
             .put("plugged", plugged)
     }
 
-    fun thermal(): JSONObject {
-        val o = JSONObject().put("thermal_status", pm.currentThermalStatus)
-        if (Build.VERSION.SDK_INT >= 30) {
-            val h = pm.getThermalHeadroom(10)
-            o.put("headroom", if (h.isNaN()) JSONObject.NULL else h.toDouble())
-        } else {
-            o.put("headroom", JSONObject.NULL)
-        }
-        return o
+    private val headroomGate = HeadroomGate(Build.VERSION.SDK_INT, SystemClock::elapsedRealtime) {
+        if (Build.VERSION.SDK_INT >= 30) pm.getThermalHeadroom(10) else Float.NaN
     }
+
+    /** thermal status 만(headroom 호출 없음). 세션 헤더처럼 한 번 읽는 곳에서 쓴다 — 샘플러의 호출 간격을 쓰지 않게. */
+    fun thermalStatus(): Int = pm.currentThermalStatus
+
+    /** 매 샘플 thermal status, headroom 은 HeadroomGate 간격(10 s) 마다만. */
+    fun thermal(): JSONObject = thermalRecord(thermalStatus(), headroomGate.sample())
 
     fun memory(): JSONObject {
         val mi = Debug.MemoryInfo()
@@ -63,7 +62,8 @@ class DeviceReadings(private val context: Context) {
 }
 
 /**
- * 자원 샘플러(별도 저우선 스레드). 200 ms 마다 배터리 · 온도, 5 번에 한 번(1 Hz) PSS.
+ * 자원 샘플러(별도 저우선 스레드). 200 ms 마다 배터리 · thermal status, 5 번에 한 번(1 Hz) PSS,
+ * thermal headroom 은 10 s 에 한 번 이하(HeadroomGate — 그 사이 샘플은 null · headroom_state "not_sampled").
  * phase 는 실행기가 바꾼다(idle · warmup · measure · flight · probe).
  */
 class ResourceSampler(private val readings: DeviceReadings, private val sink: (JSONObject) -> Unit) {

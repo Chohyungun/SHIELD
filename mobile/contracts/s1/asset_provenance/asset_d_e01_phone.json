@@ -1,0 +1,11 @@
+{
+ "commit": "c955c737a796d45453b931967834e90644e264d2",
+ "file_count": 6,
+ "manifest": null,
+ "manifest_sha256": null,
+ "review_state": "pre_review",
+ "set": "asset_d_e01_phone",
+ "source_root": "server/knowledge_v1_s1/20261116b/app/e01",
+ "total_bytes": 18881,
+ "track": "D"
+}

@@ -1,0 +1,40 @@
+# base.yaml → e02_v1.yaml → e02_{pooled|fedavg}.yaml → private train_exclude overlay.
+experiment: E02
+model:
+  arch: yolo11n
+  nc: 2
+  imgsz: [640, 640]
+  init: file
+  init_file_sha256: 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1
+budget:
+  local_epochs: 5
+  rounds: 20
+  batch_size: 16
+data:
+  det_classes: [302, 303]
+  max_normal_fraction: 0.40
+augment:
+  hflip: 0.5
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  scale_min: 0.5
+  scale_max: 1.5
+e02_augment:
+  mosaic: 1.0
+  mosaic_off_epochs: 10
+  vflip: 0.5
+  mosaic_translate: 0.1
+  min_box_px: 2.0
+  min_visible_fraction: 0.1
+eval:
+  conf_eval: 0.001
+  nms_iou: 0.7
+  max_det_eval: 300
+  conf_deploy: 0.25
+  max_det_deploy: 300
+  match_iou: 0.5
+  report_checkpoint: last
+runtime:
+  device: cuda
+  num_workers: 4

@@ -20,6 +20,7 @@ from server.api.common import (
     token_error,
 )
 from server.ledger import LedgerEntry, LedgerItem
+from server.schemas.dispatch import EventParseError, decode_batch
 
 router = APIRouter()
 
@@ -71,15 +72,10 @@ async def post_batch(request: Request):
         return await _reject(request, rid, route, exc.bytes_read, error_response(
             413, "invalid", "too_large", "묶음 본문이 상한을 넘는다"))
     try:
-        envelope = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
+        items = decode_batch(raw, max_events=svc.config.max_batch_events)
+    except EventParseError as exc:
         return await _reject(request, rid, route, len(raw), error_response(
-            422, "invalid", "invalid_json", "JSON 으로 읽을 수 없다"))
-    if (not isinstance(envelope, dict) or set(envelope) != {"events"}
-            or not isinstance(envelope["events"], list)):
-        return await _reject(request, rid, route, len(raw), error_response(
-            422, "invalid", "invalid_envelope", '묶음은 {"events": [...]} 꼴이어야 한다'))
-    items = envelope["events"]
+            413 if exc.code == "too_many_events" else 422, "invalid", exc.code, str(exc)))
     if len(items) > svc.config.max_batch_events:
         return await _reject(request, rid, route, len(raw), error_response(
             413, "invalid", "too_many_events",
@@ -87,7 +83,7 @@ async def post_batch(request: Request):
     results, ledger_items = [], []
     for i, obj in enumerate(items):
         try:
-            outcome = await run_in_threadpool(svc.ingest.ingest_obj, obj, request_id=rid)
+            outcome = await run_in_threadpool(svc.ingest.ingest_batch_item, obj, request_id=rid)
         except Exception:
             # 앞 항목은 이미 각자 커밋됐다. 원장에는 처리된 항목까지 남기고 500 으로 끝낸다
             await record(request, LedgerEntry(rid, route, len(raw), 500, "server_error",

@@ -13,6 +13,7 @@ data class Detection(
 
 /**
  * export/nms.py `postprocess_raw` 의 Kotlin 구현. 같은 fixture(nms_cases.json) 로 일치를 확인한다.
+ * 역변환 · 유지는 [Letterbox.toFrame] · [retained](기하 골든 v0.1 이 고정).
  * raw 는 출력 `[1, 4+nc, A]` 를 행 우선으로 편 것: raw[c * A + i].
  */
 object Postprocess {
@@ -55,13 +56,15 @@ object Postprocess {
         if (kept.isEmpty()) return emptyList()
         val lb = Letterbox.of(srcW, srcH, dstW, dstH)
         return kept.mapNotNull { i ->
-            val b = boxes[i]
-            val o = lb.unletterbox(b[0], b[1], b[2], b[3], srcW, srcH)
-            if (o[2] > o[0] && o[3] > o[1]) {
+            val o = lb.toFrame(boxes[i], srcW, srcH)
+            if (retained(o)) {
                 Detection(i, cls[i], best[i], o[0], o[1], o[2] - o[0], o[3] - o[1])
             } else null
         }
     }
+
+    /** 자른 뒤 유지 판정: 폭 · 높이 모두 엄격히 양수(model_io v0.1 §4). */
+    fun retained(xyxy: DoubleArray): Boolean = xyxy[2] > xyxy[0] && xyxy[3] > xyxy[1]
 
     internal fun iouOf(a: DoubleArray, b: DoubleArray): Double {
         val iw = minOf(a[2], b[2]) - maxOf(a[0], b[0])

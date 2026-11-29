@@ -1,0 +1,11 @@
+{
+ "commit": "a5b1146fb71b07bfc2045e41c5e2e2f7f0a671b8",
+ "file_count": 31,
+ "manifest": null,
+ "manifest_sha256": null,
+ "review_state": "pre_review",
+ "set": "asset_l_app_e01",
+ "source_root": "tests/llm/fixtures/s1_phone_p2_v04/app_e01",
+ "total_bytes": 132729,
+ "track": "L"
+}
