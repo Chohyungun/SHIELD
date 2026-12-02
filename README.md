@@ -8,9 +8,9 @@
 
 생산라인의 강판은 정해진 위치에서 촬영할 수 있지만, 작업자가 선박 외판을 찍을 때는 거리와 각도가 달라집니다. 공장별 사진을 한곳에 모으기도 어렵습니다. SHIELD는 이 조건에서 세 가지를 따로 묻습니다. 사진 대신 가중치를 공유하면 검출 성능이 얼마나 달라지는지, 학습한 모델을 휴대폰에 옮겨도 같은 부위를 찾는지, 문헌을 붙인 설명이 작업자의 수정을 줄이는지를 비교합니다. [고정 카메라를 사용한 조선소 도장 검사 연구](https://www.mdpi.com/2076-3417/12/5/2412)
 
-[![그림 1. 촬영 묶음 분할, YOLO 검출기와 문헌 검색 기반 설명 모델의 연결, 세 연구 질문의 비교군과 평가 지표, 현장 적용 사례를 나타낸 전체 실험 설계](docs/diagrams/experimental-design.png)](docs/diagrams/experimental-design.svg)
+[![그림 1. 촬영 묶음 분할, 개별·통합·연합학습의 공통 검출 평가, 휴대폰 정밀도 비교, 문헌 검색과 미세조정을 포함한 네 보고서 조건](docs/diagrams/experimental-design.png)](docs/diagrams/experimental-design.png)
 
-그림 1. (a) 같은 촬영 묶음이 학습과 시험에 걸치지 않게 분할한다. (b) 검출기는 상자의 위치와 점수를 내고, 설명 모델은 그 기록과 도장 문헌을 입력으로 받는다. (c–e)는 학습 방식, 휴대폰 배포, 보고서 작성 방식의 비교 실험이다. (f)는 현장 사례와 시스템 시험이다. [벡터 원본](docs/diagrams/experimental-design.svg) · [고해상도 PNG](docs/diagrams/experimental-design.png)
+그림 1. (a) 촬영 묶음 단위로 학습·검증·시험 자료를 나눈다. (b) 공장별 개별학습, 사진을 모은 통합학습, 가중치만 합친 연합학습을 같은 시험 분할에서 비교한다. (c) 정밀도 세 가지를 검증셋에서 비교하고, 배포 모델은 실물 폰과 PC에서 따로 점검한다. (d) 같은 검사 기록으로 네 방식의 보고서를 작성해 수정 건수와 근거 적합성을 평가하는 설계다. 도장면·검출 상자·열지도는 모두 설명을 위한 그림이다. [PNG 크게 보기](docs/diagrams/experimental-design.png) · [모델 내부 구조와 세부 지표](docs/diagrams/experimental-design.svg)
 
 <details>
 <summary>실험별 비교 조건과 방법의 근거</summary>
