@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1770" viewBox="0 0 1100 1770" role="img" aria-labelledby="title desc">
+<title id="title">SHIELD 선박 도장 검사 연구의 전체 실험 설계</title>
+<desc id="desc">촬영 묶음 분할, 공장별·연합·중앙 학습의 공통 시험, 같은 가중치의 정밀도 비교와 별도 실기기 검증, 검색과 미세조정을 포함한 네 보고서 조건, 현장 적용 사례와 전송 검증.</desc>
+<defs>
+  <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 8 4.5 0 9z" fill="#48636b"/></marker>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M-2 7 7 -2 M4 10 10 4" fill="none" stroke="#8aa79f" stroke-width="1"/></pattern>
+  <style>text{font-family:"Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif} .latin{font-family:Arial,sans-serif}</style>
+</defs>
+<rect x="0" y="0" width="1100" height="1770" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<g id="overview">
+<text x="30" y="35" text-anchor="start" fill="#11665d" font-size="18" font-weight="750" class="latin">SHIELD</text>
+<text x="105" y="35" text-anchor="start" fill="#445d67" font-size="15" font-weight="600" class="latin">/  EXPERIMENTAL DESIGN</text>
+<text x="1070" y="35" text-anchor="end" fill="#445d67" font-size="15" font-weight="650" class="latin">FIGURE 1</text>
+<text x="29" y="83" text-anchor="start" fill="#162e39" font-size="40" font-weight="750">선박 도장 검사 연구의 전체 실험 설계</text>
+<text x="31" y="117" text-anchor="start" fill="#445d67" font-size="20" font-weight="450">사진 공유가 어려운 환경에서 검출기를 함께 학습하고, 휴대폰의 검출 결과를 검사 보고서로 옮기는 과정을 평가한다.</text>
+</g>
+<g id="data-partition">
+<path d="M28 143L1072 143" fill="none" stroke="#9babb0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="178" text-anchor="start" fill="#162e39" font-size="23" font-weight="700" class="latin">(a)</text>
+<text x="110" y="178" text-anchor="start" fill="#162e39" font-size="26" font-weight="750">데이터 구성과 평가셋 분리</text>
+<rect x="58" y="216" width="95" height="60" rx="2" fill="#e3ecea" stroke="#617e7d" stroke-width="1.2"/>
+<rect x="52" y="221" width="95" height="60" rx="2" fill="#f9fbfa" stroke="#617e7d" stroke-width="1.2"/>
+<rect x="46" y="225" width="95" height="60" rx="2" fill="#e4eeea" stroke="#587573" stroke-width="1.4"/>
+<path d="M55 271l18 -9 17 -5 30 -15" fill="none" stroke="#5b726d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="68" y="243" width="49" height="25" rx="0" fill="none" stroke="#11665d" stroke-width="1.6"/>
+<text x="173" y="226" text-anchor="start" fill="#162e39" font-size="20" font-weight="700">AI Hub 71447</text>
+<text x="173" y="252" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">도장면 사진 · 결함 상자</text>
+<text x="173" y="277" text-anchor="start" fill="#445d67" font-size="16" font-weight="450">정상 사진 포함</text>
+<path d="M365 249L399 249" fill="none" stroke="#48636b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="418" y="229" text-anchor="start" fill="#162e39" font-size="20" font-weight="700">라벨 점검</text>
+<text x="418" y="255" text-anchor="start" fill="#162e39" font-size="18" font-weight="500">촬영 묶음 단위로 분할</text>
+<text x="418" y="280" text-anchor="start" fill="#445d67" font-size="16" font-weight="500">같은 묶음은 한 분할에만 배정</text>
+<path d="M656 249H685 M685 213V287" fill="none" stroke="#70878a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M685 213L710 213" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="724" y="198" width="49" height="25" rx="3" fill="#e5f2ee" stroke="none" stroke-width="1"/>
+<text x="748" y="217" text-anchor="middle" fill="#11665d" font-size="16" font-weight="700">학습</text>
+<text x="786" y="218" text-anchor="start" fill="#162e39" font-size="18" font-weight="500">공장 A · B · C에 배정</text>
+<path d="M685 250L710 250" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="724" y="235" width="49" height="25" rx="3" fill="#edf3f9" stroke="none" stroke-width="1"/>
+<text x="748" y="254" text-anchor="middle" fill="#265674" font-size="16" font-weight="700">검증</text>
+<text x="786" y="255" text-anchor="start" fill="#162e39" font-size="18" font-weight="500">설정 및 모델 정밀도 선택</text>
+<path d="M685 287L710 287" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="724" y="272" width="49" height="25" rx="3" fill="#f6eef2" stroke="none" stroke-width="1"/>
+<text x="748" y="291" text-anchor="middle" fill="#764a64" font-size="16" font-weight="700">시험</text>
+<text x="786" y="292" text-anchor="start" fill="#162e39" font-size="18" font-weight="500">설정을 고정한 뒤 최종 채점</text>
+</g>
+<g id="model-architecture">
+<path d="M28 316L1072 316" fill="none" stroke="#9babb0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="351" text-anchor="start" fill="#162e39" font-size="23" font-weight="700" class="latin">(b)</text>
+<text x="110" y="351" text-anchor="start" fill="#162e39" font-size="26" font-weight="750">두 모델을 잇는 입력과 출력</text>
+<text x="40" y="395" text-anchor="start" fill="#11665d" font-size="17" font-weight="700">검출 모델  /  RQ1 · RQ2</text>
+<text x="721" y="395" text-anchor="start" fill="#764a64" font-size="17" font-weight="700">설명 모델  /  RQ3</text>
+<rect x="39" y="415" width="137" height="63" rx="3" fill="#f2f5f5" stroke="none" stroke-width="1"/>
+<text x="107.5" y="441" text-anchor="middle" fill="#445d67" font-size="18" font-weight="700">촬영 프레임</text>
+<text x="107.5" y="464" text-anchor="middle" fill="#162e39" font-size="16" font-weight="500">비율 유지 · 패딩</text>
+<rect x="209" y="415" width="174" height="63" rx="3" fill="#e5f2ee" stroke="none" stroke-width="1"/>
+<text x="296.0" y="441" text-anchor="middle" fill="#11665d" font-size="18" font-weight="700">YOLO11 · LiteRT</text>
+<text x="296.0" y="464" text-anchor="middle" fill="#162e39" font-size="16" font-weight="500">상자 예측 → NMS</text>
+<rect x="417" y="415" width="208" height="63" rx="3" fill="#e5f2ee" stroke="none" stroke-width="1"/>
+<text x="521.0" y="441" text-anchor="middle" fill="#11665d" font-size="18" font-weight="700">구조화된 검출 기록</text>
+<text x="521.0" y="464" text-anchor="middle" fill="#162e39" font-size="16" font-weight="500">유형 · 좌표 · 점수</text>
+<rect x="704" y="415" width="178" height="63" rx="3" fill="#f6eef2" stroke="none" stroke-width="1"/>
+<text x="793.0" y="441" text-anchor="middle" fill="#764a64" font-size="18" font-weight="700">Qwen3.5-2B Q4</text>
+<text x="793.0" y="464" text-anchor="middle" fill="#162e39" font-size="16" font-weight="500">검색 근거로 설명</text>
+<rect x="918" y="415" width="145" height="63" rx="3" fill="#f2f5f5" stroke="none" stroke-width="1"/>
+<text x="990.5" y="441" text-anchor="middle" fill="#445d67" font-size="18" font-weight="700">보고서 초안</text>
+<text x="990.5" y="464" text-anchor="middle" fill="#162e39" font-size="16" font-weight="500">원인 · 조치 후보</text>
+<path d="M179 446L204 446" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M386 446L412 446" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M627 446L697 446" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M886 446L912 446" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="41" y="531" text-anchor="start" fill="#764a64" font-size="18" font-weight="700">도장 문헌</text>
+<path d="M131 525L181 525" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="193" y="531" text-anchor="start" fill="#162e39" font-size="18" font-weight="650">Qwen3-Embedding-0.6B</text>
+<path d="M417 525L448 525" fill="none" stroke="#48636b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="458" y="531" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">종류·적용 범위로 후보를 좁힌 뒤 코사인 검색</text>
+<path d="M783 523H798V484" fill="none" stroke="#48636b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M517 479V510" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</g>
+<g transform="translate(0 258)">
+<g id="federated-experiment">
+<path d="M28 316L1072 316" fill="none" stroke="#9babb0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="351" text-anchor="start" fill="#11665d" font-size="23" font-weight="700" class="latin">(c)</text>
+<text x="110" y="351" text-anchor="start" fill="#162e39" font-size="26" font-weight="750">RQ1 · 공장끼리 사진을 공유하지 않아도 검출 성능을 유지할 수 있는가?</text>
+<text x="37" y="395" text-anchor="start" fill="#445d67" font-size="16" font-weight="600">가상 공장 세 곳</text>
+<text x="280" y="395" text-anchor="start" fill="#445d67" font-size="16" font-weight="600">같은 데이터 분할 · 세 학습 방식</text>
+<text x="728" y="395" text-anchor="start" fill="#445d67" font-size="16" font-weight="600">같은 시험 분할에서 비교</text>
+<rect x="40" y="447" width="52" height="26" rx="0" fill="#e1eeeb" stroke="#11665d" stroke-width="1.45"/>
+<ellipse cx="66" cy="447" rx="26" ry="6" fill="#f2f8f6" stroke="#11665d" stroke-width="1.45"/>
+<path d="M40 471c0 8 52 8 52 0" fill="none" stroke="#11665d" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="66" y="468" text-anchor="middle" fill="#11665d" font-size="17" font-weight="700" class="latin">A</text>
+<rect x="108" y="447" width="52" height="26" rx="0" fill="#e1eeeb" stroke="#11665d" stroke-width="1.45"/>
+<ellipse cx="134" cy="447" rx="26" ry="6" fill="#f2f8f6" stroke="#11665d" stroke-width="1.45"/>
+<path d="M108 471c0 8 52 8 52 0" fill="none" stroke="#11665d" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="134" y="468" text-anchor="middle" fill="#11665d" font-size="17" font-weight="700" class="latin">B</text>
+<rect x="176" y="447" width="52" height="26" rx="0" fill="#e1eeeb" stroke="#11665d" stroke-width="1.45"/>
+<ellipse cx="202" cy="447" rx="26" ry="6" fill="#f2f8f6" stroke="#11665d" stroke-width="1.45"/>
+<path d="M176 471c0 8 52 8 52 0" fill="none" stroke="#11665d" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="202" y="468" text-anchor="middle" fill="#11665d" font-size="17" font-weight="700" class="latin">C</text>
+<text x="37" y="516" text-anchor="start" fill="#162e39" font-size="17" font-weight="600">공장별 학습 사진</text>
+<text x="37" y="542" text-anchor="start" fill="#445d67" font-size="16" font-weight="450">세 공장은 시뮬레이션</text>
+<path d="M235 468L251 468" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M251 429L251 538" fill="none" stroke="#70878a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M251 430L273 430" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="283" y="409" width="351" height="41" rx="3" fill="#f3f6f6" stroke="none" stroke-width="1"/>
+<text x="296" y="436" text-anchor="start" fill="#162e39" font-size="18" font-weight="700" class="latin">Local</text>
+<text x="378" y="436" text-anchor="start" fill="#162e39" font-size="16" font-weight="550">각 공장의 사진으로 따로 학습</text>
+<path d="M640 430L666 430" fill="none" stroke="#758b8e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M251 484L273 484" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="283" y="463" width="351" height="41" rx="3" fill="#e5f2ee" stroke="none" stroke-width="1"/>
+<text x="296" y="490" text-anchor="start" fill="#11665d" font-size="18" font-weight="700" class="latin">FedAvg</text>
+<text x="378" y="490" text-anchor="start" fill="#162e39" font-size="16" font-weight="550">가중치를 표본 수로 평균해 재배포</text>
+<path d="M640 484L666 484" fill="none" stroke="#758b8e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M251 538L273 538" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="283" y="517" width="351" height="41" rx="3" fill="#f3f6f6" stroke="none" stroke-width="1"/>
+<text x="296" y="544" text-anchor="start" fill="#162e39" font-size="18" font-weight="700" class="latin">Pooled</text>
+<text x="378" y="544" text-anchor="start" fill="#162e39" font-size="16" font-weight="550">세 공장의 사진을 합쳐 학습</text>
+<path d="M640 538L666 538" fill="none" stroke="#758b8e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M666 430L666 538" fill="none" stroke="#758b8e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M666 484L712 484" fill="none" stroke="#48636b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="728" y="434" text-anchor="start" fill="#11665d" font-size="19" font-weight="720">중앙 학습과의 격차</text>
+<text x="728" y="457" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">Pooled − FedAvg  ·  전체 시험셋</text>
+<text x="728" y="501" text-anchor="start" fill="#11665d" font-size="19" font-weight="720">연합에 참여한 이득</text>
+<text x="728" y="525" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">FedAvg − Local  ·  각 공장의 시험셋</text>
+<rect x="30" y="570" width="1040" height="51" rx="3" fill="#f0f5f3" stroke="none" stroke-width="1"/>
+<text x="45" y="601" text-anchor="start" fill="#11665d" font-size="17" font-weight="750">검출</text>
+<text x="100" y="601" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">mAP50 · 정밀도 · 재현율</text>
+<path d="M343 581L343 609" fill="none" stroke="#b1c3bf" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="360" y="601" text-anchor="start" fill="#11665d" font-size="17" font-weight="750">위치 설명</text>
+<text x="446" y="601" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">맞힌 검출에서 Grad-CAM 최댓점이 정답 상자 안에 드는 비율</text>
+</g>
+<g id="device-experiment">
+<path d="M28 646L1072 646" fill="none" stroke="#9babb0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="681" text-anchor="start" fill="#265674" font-size="23" font-weight="700" class="latin">(d)</text>
+<text x="110" y="681" text-anchor="start" fill="#162e39" font-size="26" font-weight="750">RQ2 · 휴대폰에서 검출 성능과 처리 시간을 어떻게 맞출 것인가?</text>
+<text x="41" y="719" text-anchor="start" fill="#265674" font-size="16" font-weight="600">정밀도 선택 실험</text>
+<text x="599" y="719" text-anchor="start" fill="#265674" font-size="16" font-weight="600">배포 모델의 실기기 시험 · FP16</text>
+<path d="M562 703L562 885" fill="none" stroke="#c8d2d5" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="41" y="748" text-anchor="start" fill="#162e39" font-size="19" font-weight="650">E01 · 스크래치 모델의 동일 체크포인트</text>
+<rect x="42" y="770" width="105" height="33" rx="3" fill="#edf3f9" stroke="none" stroke-width="1"/>
+<text x="94" y="793" text-anchor="middle" fill="#265674" font-size="20" font-weight="650" class="latin">FP32</text>
+<rect x="171" y="770" width="105" height="33" rx="3" fill="#edf3f9" stroke="none" stroke-width="1"/>
+<text x="223" y="793" text-anchor="middle" fill="#265674" font-size="20" font-weight="650" class="latin">FP16</text>
+<rect x="300" y="770" width="105" height="33" rx="3" fill="#edf3f9" stroke="none" stroke-width="1"/>
+<text x="352" y="793" text-anchor="middle" fill="#265674" font-size="20" font-weight="650" class="latin">INT8</text>
+<text x="41" y="838" text-anchor="start" fill="#162e39" font-size="18" font-weight="500">동일한 검증 사진으로 mAP50 변화 측정</text>
+<text x="41" y="868" text-anchor="start" fill="#445d67" font-size="16" font-weight="450">INT8 보정에는 학습 사진만 사용</text>
+<text x="599" y="748" text-anchor="start" fill="#162e39" font-size="19" font-weight="650">E02 · 스크래치와 도막 떨어짐을 찾는 모델</text>
+<rect x="601" y="769" width="38" height="54" rx="5" fill="#f2f6fa" stroke="#265674" stroke-width="1.7"/>
+<path d="M611 815L629 815" fill="none" stroke="#265674" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="658" y="775" width="48" height="32" rx="2" fill="#f2f6fa" stroke="#265674" stroke-width="1.7"/>
+<path d="M682 807L682 816" fill="none" stroke="#265674" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M669 817L695 817" fill="none" stroke="#265674" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="724" y="788" text-anchor="start" fill="#162e39" font-size="17" font-weight="550">폰과 PC에 대응하는 입력을 제공</text>
+<text x="724" y="815" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">검출 수 일치율 · 대응 상자 IoU</text>
+<text x="599" y="852" text-anchor="start" fill="#162e39" font-size="18" font-weight="550">실물 폰에서 프레임당 처리 시간(p50) 측정</text>
+<text x="599" y="878" text-anchor="start" fill="#445d67" font-size="16" font-weight="450">기기 자원은 메모리 · 발열 · 배터리 추세로 기록</text>
+</g>
+<g id="report-experiment">
+<path d="M28 905L1072 905" fill="none" stroke="#9babb0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="940" text-anchor="start" fill="#764a64" font-size="23" font-weight="700" class="latin">(e)</text>
+<text x="110" y="940" text-anchor="start" fill="#162e39" font-size="26" font-weight="750">RQ3 · 문헌 검색과 미세조정으로 검사자가 고칠 내용이 줄어드는가?</text>
+<text x="39" y="977" text-anchor="start" fill="#764a64" font-size="16" font-weight="600">공통 입력</text>
+<text x="339" y="977" text-anchor="start" fill="#764a64" font-size="16" font-weight="600">같은 검사 건에 네 방식 적용</text>
+<text x="805" y="977" text-anchor="start" fill="#764a64" font-size="16" font-weight="600">가림 평가 설계</text>
+<text x="39" y="1018" text-anchor="start" fill="#162e39" font-size="20" font-weight="700">검출 기록</text>
+<text x="39" y="1045" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">종류 · 위치 · 점수</text>
+<text x="39" y="1069" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">촬영 조건 · 보류 사유</text>
+<path d="M36 1090L276 1090" fill="none" stroke="#d2ddde" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="39" y="1121" text-anchor="start" fill="#162e39" font-size="19" font-weight="700">도장 문헌 색인</text>
+<text x="39" y="1146" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">검색을 쓰는 두 조건에는</text>
+<text x="39" y="1169" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">같은 근거를 제공</text>
+<path d="M282 1043L312 1043" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M282 1142L312 1142" fill="none" stroke="#48636b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="4 4"/>
+<rect x="325" y="998" width="412" height="171" rx="3" fill="#f8f5f7" stroke="none" stroke-width="1"/>
+<text x="340" y="1023" text-anchor="start" fill="#162e39" font-size="16" font-weight="700">보고서 작성 방식</text>
+<text x="584" y="1023" text-anchor="middle" fill="#764a64" font-size="15" font-weight="700">문헌 검색</text>
+<text x="683" y="1023" text-anchor="middle" fill="#764a64" font-size="15" font-weight="700">미세조정</text>
+<path d="M337 1033L726 1033" fill="none" stroke="#ddd3d9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="1054" text-anchor="start" fill="#162e39" font-size="18" font-weight="600">고정 서식</text>
+<text x="584" y="1054" text-anchor="middle" fill="#445d67" font-size="16" font-weight="650">—</text>
+<text x="683" y="1054" text-anchor="middle" fill="#445d67" font-size="16" font-weight="650">—</text>
+<path d="M337 1066L726 1066" fill="none" stroke="#ddd3d9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="1087" text-anchor="start" fill="#162e39" font-size="18" font-weight="600">기본 언어모델</text>
+<text x="584" y="1087" text-anchor="middle" fill="#445d67" font-size="16" font-weight="650">—</text>
+<text x="683" y="1087" text-anchor="middle" fill="#445d67" font-size="16" font-weight="650">—</text>
+<path d="M337 1099L726 1099" fill="none" stroke="#ddd3d9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="1120" text-anchor="start" fill="#162e39" font-size="18" font-weight="600">RAG</text>
+<text x="584" y="1120" text-anchor="middle" fill="#764a64" font-size="16" font-weight="650">적용</text>
+<text x="683" y="1120" text-anchor="middle" fill="#445d67" font-size="16" font-weight="650">—</text>
+<path d="M337 1132L726 1132" fill="none" stroke="#ddd3d9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="340" y="1153" text-anchor="start" fill="#162e39" font-size="18" font-weight="600">RAG + SFT</text>
+<text x="584" y="1153" text-anchor="middle" fill="#764a64" font-size="16" font-weight="650">적용</text>
+<text x="683" y="1153" text-anchor="middle" fill="#764a64" font-size="16" font-weight="650">적용</text>
+<path d="M741 1086L786 1086" fill="none" stroke="#48636b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="805" y="1021" text-anchor="start" fill="#162e39" font-size="19" font-weight="700">보고서 60건 × 4조건</text>
+<text x="805" y="1052" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">작성 방식을 가리고 비교</text>
+<text x="805" y="1092" text-anchor="start" fill="#162e39" font-size="17" font-weight="600">• 수정해야 할 내용의 수</text>
+<text x="805" y="1119" text-anchor="start" fill="#162e39" font-size="17" font-weight="600">• 문헌 근거 적합성 (0–3점)</text>
+<text x="805" y="1160" text-anchor="start" fill="#764a64" font-size="17" font-weight="650">정식 사람 평가 대기</text>
+<rect x="30" y="1191" width="1040" height="52" rx="3" fill="#f6eef2" stroke="none" stroke-width="1"/>
+<text x="45" y="1223" text-anchor="start" fill="#764a64" font-size="17" font-weight="750">설명 모델</text>
+<text x="144" y="1223" text-anchor="start" fill="#162e39" font-size="17" font-weight="400">Qwen3.5-2B · 합성 예시로 LoRA 미세조정 → 병합한 Q4 모델</text>
+<path d="M680 1203L680 1232" fill="none" stroke="#cbb4c1" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="697" y="1223" text-anchor="start" fill="#162e39" font-size="16" font-weight="550">별도 합성 시험 · 인용과 판단 보류 점검</text>
+</g>
+<g id="field-and-transfer">
+<path d="M28 1269L1072 1269" fill="none" stroke="#9babb0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="1304" text-anchor="start" fill="#162e39" font-size="23" font-weight="700" class="latin">(f)</text>
+<text x="110" y="1304" text-anchor="start" fill="#162e39" font-size="26" font-weight="750">현장 적용 사례와 시스템 검증</text>
+<text x="45" y="1363" text-anchor="start" fill="#445d67" font-size="15" font-weight="650" class="latin">01</text>
+<text x="76" y="1363" text-anchor="start" fill="#162e39" font-size="22" font-weight="700">촬영</text>
+<text x="316" y="1363" text-anchor="start" fill="#445d67" font-size="15" font-weight="650" class="latin">02</text>
+<text x="347" y="1363" text-anchor="start" fill="#162e39" font-size="22" font-weight="700">검출과 설명</text>
+<text x="576" y="1363" text-anchor="start" fill="#445d67" font-size="15" font-weight="650" class="latin">03</text>
+<text x="607" y="1363" text-anchor="start" fill="#162e39" font-size="22" font-weight="700">USB 전송</text>
+<text x="810" y="1363" text-anchor="start" fill="#445d67" font-size="15" font-weight="650" class="latin">04</text>
+<text x="841" y="1363" text-anchor="start" fill="#162e39" font-size="22" font-weight="700">작업자 검토</text>
+<path d="M171 1355L283 1355" fill="none" stroke="#60787e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M473 1355L541 1355" fill="none" stroke="#60787e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M698 1355L776 1355" fill="none" stroke="#60787e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="45" y="1400" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">현장 사진 · 영상</text>
+<text x="45" y="1426" text-anchor="start" fill="#445d67" font-size="16" font-weight="500">드론 위치 연계는 모의시험</text>
+<text x="316" y="1400" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">폰에서 후보 기록</text>
+<text x="316" y="1426" text-anchor="start" fill="#445d67" font-size="16" font-weight="500">문헌 조건과 관찰 대조</text>
+<text x="576" y="1400" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">노트북에 보고서 저장</text>
+<text x="576" y="1426" text-anchor="start" fill="#445d67" font-size="16" font-weight="500">실물 전송 시간 측정 예정</text>
+<text x="810" y="1400" text-anchor="start" fill="#162e39" font-size="17" font-weight="500">촬영 자료와 초안 대조</text>
+<text x="810" y="1426" text-anchor="start" fill="#445d67" font-size="16" font-weight="500">판정 · 수정 이력 기록</text>
+<path d="M30 1451L1070 1451" fill="none" stroke="#d2ddde" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="38" y="1478" text-anchor="start" fill="#805823" font-size="16" font-weight="700">별도 비교</text>
+<text x="135" y="1478" text-anchor="start" fill="#162e39" font-size="16" font-weight="450">같은 영상의 폰·대형 GPU 분석은 적용 사례로 검토한다. 합성 전송 시험은 원본·관심영역·메타데이터의 바이트 수를 비교한다.</text>
+</g>
+</g></svg>
