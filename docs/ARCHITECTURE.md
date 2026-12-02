@@ -80,4 +80,4 @@ sequenceDiagram
 - 지식표: `server/report/kb/knowledge_v0.yaml`은 빈 스키마 예시입니다. 실제 문헌 발췌나 승인된 근거 묶음은 포함하지 않습니다.
 - 측정: 지연 분포·메모리·발열·배터리 추세를 함께 확인합니다.
 
-중간발표 시스템 그림은 `diagrams/*.mmd`에서 수정할 수 있습니다. [전체 실험 설계](diagrams/experimental-design.png)와 [세부 비교 구조](diagrams/experimental-design.svg)에서 모델별 입력과 평가 항목을 확인할 수 있습니다.
+중간발표 시스템 그림은 `diagrams/*.mmd`에서 수정할 수 있습니다. [전체 실험 설계](diagrams/experimental-design.png)와 [확대용 실험 설계도](diagrams/experimental-design.svg)에서 모델별 입력과 평가 항목을 확인할 수 있습니다.
