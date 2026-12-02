@@ -1,7 +1,7 @@
 """지식표(가능한 원인 · 조치 후보) 로더 — 출처 없는 항목이 하나라도 있으면 거부(fail-closed).
 
 항목 하나에 출처 하나만 둔다. 권위가 다른 자료(IACS · ABS · IMO · 제조사 지침) 를 한 문장에
-섞지 않으려는 규칙이다(연구설계 §9). 작성 · 검수와 소비를 분리하며 서버는 검수된 근거만 소비한다.
+섞지 않으려는 규칙이다. 서버는 작성·검수를 마친 근거를 읽는다.
 """
 
 from __future__ import annotations
@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+
+from server.canonical import canonical_json
 
 KINDS = ("cause", "action")
 
@@ -32,6 +34,12 @@ class KnowledgeEntry:
     reviewed_by: str
     reviewed_at: str
     synthetic: bool
+
+    @property
+    def entry_id(self) -> str:
+        fields = [self.category_id, self.kind, self.doc_id, self.page,
+                  self.section, self.scope, self.text]
+        return hashlib.sha256(canonical_json(fields)).hexdigest()
 
     def citation(self) -> str:
         sec = f" §{self.section}" if self.section else ""

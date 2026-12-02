@@ -36,7 +36,7 @@
     "artifact_bytes": 1000,
     "artifact_file": "synth_fp32.tflite",
     "artifact_sha256": "6670333266703332667033326670333266703332667033326670333266703332",
-    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
+    "class_map_sha256": "df33aca11aaa4a8ffa350ed300ee8f6a69119c5e3ddf90b7601717905222c0d2",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
@@ -153,7 +153,7 @@
     "artifact_bytes": 1000,
     "artifact_file": "synth_fp16.tflite",
     "artifact_sha256": "6670313666703136667031366670313666703136667031366670313666703136",
-    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
+    "class_map_sha256": "df33aca11aaa4a8ffa350ed300ee8f6a69119c5e3ddf90b7601717905222c0d2",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
@@ -270,7 +270,7 @@
     "artifact_bytes": 1000,
     "artifact_file": "synth_int8.tflite",
     "artifact_sha256": "696e7438696e7438696e7438696e7438696e7438696e7438696e7438696e7438",
-    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
+    "class_map_sha256": "df33aca11aaa4a8ffa350ed300ee8f6a69119c5e3ddf90b7601717905222c0d2",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {
@@ -387,7 +387,7 @@
     "artifact_bytes": 1000,
     "artifact_file": "synth_int8io.tflite",
     "artifact_sha256": "696e7438696f696e7438696f696e7438696f696e7438696f696e7438696f696e",
-    "class_map_sha256": "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63",
+    "class_map_sha256": "df33aca11aaa4a8ffa350ed300ee8f6a69119c5e3ddf90b7601717905222c0d2",
     "class_map_version": "synth-cmap-0",
     "classes": [
      {

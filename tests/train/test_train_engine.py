@@ -165,3 +165,87 @@ def test_yolo26_one_epoch_runs(imported_subset):
     _, ds, counters, _ = _run(imported_subset, model=model)
     assert counters.optimizer_steps == math.ceil(len(ds) / 4)
     assert counters.as_dict()["loss_means"]
+
+
+class _PrecisionProbe(torch.nn.Module):
+    def __init__(self, bad=False):
+        super().__init__()
+        self.linear = torch.nn.Linear(1, 1)
+        self.bad = bad
+        self.observed = []
+        self.criterion = []
+
+    def forward(self, img):
+        result = self.linear(img.reshape(-1, 1))
+        self.observed.append(result.dtype)
+        return result
+
+    def loss(self, batch, preds=None):
+        result = self(batch["img"]) if preds is None else preds
+        self.criterion.append((result.dtype, torch.is_autocast_enabled("cpu")))
+        loss = result.square().mean()
+        if self.bad:
+            loss = loss + torch.nan
+        return loss, {"test": loss.detach()}
+
+
+def _precision_step(probe, precision, counters, monkeypatch, *, stop=True, batches=1):
+    monkeypatch.setattr("training.engine.set_loss_epoch", lambda *_: None)
+    d = torch.device("cpu")
+    batch = {
+        "img": torch.full((2, 1, 1, 1), 255, dtype=torch.uint8),
+        "cls": torch.empty(0, 1),
+        "bboxes": torch.empty(0, 4),
+        "batch_idx": torch.empty(0),
+    }
+    config = OptimCfg()
+    train_epochs(
+        probe,
+        loader_for_epoch=lambda _: [batch] * batches,
+        epochs=[0],
+        optimizer=build_optimizer(probe, config),
+        optim_cfg=config,
+        total_epochs=1,
+        device=d,
+        counters=counters,
+        memory=PeakMemory(d),
+        precision=precision,
+        stop_on_nonfinite_loss=stop,
+    )
+
+
+@pytest.mark.parametrize(("mode", "dtype"), (("fp32", torch.float32), ("amp_bf16", torch.bfloat16)))
+def test_precision_one_step_keeps_fp32_parameters(mode, dtype, monkeypatch):
+    probe = _PrecisionProbe()
+    counter = Counters()
+    _precision_step(probe, mode, counter, monkeypatch)
+    assert probe.observed == [dtype]
+    assert probe.criterion == [(torch.float32, False)]
+    assert counter.optimizer_steps == 1
+    assert all(p.dtype == torch.float32 for p in probe.parameters())
+
+
+def test_amp_aborts_on_first_nonfinite_loss_without_switching_precision(monkeypatch):
+    probe = _PrecisionProbe(bad=True)
+    before = {k: t.clone() for k, t in probe.state_dict().items()}
+    counter = Counters()
+    with pytest.raises(SafetyAbort, match=r"Non-finite amp_bf16 loss \(epoch 1, batch 1\)"):
+        _precision_step(probe, "amp_bf16", counter, monkeypatch)
+    assert probe.observed == [torch.bfloat16]
+    assert counter.optimizer_steps == 0 and counter.skipped_nonfinite_steps == 1
+    assert all(torch.equal(t, before[k]) for k, t in probe.state_dict().items())
+
+
+@pytest.mark.parametrize("mode", ("fp32", "amp_bf16"))
+def test_default_rule_skips_nonfinite_steps_until_patience_for_every_precision(mode, monkeypatch):
+    probe = _PrecisionProbe(bad=True)
+    counter = Counters()
+    with pytest.raises(SafetyAbort, match="3 회 연속"):
+        _precision_step(probe, mode, counter, monkeypatch, stop=False, batches=5)
+    assert len(probe.observed) == 3
+    assert counter.optimizer_steps == 0 and counter.skipped_nonfinite_steps == 3
+
+    probe = _PrecisionProbe(bad=True)
+    counter = Counters()
+    _precision_step(probe, mode, counter, monkeypatch, stop=False, batches=2)
+    assert counter.optimizer_steps == 0 and counter.skipped_nonfinite_steps == 2

@@ -1,4 +1,4 @@
-"""엄격 FedAvg 전략(구현 규약, 조건 B1).
+"""모든 사일로의 응답을 검증한 뒤 집계하는 FedAvg 전략.
 
 Flower `FedAvg.aggregate_train` 은 오류 응답을 걸러낸 나머지로 집계하고, `Strategy.start` 는 집계가 None 이어도
 이전 가중치로 다음 라운드를 돈다. 여기서는 응답 집합이 기대와 정확히 같지 않으면 `RoundFailure` 를 낸다:
@@ -104,6 +104,9 @@ class StrictFedAvg(FedAvg):
         errors = [m for m in replies if m.has_error()]
         if errors:
             reasons.append(f"오류 응답 {len(errors)}개: {[m.error.reason[:200] for m in errors]}")
+        allowed = PARTITION_METRIC_FIELDS
+        if phase == "train":
+            allowed = allowed | TRAIN_METRIC_FIELDS.keys()
         for m in replies:
             if m.has_error():
                 continue
@@ -114,9 +117,6 @@ class StrictFedAvg(FedAvg):
             if metrics is None or "partition-id" not in metrics:
                 reasons.append("partition-id 없는 응답")
                 continue
-            allowed = PARTITION_METRIC_FIELDS | (
-                set(TRAIN_METRIC_FIELDS) if phase == "train" else set()
-            )
             unknown = set(metrics) - allowed
             if unknown:
                 reasons.append(f"허용하지 않는 {phase} metric 키: {sorted(unknown)}")

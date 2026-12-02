@@ -8,14 +8,11 @@ import org.nova508.ondevice.s1.json.JObj
 import org.nova508.ondevice.s1.json.JStr
 
 /**
- * 앱 신뢰 pin(미니스펙 §3-5 · §6-2). assets 밖에서 들어온 pin 은 받지 않는다.
- * bundle_pin 은 지식 모듈 e473163 `release_pins.json` 의 `e01-phone` 항목에서 왔고 게이트 S1 1116 지식 모듈 판정(2026-11-16)으로
- * 고정됐다. [BUNDLE_MANIFEST_SHA256] = D `expected_manifest_sha256` = L `bundle_pin.manifest_sha256` = 앱 묶음
- * `manifest.json` 바이트의 sha256(판정 §3 의 `S1Pins.MANIFEST_SHA256`). class_map_pin 은 1116a 맵 상수(서버 e93faa6 사본)와
- * 같고, 맵 파일 sha 대조의 주체는 C admission 이다(판정 X-1).
- * generation_pin · retrieval_pin · fixture_pin(목록 sha)과 언어모델 앱 assets sha 는 검증 규칙 단계 B(2026-11-16)의 "S1 L pin(E01 앱)" 표
- * 값이다(검증 규칙). fixture_pin 의 `case_id` 는 요청마다 stub 선택 결과로 채운다(L `app_constants.json` 의 null 자리).
- * 계약 schema sha 는 한 곳([ContractSchema.load] 의 고정 표)에만 둔다(assets `s1/contracts/` 도 그 표로 대조한다).
+ * 세션 시작 검사에서 자산 바이트의 SHA-256을 앱 코드에 고정한 값과 대조한다.
+ * 묶음 `manifest.json`의 기대 해시와 승인 정책은 `release_pins.json`의 `e01-phone` 릴리스 값을 따른다.
+ * 자산 출처는 `mobile/contracts/s1/asset_provenance/`에 기록했다. 맵 파일은 서버 등록 YAML의 사본이다.
+ * 세션 시작 때 파일 해시를 먼저 검사한 뒤 맵 이름과 묶음의 맵 지문을 확인한다.
+ * 스키마 해시는 [ContractSchema.load]에서 관리한다. `fixture_pin.case_id`는 요청마다 stub 선택 결과로 채운다.
  */
 object S1Pins {
     const val BUNDLE_KNOWLEDGE_VERSION = "SYN-S1-20261116-v1-e01-phone"
@@ -34,7 +31,7 @@ object S1Pins {
 
     val classMapPin: JObj = J.obj("name" to JStr(CLASS_MAP_NAME), "file_sha256" to JStr(CLASS_MAP_FILE_SHA256))
 
-    // ---- L 단계 B 게이트 표(S1 L pin, E01 앱) ----
+    // E01 앱의 언어모델 자산과 설정
     const val STUB_SET_SHA256 = "47accf1d29685f6b6e8eaa0bc6009dc936ec3c881a65e0831337ddca14d2cecf"
     const val APP_CONSTANTS_SHA256 = "172787dd03e07ad1bb81e5866f62429c2426c8ff36f17921d8421b798330c6db"
     const val POLICY_SHA256 = "2f8adaa85fa789a1ec2b4ff7f90f87ee2a9d583d45096dd6c564cbe14710ee14"
@@ -42,14 +39,14 @@ object S1Pins {
     const val RETRIEVAL_CONFIG_SHA256 = "0be0c8df7ae63752d4dd77e7ff34f114c63b702915a90c8a114751185608e12a"
     const val STUB_PROFILE = "e01_phone_demo"
 
-    // ---- 2단계 조합(로더 v2 · 코어 r2 · 레코드 v0.3)의 신뢰값. 언어모델 a5b1146 `core_profile_pin.json` · 4판 `app_e01/app_constants.json` 과 시험으로 대조한다. ----
-    /** 지식 모듈 a417f47 `loader_profile_pin.json` 바이트의 sha256(L 코어 pin 의 `loader.pin_sha256`). */
+    // 로더 v2, 코어 r2, 레코드 v0.3 조합의 pin
+    /** `loader_profile_pin.json` 바이트의 SHA-256. 코어 pin의 `loader.pin_sha256`과 일치해야 한다. */
     const val LOADER_PROFILE_PIN_SHA256 = "d95d38840fa0be57ec851dcae8e957a987d3328096f4a7d3eef8f2a24cd1320a"
-    /** D 배포 커밋(L 코어 pin 의 `loader.release_commit`). */
+    /** 지식 로더 배포 커밋(언어모델 코어 pin 의 `loader.release_commit`). */
     const val LOADER_RELEASE_COMMIT = "a417f47198d5d6acb7dbfddf6c07528d4ce46371"
     /** 출처 문자열(`scope_authority`)이 들어간 조회 설정의 해시. */
     const val RETRIEVAL_CONFIG_SHA256_R2 = "b684cc807d2b491749b7a0ef0b7f2cfd77beb633e895bbd690e8ddc6e0b6424a"
-    /** L 4판 `app_e01/app_constants.json` 의 sha256(조회 pin 만 다르다). */
+    /** 조회 pin을 바꾼 `app_e01/app_constants.json` 판 4의 SHA-256. */
     const val APP_CONSTANTS_SHA256_R2 = "167166b50c26bf934586194c02b70339e400cca3d2a2f85ca5ebc1be86308369"
 
 

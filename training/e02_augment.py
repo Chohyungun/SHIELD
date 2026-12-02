@@ -52,12 +52,19 @@ def local_cache_dir(work: Path, enabled: bool) -> Path | None:
 
 
 class E02DetectionDataset(DetectionDataset):
-    def __init__(self, root, items, cfg: TrainConfig, cache_dir: Path | None = None):
+    def __init__(
+        self, root, items, cfg: TrainConfig, cache_dir: Path | None = None, *, stage_end_epoch=None
+    ):
         super().__init__(root, items, cfg.model.imgsz, cfg.augment)
         self.e02 = cfg.e02_augment
         if self.e02 is None:
             raise ValueError("e02_augment is required")
-        self.mosaic_until = cfg.budget.local_epochs * cfg.budget.rounds - self.e02.mosaic_off_epochs
+        end_epoch = cfg.budget.local_epochs * cfg.budget.rounds
+        if self.e02.mosaic_off_scope == "stage":
+            if stage_end_epoch is None or not 0 < stage_end_epoch <= end_epoch:
+                raise ValueError("Per-stage mosaic needs the active stage's ending epoch")
+            end_epoch = stage_end_epoch
+        self.mosaic_until = end_epoch - self.e02.mosaic_off_epochs
         self.cache_dir = None
         if cache_dir is not None:
             namespace = sha256_bytes(
@@ -123,6 +130,13 @@ class E02DetectionDataset(DetectionDataset):
         cls = np.array([b[0] for b in item.boxes], dtype=np.float32).reshape(-1, 1)
         return clipped, cls[keep]
 
+    def _mosaic_peers(self, idx, rng):
+        # Sample without replacement when the stream has at least four images.
+        if len(self.items) < 4:
+            return rng.integers(len(self.items), size=3)
+        peers = rng.choice(len(self.items) - 1, 3, replace=False)
+        return peers + (peers >= idx)
+
     def __getitem__(self, key):
         idx, sample_seed, epoch = key
         item = self.items[idx]
@@ -132,12 +146,7 @@ class E02DetectionDataset(DetectionDataset):
         if epoch < self.mosaic_until and rng.random() < self.e02.mosaic:
             dx, dy = rng.uniform(-self.e02.mosaic_translate, self.e02.mosaic_translate, 2)
             cx, cy = round(W * (0.5 + dx)), round(H * (0.5 + dy))
-            # Sample without replacement when the stream has at least four images.
-            if len(self.items) >= 4:
-                peers = rng.choice(len(self.items) - 1, 3, replace=False)
-                peers += peers >= idx
-            else:
-                peers = rng.integers(len(self.items), size=3)
+            peers = self._mosaic_peers(idx, rng)
             tiles = [
                 self._tile(canvas, tile_idx, rng, (cx, cy, left, top))
                 for tile_idx, (left, top) in zip(

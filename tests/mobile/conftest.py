@@ -1,4 +1,4 @@
-"""합성 게시와 가짜 adb만 사용한다. 실제 subprocess는 이 시험 폴더에서 금지."""
+"""폰 측정 시험에 쓸 합성 게시물과 가짜 adb를 준비한다."""
 from __future__ import annotations
 
 import hashlib

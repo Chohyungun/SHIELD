@@ -1,4 +1,4 @@
-"""Hand-authored phase-1 contracts; no models, D bundle, Android or servers."""
+"""Check the hand-authored phase-1 contracts without models, knowledge bundles, Android or servers."""
 
 import copy
 import json

@@ -13,8 +13,7 @@ import org.nova508.ondevice.s1.json.JsonValue
 import java.math.BigInteger
 
 /**
- * 언어모델 06302aa `llm/s1_phone_contract.py`(채택 전)의 공용 규칙 이식: `integer` :81, `canonical_bytes` :97,
- * `_decimal` :240, `_closed`, `_uuid`, `_equal`. 수는 lexeme 그대로 두고 Double 을 거치지 않는다.
+ * `llm/s1_phone_contract.py`에서 옮긴 공용 계약 규칙. 수는 Double 변환 없이 원래 토큰을 보존한다.
  */
 object PhoneContract {
     val PIN_NAMES = listOf("bundle_pin", "class_map_pin", "generation_pin", "retrieval_pin", "fixture_pin")
@@ -45,7 +44,7 @@ object PhoneContract {
     /**
      * `canonical_bytes`: 정수 token 은 범위 확인 뒤 lexeme 그대로, 실수 token 은 lexeme 그대로, 키는 code point 순.
      * 정수 범위(`TYPE_MISMATCH`/canonical)를 먼저 보고, 엄격 UTF-8 인코딩 실패(외톨이 서로게이트)는 `INVALID_JSON`/canonical
-     * (Python 은 문자열을 다 만든 뒤 `.encode("utf-8")` 에서 실패한다, L 설계 §2.3).
+     * (Python도 문자열을 만든 뒤 `.encode("utf-8")`에서 실패한다).
      */
     fun canonicalBytes(v: JsonValue): ByteArray {
         checkIntegers(v)

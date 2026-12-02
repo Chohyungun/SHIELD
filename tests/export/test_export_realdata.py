@@ -1,7 +1,7 @@
-"""1102a: 실데이터 경로(fail-closed) · 프레임 규약(D19 — EXIF 적용 프레임, 검증 규칙) · 체크포인트 적재 · train 보정.
+"""데이터 접근 검사, EXIF 좌표, 체크포인트 로드, train 보정.
 
-실데이터는 쓰지 않는다 — 모든 이미지는 tmp_path 에 만든 합성 JPEG 이다. 골든 프레임 시험만 로컬 설정
-(configs/local/realdata.yaml 의 golden) 이 있을 때 A 가 지정한 이미지 1장으로 돈다.
+일반 시험은 임시 폴더의 합성 JPEG를 쓴다. 골든 프레임은 데이터 담당자가 지정한 이미지
+1장이다. 경로가 승인되어 있고 `configs/local/realdata.yaml`의 `golden`에 기록된 경우에만 시험한다.
 """
 
 from __future__ import annotations
@@ -34,13 +34,13 @@ def _approval(tmp_path, root):
     return realdata.load_approval(cfg)
 
 
-# --- 프레임 규약 ---------------------------------------------------------------------------
+# 프레임 규약
 
 @pytest.mark.parametrize("orientation,shape", [(None, (20, 40, 3)), (1, (20, 40, 3)), (3, (20, 40, 3)),
                                                (6, (40, 20, 3)), (8, (40, 20, 3)),
                                                (0, (20, 40, 3)), (9, (20, 40, 3))])
 def test_read_label_frame_applies_exif_orientation_once(tmp_path, orientation, shape):
-    # D19: 라벨 프레임 = EXIF 적용 프레임. 5~8 은 가로 · 세로가 바뀌고, 1~8 밖은 항등(model_io v0.1 §2).
+    # 라벨 좌표는 EXIF 방향을 적용한 프레임 기준이다(model_io v0.1 §2).
     p = _jpeg(tmp_path / "a.jpg", 40, 20, orientation)
     rgb, orient = realdata.read_label_frame(p)
     assert rgb.shape == shape and rgb.dtype == np.uint8
@@ -67,8 +67,8 @@ def test_label_frame_coords_roundtrip_with_rotated_tag(tmp_path):
 
 
 def test_cv2_imread_and_label_frame_agree_on_exif_rotation(tmp_path):
-    # OpenCV(cv2.imread · imdecode, ultralytics patches.imread 포함) 는 Orientation 6 을 회전해 읽는다(02_C_report
-    # §13-3). D19 이후 export 도 EXIF 를 적용하므로 같은 크기를 읽는다. IGNORE_ORIENTATION 만 저장 프레임이다.
+    # OpenCV 기본 읽기와 export는 EXIF 방향 6을 적용한다.
+    # IMREAD_IGNORE_ORIENTATION을 지정하면 저장된 크기를 읽는다.
     import cv2
 
     p = _jpeg(tmp_path / "o6.jpg", 40, 20, orientation=6)
@@ -78,20 +78,21 @@ def test_cv2_imread_and_label_frame_agree_on_exif_rotation(tmp_path):
 
 
 def test_golden_frame_coords(tmp_path):
-    # D19 이후 golden 의 width · height · boxes_xywh 는 EXIF 적용 프레임 값으로 읽는다(A 확인 전 — 구현 규약 보고 미확인).
-    golden = realdata.golden_spec()  # A 지정 전이면 None
+    # 데이터 담당자가 정한 골든 프레임의 경로를 승인 설정과 대조한다.
+    # 골든의 width, height, boxes_xywh는 EXIF 방향을 적용한 프레임 기준이다.
+    golden = realdata.golden_spec()
     if golden is None:
         pytest.skip("데이터 모듈 골든 프레임 미지정(configs/local/realdata.yaml golden)")
     assert realdata.sha256_file(golden["path"]) == golden["sha256"]
     rgb, orient = realdata.read_label_frame(golden["path"])
     assert (rgb.shape[1], rgb.shape[0]) == (golden["width"], golden["height"])
-    assert orient in {5, 6, 7, 8}  # A 는 회전 표지가 있는 이미지를 고른다(검증 규칙 3)
+    assert orient in {5, 6, 7, 8}
     for box in golden["boxes_xywh"]:
         assert realdata.roundtrip_box(box, golden["width"], golden["height"], 640, 640) == \
             pytest.approx(box, abs=1e-6)
 
 
-# --- fail-closed 경로 -----------------------------------------------------------------------
+# fail-closed 경로
 
 def test_missing_approval_file_rejected(tmp_path):
     with pytest.raises(realdata.RealDataNotApproved):
@@ -108,7 +109,7 @@ def test_path_outside_approved_root_rejected(tmp_path):
             realdata.require_approved(bad, appr)
 
 
-# --- train 보정 -----------------------------------------------------------------------------
+# train 보정
 
 def test_calibration_from_train_dir_is_deterministic(tmp_path):
     root = tmp_path / "yolo"
@@ -132,7 +133,7 @@ def test_calibration_rejects_non_train_dir(tmp_path, split):
         calib.from_image_dir(root / split / "images", n=1, seed=0, hw=(32, 32), approval=appr)
 
 
-# --- 체크포인트 적재 -------------------------------------------------------------------------
+# 체크포인트 적재
 
 @pytest.fixture(scope="module")
 def fake_ckpt(net_guard, tmp_path_factory):

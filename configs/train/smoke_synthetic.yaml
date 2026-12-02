@@ -1,4 +1,4 @@
-# 합성 smoke 전용(이 Mac). base.yaml 뒤에 합친다. 실데이터 · 성능 주장에 쓰지 않는다.
+# Mac 합성 시험용 설정이다. base.yaml 뒤에 합친다. 실데이터나 성능 평가에는 쓰지 않는다.
 experiment: SMOKE
 arm: pooled
 model:

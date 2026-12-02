@@ -1,4 +1,4 @@
-"""1028a: Drive 색인 기반 잔여 스크래치 후보 수집 — 실행은 Colab 에서만, Mac 은 합성 시험만.
+"""Drive 색인에서 아직 모으지 않은 스크래치 후보를 수집한다. 실데이터는 Colab에서만 처리한다.
 
 입력 계약은 docs/REPRODUCIBILITY.md.
 - 색인: 선별본 폴더의 `scratch-index-v1-{seq}-{segment,status}.zip` 체인(Collector). 체인 연속성 · 직전 status
@@ -93,7 +93,7 @@ def sample_id(row: dict) -> str:
     return "indexed-" + _sha(_enc(keys))[:32]
 
 
-# --------------------------------------------------------------------------- Drive 접근
+# Drive 접근
 
 
 class HttpDrive:
@@ -263,7 +263,7 @@ def _download_verified(drive, doc) -> bytes:
     return data
 
 
-# --------------------------------------------------------------------------- 색인
+# 색인
 
 
 def _zip_files(data: bytes, limit=16 * 1024**2) -> dict[str, bytes]:
@@ -318,7 +318,7 @@ def load_index(drive, folder_id, pin: dict) -> list[dict]:
     return rows
 
 
-# --------------------------------------------------------------------------- 기존 선별본
+# 기존 선별본
 
 
 @dataclass
@@ -366,7 +366,7 @@ def existing_selection(drive, folder_id) -> Existing:
     return out
 
 
-# --------------------------------------------------------------------------- 대상 계획
+# 대상 계획
 
 
 def _h(seed, s) -> str:
@@ -447,7 +447,7 @@ def load_plans(drive, folder_id) -> list[dict]:
     return out
 
 
-# --------------------------------------------------------------------------- 멤버 읽기 · 검증
+# ZIP 멤버 읽기와 검증
 
 
 def _decode_name(raw: bytes, flags: int) -> str:
@@ -540,7 +540,7 @@ class ZipLabelReader:
         self._open.clear()
 
 
-# --------------------------------------------------------------------------- 상태 · 재시작
+# 상태와 재시작
 
 
 def _new_state(plan) -> dict:
@@ -571,7 +571,7 @@ class Collector:
         self.after_upload = after_upload  # 시험용: part 업로드 직후 · 체크포인트 전 강제 중단
         self.sha = plan["plan_sha256"]
 
-    # ---- 원격 상태
+    # 원격 상태
     def _listing(self):
         docs = self.drive.list_folder(self.folder)
         listing = {d["name"]: d for d in docs}
@@ -736,7 +736,7 @@ class Collector:
                 "counts": {"saved": state["counts"]["saved"] + (part["count"] if part else 0),
                            "excluded": dict(sorted(counts.items()))}}
 
-    # ---- 수집
+    # 수집
     def _row(self, item, label_payload) -> dict:
         ratio = item["max_area_ratio"]
         size = "small" if ratio < 0.05 else "medium" if ratio < 0.15 else "large"
@@ -860,7 +860,7 @@ class Collector:
                 "drive_stats": dict(getattr(self.drive, "stats", {}))}
 
 
-# --------------------------------------------------------------------------- Colab 입구
+# Colab 입구
 
 
 def build_pool_rows(label_roots, pool_pin: dict, *, env=None, content_dir=None) -> list[dict]:

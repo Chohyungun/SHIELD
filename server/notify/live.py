@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 from server.config import ServerConfig
 from server.notify.discord_payload import LIMITS, embed_chars, encode
 
+BUNDLE_REPORT_PATH = r"/bundles/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/report"
+
 
 class LiveSendDisabled(RuntimeError):
     pass
@@ -32,7 +34,7 @@ class DiscordSender(Protocol):
 
 class BotDiscordSender:
     def send(self, payload: dict) -> DeliveryResult:
-        raise LiveSendDisabled("봇 어댑터는 별도 게이트 뒤 구현한다")
+        raise LiveSendDisabled("이 서버에는 Discord 봇 전송 구현이 없습니다. 전송이 필요하면 지원되는 웹훅 설정을 확인하세요.")
 
 
 def retry_after_seconds(value: str | None, now: datetime | None = None) -> float | None:
@@ -67,7 +69,11 @@ def safe_payload(payload: dict, base_url: str) -> bool:
             return False
         if len(e.get("title", "")) > LIMITS["title"]:
             return False
-        if not e.get("url", "").startswith(base_url.rstrip("/") + "/events/"):
+        parsed_base = base_url.rstrip("/")
+        target = e.get("url", "")
+        if not (target.startswith(parsed_base + "/events/")
+                or target.startswith(parsed_base + "/")
+                and re.fullmatch(BUNDLE_REPORT_PATH, target[len(parsed_base):])):
             return False
         if set(e.get("footer", {})) - {"text"}:
             return False
@@ -86,7 +92,8 @@ def safe_payload(payload: dict, base_url: str) -> bool:
             if not url.startswith(base_url.rstrip("/") + "/"):
                 return False
             path = url[len(base_url.rstrip("/")):]
-            if not re.fullmatch(r"/(?:events/[A-Za-z0-9_-]+(?:/report)?|reports/[0-9]+/history)", path):
+            if not re.fullmatch(r"/(?:events/[A-Za-z0-9_-]+(?:/report)?|reports/[0-9]+/history)", path) \
+                    and not re.fullmatch(BUNDLE_REPORT_PATH, path):
                 return False
         return True
     except (KeyError, TypeError, AttributeError):

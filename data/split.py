@@ -1,11 +1,11 @@
-"""누수 차단 분할 — 구현 규약 (2판: A1 동결 holdout · A3 승인 상태 · A4 하한 투영).
+"""데이터 누수를 막는 분할과 공통 holdout 고정.
 
-순서: 후보 묶음(union-find) → 공통 보류(holdout) → 3 사일로(IID · Non-IID, holdout 공통) →
-사일로 안 train/val/test. 묶음은 쪼개지 않는다. 묶음은 격리 이미지까지 포함한 전체 이미지로
-만든다(격리 이미지를 거친 연결도 끊지 않는다). 배정은 격리되지 않은 이미지만 받는다.
+격리 이미지를 거친 연결도 살리도록 전체 이미지에서 union-find로 묶음을 만든다.
+공통 holdout을 고정한 뒤 IID와 Non-IID 각각 3개 사일로에 배정하고, 사일로 안에서
+train, val, test를 나눈다. 묶음을 유지하되 격리 이미지는 배정하지 않는다.
 
-결정성: 묶음 id 는 구성원 image_key 로 정해지고, 처리 순서는 묶음 id 정렬 + split_seed 에서
-나온 고정 난수 흐름으로만 정한다. 입력 순서 · 시각과 무관하다.
+묶음 ID는 구성원의 `image_key`로 정한다. 묶음 ID와 `split_seed`로 처리 순서를
+고정하므로 입력 순서와 실행 시각에 영향을 받지 않는다.
 """
 
 from __future__ import annotations
@@ -50,9 +50,10 @@ class SplitConfig:
     noniid_floor: float = 0.05
     weights: dict = field(default_factory=lambda: {"total": 1.0, "class": 1.0, "origin": 0.5,
                                                    "part": 0.25})
+    # R2는 촬영 연쇄, R4는 동일 폴리곤 서명이다. 규칙 이름은 분할 기록에도 남는다.
     group_rules: tuple[str, ...] = ("R2", "R4")
     r2_gap_minutes: float = 30
-    r2_day_bounded: bool = False  # 참이면 R2 연쇄를 촬영일 경계에서 끊는다(촬영일 + 부위 + 연속 시각)
+    r2_day_bounded: bool = False  # 켜면 촬영일이 바뀌는 곳에서 촬영 연쇄를 끊는다.
     max_group_frac: float = 0.02
     min_groups_full: int = 10
     approvals: dict = field(default_factory=dict)
@@ -100,7 +101,7 @@ def key_set_digest(keys) -> str:
     return hashlib.sha256("".join(f"{k}\n" for k in sorted(keys)).encode("utf-8")).hexdigest()
 
 
-# --------------------------------------------------------------------------- 묶음
+# 묶음
 
 
 class _UnionFind:
@@ -173,7 +174,7 @@ def build_links(nodes: dict[str, _Node], cfg: SplitConfig, relations) -> tuple[l
     return sorted(set(links)), unknown
 
 
-# --------------------------------------------------------------------------- 결과
+# 결과
 
 
 @dataclass
@@ -237,7 +238,7 @@ class _Splitter:
         self.relations_in = list(relations)
         self.codes: dict[str, str] = {}  # code → approval | fatal
 
-    # ---- 입력 정리
+    # 입력 정리
     def collapse(self):
         by_key = defaultdict(list)
         for r in self.raw_images:
@@ -316,7 +317,7 @@ class _Splitter:
         self.live = sorted((g for g in self.groups.values() if g.assignable), key=lambda g: g.gid)
         self.total = sum((g.vec for g in self.live), np.zeros(dim))
 
-    # ---- 게이트(A3)
+    # 분할 전 검사
     def gate(self):
         cfg = self.cfg
         if any(DUP_REASON in why for why in self.reasons.values()):
@@ -359,7 +360,7 @@ class _Splitter:
             return (rare, -g.vec[0], rank[g.gid])
         return key
 
-    # ---- holdout
+    # holdout
     def holdout(self):
         cfg = self.cfg
         self.sparse_pool = {}
@@ -403,7 +404,7 @@ class _Splitter:
         if bad:
             self.codes["holdout_ratio_drift"] = "approval"
 
-    # ---- 사일로
+    # 사일로
     def silo_targets(self, scheme, pool_total):
         k = self.cfg.n_silos
         if scheme == "iid":
@@ -471,7 +472,7 @@ class _Splitter:
                 split_of[gid] = SPLITS[b]
         return silo_of, split_of, q
 
-    # ---- 전체
+    # 전체
     def run(self) -> SplitResult:
         self.collapse()
         self.make_groups()
@@ -515,7 +516,7 @@ class _Splitter:
                            self.links, assignments, report, independence,
                            self.meta(codes, independence), frozenset(self.exposed))
 
-    # ---- 산출 표
+    # 산출 표
     def rows(self) -> list[dict]:
         out = []
         for key, r in self.recs.items():
@@ -697,7 +698,7 @@ def build_split(images, config: SplitConfig, *, stage: str = "provisional", rela
                 frozen_holdout=None, exposed=(), audit_summary=None,
                 cmap: ClassMap | None = None, exposure_sources=()) -> SplitResult:
     """감사 이미지 표(ImageAudit 목록) → 분할. stage=final 이면 frozen_holdout(잠정 holdout
-    image_key 집합)과 exposed(노출 원장) 를 받아 A1 규칙으로 holdout 을 정한다."""
+    image_key 집합)과 exposed(설계에 이미 노출된 이미지)로 holdout을 정한다."""
     if stage not in ("provisional", "final"):
         raise ValueError(f"stage: {stage}")
     if stage == "final" and frozen_holdout is None:
@@ -708,11 +709,11 @@ def build_split(images, config: SplitConfig, *, stage: str = "provisional", rela
     return res
 
 
-# --------------------------------------------------------------------------- 검사
+# 검사
 
 
 def check_no_leakage(res: SplitResult) -> list[str]:
-    """누수 검사(§7.7). 위반 설명 목록 — 비어 있어야 통과."""
+    """학습과 평가에 함께 들어간 묶음을 검사한다. 위반 목록이 비어야 통과한다."""
     bad = []
     quarantined = {r["image_key"] for r in res.rows if r["quarantine"]}
     by_scheme = defaultdict(dict)
@@ -752,7 +753,7 @@ def check_exposure_isolation(res: SplitResult, exposed=None) -> list[str]:
 
 
 def check_holdout_independence(res: SplitResult, exposed) -> list[str]:
-    """holdout 이미지의 연결 성분(격리 이미지 포함)에 노출 이미지가 없어야 한다(A1)."""
+    """holdout의 연결 성분에는 격리 이미지를 거쳐 연결된 노출 이미지도 없어야 한다."""
     exposed = set(exposed)
     members = defaultdict(set)
     for key, gid in res.groups.items():
@@ -766,7 +767,7 @@ def check_holdout_independence(res: SplitResult, exposed) -> list[str]:
 
 
 def candidate_groups(images, config: SplitConfig, relations=(), cmap: ClassMap | None = None) -> dict:
-    """묶음 후보만 만들고 통계를 낸다(배정 없음) — 묶음 규칙을 고르기 전 비교용(A17)."""
+    """분할에 배정하기 전에 묶음 후보만 만들어 규칙별 통계를 낸다."""
     sp = _Splitter(images, config, cmap or load_class_map(), "provisional", relations, None, (),
                    None)
     sp.collapse()

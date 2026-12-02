@@ -1,10 +1,15 @@
-"""측정 미들웨어(순수 ASGI) — 수집 · 묶음 · blob 업로드 요청마다 request_metrics 1행.
+"""이벤트 수집, 묶음 동기화, blob 업로드의 ASGI 요청을 하나씩 측정한다.
 
-- body_bytes_in: 앱이 실제로 읽은 요청 본문 바이트(= 원장 logical_payload_bytes 와 같아야 한다).
-- header_bytes_in: 요청 헤더 '이름: 값\\r\\n' 길이 합(근사). 요청 줄 · TCP · TLS · 무선 오버헤드는 빠진다.
-- body_bytes_out: 응답 본문 바이트.
-- 단계 시각: 요청 시작부터 body_read · validated · committed · report_ready · notify_logged · 끝(ms).
-wire 바이트가 아니다(검증 항목). 측정 행 쓰기 실패는 요청 결과를 바꾸지 않는다.
+body_bytes_in은 앱이 읽은 요청 본문의 길이다. 본문을 읽은 수집 경로는
+같은 길이를 요청 기록의 logical_payload_bytes에도 남긴다.
+body_bytes_out은 응답 본문의 길이다. header_bytes_in은 각 헤더를
+'이름: 값\\r\\n'으로 보았을 때의 길이 합으로 근사하며, 요청 줄과 TCP,
+TLS, 무선 계층 오버헤드는 빠진다.
+
+본문 읽기(body_read), 검증(validated), 커밋(committed), 보고서 준비(report_ready),
+알림 기록(notify_logged), 요청 종료까지 걸린 시간을 시작점부터 밀리초로 잰다.
+본문 길이와 시각은 request_metrics에 저장한다. 측정 저장이 실패해도 원래
+요청의 결과를 반환한다.
 """
 
 from __future__ import annotations

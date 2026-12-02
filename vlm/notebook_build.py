@@ -1,11 +1,14 @@
-"""Build the support ZIP and the C4 read-only notebook; optionally publish create-only
-into the Drive desktop mount.
+"""Build a support ZIP and a read-only notebook to diagnose the saved collection.
+The publish option creates new files on the Drive desktop mount.
 
 Real Drive IDs and paths come only from the untracked ``configs/local/vlm.yaml`` (and the
-legacy 072b ``params.json`` it points to). Built artifacts go to an output directory
+archived restore's ``params.json`` it points to). Built artifacts go to an output directory
 outside the repository; nothing built here is committed.
 
-    python -m vlm.notebook_build --out <dir> [--publish V-YYYYMMDD]
+Saved output names use C4 for the read-only restore check and 072b for the
+archived restore. The scope-only retry needs the prior local restore report.
+
+    python -m vlm.notebook_build --out <dir> [--folder <name>] [--publish]
 """
 from __future__ import annotations
 
@@ -61,15 +64,15 @@ def _cell(source: str, kind: str = "code") -> dict:
 
 
 def c4_notebook(params: dict, support_name: str, support_sha: str, folder: str) -> dict:
-    # Python literal, not JSON: JSON true/false/null are NameErrors in a code cell (C4 r1 failure).
+    # The cell needs Python literals so booleans and None parse as Python.
     p = pprint.pformat(dict(sorted(params.items())), width=100, sort_dicts=True)
     ast.literal_eval(p)
     cells = [
-        _cell(f"""# V C4 · 072b 복원 읽기 전용 진단
+        _cell(f"""# 저장된 수집 원장 복원 검사
 
 **CPU 런타임 → 모두 실행 → Drive 연결 허용.** 키 입력 없음, 유료 호출 0, Drive 쓰기 0.
 
-- 이전 C4 노트북을 실행했던 런타임은 쓰지 마세요. **런타임 연결 해제 및 삭제 → 새 CPU 런타임**에서 실행합니다.
+- 이 복원 검사를 실행했던 런타임은 쓰지 마세요. **런타임 연결 해제 및 삭제 → 새 CPU 런타임**에서 실행합니다.
 
 - 기록은 Colab 로컬 `/content/V_c4_events.jsonl` · `/content/V_c4_report.json` 에만 남습니다(화면 연결이 끊겨도 보존).
 - 연결이 끊기면 **셀 4(다시 보기)만** 실행하세요. 셀 3 을 다시 실행하지 마세요.
@@ -137,14 +140,14 @@ print(''.join(_e.read_text().splitlines(keepends=True)[-15:]) if _e.exists() els
 
 
 def scratch_cell_r3(support_name: str, support_sha: str) -> str:
-    """Paste-in cell for the *same* runtime that ran C4 r2 (needs its PARAMS and _credentials).
+    """Retry the restore in the same Colab runtime using its PARAMS and _credentials.
     Loads the new support ZIP, drops the old ``vlm`` modules, and calls ``rerun_loaded``."""
-    return f"""# V C4 r3 스크래치 셀 — C4 r2 를 돌린 같은 런타임에서만. 키 0 · 결제 0 · Drive 쓰기 0.
+    return f"""# 복원 재실행 — 보관 원장 복원 검사를 시작했던 런타임에서만 실행합니다. 키 0 · 결제 0 · Drive 쓰기 0.
 # 복원 + 재집계 + 범위 시운전을 identity 인코딩으로 다시 돈다(약 25~30분). 결과: /content/V_c4r3_report.json
 import hashlib, io, json, sys, uuid, zipfile
 from pathlib import Path
-assert 'PARAMS' in globals() and '_credentials' in globals(), 'C4 r2 런타임이 아님 — 새 노트북(r3) 사용'
-assert not Path('/content/V_c4r3_report.json').exists(), '이미 r3 실행함 — 아래 다시 보기 줄만 실행'
+assert 'PARAMS' in globals() and '_credentials' in globals(), '복원 설정과 인증이 없습니다. 새 복원 검사 노트북에서 Drive 연결부터 시작하세요.'
+assert not Path('/content/V_c4r3_report.json').exists(), '복원 보고서가 이미 있습니다. 아래 다시 보기 줄로 결과를 확인하세요.'
 _S = {{'path': PARAMS['colab_vlm_dir'] + '/{support_name}', 'sha256': '{support_sha}'}}
 _b = Path(_S['path']).read_bytes()
 assert hashlib.sha256(_b).hexdigest() == _S['sha256'], '지원 코드 해시 불일치 — 중지'
@@ -172,22 +175,22 @@ print(V_c4.compact(V_report3))
 
 
 def scratch_cell_r4(support_name: str, support_sha: str) -> str:
-    """Same runtime as C4 r3: scope dry run only (no journal replay), r3 report as restore evidence."""
+    """Preview scope in the restore runtime using its local report, without replaying the ledger."""
     cell = scratch_cell_r3(support_name, support_sha)
-    cell = cell.replace("# V C4 r3 스크래치 셀 — C4 r2 를 돌린 같은 런타임에서만.",
-                        "# V C4 r4 스크래치 셀 — C4 r3 를 돌린 같은 런타임에서만(복원 없이 범위 시운전만).")
+    cell = cell.replace("# 복원 재실행 — 보관 원장 복원 검사를 시작했던 런타임에서만 실행합니다.",
+                        "# 복원을 재실행한 런타임에서 입력 범위 시운전만 실행합니다.")
     cell = cell.replace("# 복원 + 재집계 + 범위 시운전을 identity 인코딩으로 다시 돈다(약 25~30분). 결과: /content/V_c4r3_report.json",
                         "# 보호 데이터와 내용이 같은 우선 범위 행은 제외 · 기록(가드 완화 없음). 약 1~3분. 결과: /content/V_c4r4_report.json")
-    cell = cell.replace("assert not Path('/content/V_c4r3_report.json').exists(), '이미 r3 실행함 — 아래 다시 보기 줄만 실행'",
-                        "assert Path('/content/V_c4r3_report.json').exists(), 'r3 보고서 없음 — r3 런타임이 아님'\n"
-                        "assert not Path('/content/V_c4r4_report.json').exists(), '이미 r4 실행함 — 아래 다시 보기 줄만 실행'")
+    cell = cell.replace("assert not Path('/content/V_c4r3_report.json').exists(), '복원 보고서가 이미 있습니다. 아래 다시 보기 줄로 결과를 확인하세요.'",
+                        "assert Path('/content/V_c4r3_report.json').exists(), '복원 재실행 보고서가 없습니다. 복원을 재실행한 런타임을 사용하세요.'\n"
+                        "assert not Path('/content/V_c4r4_report.json').exists(), '범위 검사 보고서가 이미 있습니다. 아래 다시 보기 줄로 결과를 확인하세요.'")
     cell = cell.replace("('V3_' + uuid.uuid4().hex)", "('V4_' + uuid.uuid4().hex)")
     cell = cell.replace("V_report3 = V_c4.rerun_loaded(_session, PARAMS)\nprint(V_c4.compact(V_report3))",
                         "V_report4 = V_c4.run_scope_only(_session, PARAMS)\nprint(V_c4.compact(V_report4))")
     cell = cell.replace("/content/V_c4r3_events.jsonl", "/content/V_c4r4_events.jsonl")
     for marker in ("run_scope_only", "V_c4r4_report.json", "V4_", "범위 시운전만"):
         if marker not in cell:
-            raise RuntimeError("r4 scratch cell template drifted")
+            raise RuntimeError("The scope-only cell is missing a required template marker")
     return cell
 
 
@@ -216,15 +219,15 @@ PILOT_CAPS_LITERAL = ("{'select_calls': 20, 'diag_calls': 20, 'pilot_usd': '0.45
 
 
 def pilot_prep_cell(support_name: str, support_sha: str) -> str:
-    """Cell A (no key): same runtime as C4 r4. Full restore, scope, engine SHA, ledger dedup, lists."""
-    return f"""# V 파일럿 준비 셀 A — C4 r4 를 돌린 같은 런타임에서만. 키 0 · 결제 0 · Drive 쓰기 0.
+    """Build the pilot lists in the scope preview runtime before asking for a key."""
+    return f"""# 유료 검증 준비 — 복원과 입력 범위 검사를 마친 같은 런타임에서 실행합니다. 키 0 · 결제 0 · Drive 쓰기 0.
 # 복원(약 25분) + flaking 재고(약 6분) + 범위 + 엔진커버 647장 SHA + 원장 중복 제거 + 파일럿 목록. 약 45~60분.
 # 결과: /content/V_pilot_prep.json, 진행: /content/V_pilot_events.jsonl (60초마다 watchdog 줄)
 import hashlib, io, json, sys, uuid, zipfile
 from decimal import Decimal
 from pathlib import Path
-assert 'PARAMS' in globals() and '_credentials' in globals(), 'C4 런타임이 아님'
-assert json.loads(Path('/content/V_c4r4_report.json').read_text())['verdict']['ready_for_paid_run'] is True, 'r4 미통과'
+assert 'PARAMS' in globals() and '_credentials' in globals(), '복원 설정과 인증이 없습니다. 복원과 입력 범위 검사를 시작했던 런타임을 사용하세요.'
+assert json.loads(Path('/content/V_c4r4_report.json').read_text())['verdict']['ready_for_paid_run'] is True, '복원 검사 결과의 ready_for_paid_run이 true여야 합니다. 입력 범위 검사 결과를 확인하세요.'
 assert not Path('/content/V_pilot_report.json').exists(), '이미 유료 셀을 실행함 — 다시 준비하지 말 것'
 assert Path(PARAMS['colab_vlm_dir']).is_dir(), 'Drive 마운트 없음'
 {_support_loader(support_name, support_sha, 'VP_')}from vlm import pilot as V_pilot_mod
@@ -244,13 +247,13 @@ print(V_pilot.prepare())
 
 
 def pilot_paid_cell() -> str:
-    """Cell B (paid): only after the gate; the user types the key into getpass."""
-    return f"""# V 유료 파일럿 셀 B — 게이트 통과 뒤, 사용자가 직접 키 입력. 선별 20 + 진단 20, 상한 US$0.45.
+    """After preparation and approval, ask the user for the key with getpass and run the pilots."""
+    return f"""# 첫 유료 검증 — 준비 셀 완료 뒤 사용자가 외부 API로 보낼 이미지 범위, 선별·진단 각 20장과 상한 US$0.45를 승인하면 키를 직접 입력합니다.
 # 키는 getpass 로만 받고 파일 · 로그 · 출력에 남기지 않는다. 실패해도 자동 재시도 없음(이 셀을 다시 돌리지 말 것).
 import getpass, json, warnings
 from decimal import Decimal
 from pathlib import Path
-assert 'V_pilot' in globals() and V_pilot.prepared and V_pilot.dedup_done, '준비 셀 A 먼저'
+assert 'V_pilot' in globals() and V_pilot.prepared and V_pilot.dedup_done, '유료 검증 준비 셀에서 입력과 중복 원장 검사를 먼저 마치세요.'
 assert not V_pilot.ran and not Path('/content/V_pilot_report.json').exists(), '이미 실행함 — 자동 재시도 금지'
 assert V_pilot_mod.CAPS == {PILOT_CAPS_LITERAL}, '상한 변경 — 중지'
 assert 20 * V_pilot_mod.SELECT_RESERVE + 20 * V_pilot_mod.DIAG_RESERVE <= Decimal('0.45')
@@ -275,11 +278,11 @@ assert _s.get('pilot_spent_upper_usd') is None or Decimal(_s['pilot_spent_upper_
 
 
 def pilot_diag_cell() -> str:
-    """Cell D: read the failed cell-A object in memory only (no network, no key, no write)."""
-    return """# V 파일럿 진단 셀 D — 셀 A 가 실패한 같은 런타임에서. 메모리 객체 · 로컬 로그 읽기만(네트워크 0 · 키 0 · 쓰기 0).
+    """Inspect the failed preparation in memory (no network, no key, no write)."""
+    return """# 준비 실패 확인 — 준비가 멈춘 런타임의 메모리와 로컬 로그를 읽습니다(네트워크 0 · 키 0 · 쓰기 0).
 import json
 from collections import defaultdict
-assert 'V_pilot' in globals() and not V_pilot.prepared and not V_pilot.ran, '셀 A 실패 객체가 아님'
+assert 'V_pilot' in globals() and not V_pilot.prepared and not V_pilot.ran, '유료 검증 준비가 실패한 런타임에서 실행하세요.'
 _eng = [r for r in V_pilot.priority if r['source_kind'] == 'engine']
 print('priority', len(V_pilot.priority), 'engine', len(_eng), 'engine_hashed', sum(bool(r.get('image_sha256')) for r in _eng))
 _by = defaultdict(list)
@@ -297,19 +300,19 @@ for _line in open('/content/V_pilot_events.jsonl').read().splitlines()[-3:]:
 
 
 def pilot_resume_cell(support_name: str, support_sha: str) -> str:
-    """Cell A2 (no key): adopt the failed cell-A object's restore/postcheck/scope state, then finish."""
-    return f"""# V 파일럿 준비 셀 A2 — 셀 A 가 engine_sha 뒤에서 실패한 같은 런타임에서만. 키 0 · 결제 0 · Drive 쓰기 0.
-# 복원을 다시 돌지 않는다: 셀 A 객체의 복원 · 재집계 · 범위 결과를 대조 뒤 이어받고, 고정 모듈 · 072b 폴더 ·
+    """Reuse the verified restore and scope checks from the interrupted preparation."""
+    return f"""# 준비 이어서 실행 — 엔진 SHA-256 확인 뒤에 멈춘 런타임에서 실행합니다. 키 0 · 결제 0 · Drive 쓰기 0.
+# 앞선 준비의 복원·재집계·입력 범위 결과를 대조해 재사용하고, 고정 모듈·보관 원장 폴더·
 # 과거 원장 스냅샷 · 엔진 ZIP 메타를 다시 확인한 뒤 우선 범위 내부 중복 제외 → 원장 중복 제거 → 목록. 약 1~5분.
 # 결과: /content/V_pilot_prep_r2.json, 진행: /content/V_pilot_events.jsonl (60초마다 watchdog 줄)
 import hashlib, io, json, sys, uuid, zipfile
 from decimal import Decimal
 from pathlib import Path
-assert 'PARAMS' in globals() and '_credentials' in globals() and 'PILOT_PARAMS' in globals(), '셀 A 런타임이 아님'
-assert 'V_pilot' in globals() and not V_pilot.prepared and not V_pilot.ran, '셀 A 실패 객체가 아님'
-assert V_pilot.report['phases']['scope']['status'] == 'ok', '셀 A 의 범위 단계가 끝나지 않음 — 셀 A 새 런타임 필요'
+assert 'PARAMS' in globals() and '_credentials' in globals() and 'PILOT_PARAMS' in globals(), '준비 실패 당시의 런타임에서 실행하세요.'
+assert 'V_pilot' in globals() and not V_pilot.prepared and not V_pilot.ran, '유료 검증 준비가 실패한 런타임에서 실행하세요.'
+assert V_pilot.report['phases']['scope']['status'] == 'ok', '입력 범위 검사가 끝나지 않았습니다. 새 런타임에서 준비부터 실행하세요.'
 assert not Path('/content/V_pilot_report.json').exists(), '이미 유료 셀을 실행함'
-assert not Path('/content/V_pilot_prep_r2.json').exists(), '이미 A2 실행함 — 다시 보기 줄만'
+assert not Path('/content/V_pilot_prep_r2.json').exists(), '이어서 실행한 준비 보고서가 이미 있습니다. 아래 다시 보기 줄로 결과를 확인하세요.'
 {_support_loader(support_name, support_sha, 'VP2_')}from vlm import pilot as V_pilot_mod
 assert V_pilot_mod.__file__.startswith(str(_r)), '새 지원 코드가 로드되지 않음'
 assert V_pilot_mod.CAPS == {PILOT_CAPS_LITERAL}, '상한 변경 — 중지'
@@ -323,14 +326,13 @@ print(V_pilot.resume_prepare(_pilot_a))
 
 
 def pilot_truncation_cell(support_name: str, support_sha: str) -> str:
-    """Cell D3 (no key): output-truncation statistics of the restored 072 ledger, read-only.
-    D2 failed because the pinned journal only serves reads inside ``exclusive()`` on its own thread;
-    ``legacy_truncation_stats`` now enters that context on the cell's main thread."""
-    return f"""# V 진단 셀 D3 — 셀 B 가 멈춘 같은 런타임에서. 과거 072 원장의 출력 잘림 통계(읽기만). 키 0 · 결제 0 · 쓰기 0.
-# D2 실패(provider exclusive context) 수정판: 고정 journal 의 단독 컨텍스트 안에서 셀 주 스레드로만 읽는다.
+    """Summarize output truncation from the restored ledger without a key.
+    The ledger allows reads only inside ``exclusive()`` on the cell's main thread."""
+    return f"""# 출력 잘림 확인 — 첫 유료 검증이 멈춘 런타임에서 보관 원장을 읽습니다. 키 0 · 결제 0 · 쓰기 0.
+# 원장은 단독 읽기 컨텍스트 안에서 셀의 주 스레드로만 읽습니다.
 import hashlib, io, json, sys, uuid, zipfile
 from pathlib import Path
-assert 'V_pilot' in globals() and V_pilot.ran and V_pilot._key is None, '셀 B 를 돌린 런타임이 아님'
+assert 'V_pilot' in globals() and V_pilot.ran and V_pilot._key is None, '첫 유료 검증이 멈춘 런타임에서 실행하세요.'
 {_support_loader(support_name, support_sha, 'VD3_')}from vlm import pilot as V_pilot_mod2
 assert V_pilot_mod2.__file__.startswith(str(_r)), '새 지원 코드가 로드되지 않음'
 _stats = V_pilot_mod2.legacy_truncation_stats(V_pilot.runtime['visual_journal'],
@@ -340,15 +342,16 @@ print('legacy_truncation', json.dumps(_stats, ensure_ascii=False, sort_keys=True
 
 
 def pilot_continue_cell(support_name: str, support_sha: str) -> str:
-    """Cell B2 (paid): continue the stopped cell-B pilot in the same runtime."""
-    return f"""# V 유료 파일럿 이어 실행 셀 B2 — 게이트 통과 뒤 사용자가 직접 키 입력. 셀 B 가 선별 9번째(출력 잘림)에서 멈춘 같은 런타임에서만.
+    """Continue the selection pilot after it stops in the current runtime."""
+    return f"""# 선별 재개 — 첫 유료 검증이 9번째 선별의 출력 잘림에서 멈춘 런타임에서 실행합니다.
+# 사용자가 남은 이미지의 외부 API 전송과 기존 비용을 포함한 US$0.45 상한을 승인한 뒤 키를 직접 입력합니다.
 # 남은 선별 11 + 진단 20. 이미 호출한 9장은 다시 부르지 않음. 출력 잘림은 선별 20장 중 최대 3장까지 판정 없음으로 기록, 그 밖의 실패는 정지.
 import getpass, hashlib, io, json, sys, uuid, warnings, zipfile
 from decimal import Decimal
 from pathlib import Path
-assert 'V_pilot' in globals() and V_pilot.ran and V_pilot._key is None, '셀 B 를 돌린 런타임이 아님'
+assert 'V_pilot' in globals() and V_pilot.ran and V_pilot._key is None, '첫 유료 검증이 멈춘 런타임에서 실행하세요.'
 assert V_pilot.report['phases']['select_smoke']['status'] == 'error' and 'diag_pilot' not in V_pilot.report['phases']
-assert Path('/content/V_pilot_report.json').exists() and not Path('/content/V_pilot_report_r2.json').exists(), 'B2 이미 실행함'
+assert Path('/content/V_pilot_report.json').exists() and not Path('/content/V_pilot_report_r2.json').exists(), '첫 실행 기록이 없거나 선별 재개 결과가 이미 있습니다.'
 _s0 = V_pilot.report['pilot_summary']
 assert _s0['paid_calls'] == 9 and _s0['select_calls'] == 9 and _s0['diag_calls'] == 0 and _s0['pending_reservations'] == 0
 {_support_loader(support_name, support_sha, 'VB2_')}from vlm import pilot as V_pilot_mod2
@@ -377,16 +380,17 @@ assert _s.get('pilot_spent_upper_usd') is None or Decimal(_s['pilot_spent_upper_
 
 
 def pilot_diag_only_cell(support_name: str, support_sha: str) -> str:
-    """Cell B3 (paid): selection closed at 16 calls (decision 1109 09:33); diagnostic 20 only."""
-    return f"""# V 유료 진단 전용 셀 B3 — 게이트 통과 뒤 사용자가 직접 키 입력. 셀 B2 r2 가 선별 16번째(불확실)에서 멈춘 같은 런타임에서만.
+    """Close selection after 16 calls and run only the 20-image diagnostic pilot."""
+    return f"""# 진단만 실행 — 선별 재개가 16번째 호출의 결과 불확실로 멈춘 런타임에서 실행합니다.
+# 사용자가 진단 이미지의 외부 API 전송과 기존 비용을 포함한 US$0.45 상한을 승인한 뒤 키를 직접 입력합니다.
 # 선별 시험은 16회로 종결(남은 4장 호출 0, 종결 기록을 선별 원장 폴더에 새 파일로 남김) → 진단 20 만 실행.
 # 진단 정지: 불확실 · 예약 초과 · 모델 변경 · 사용량 상한 초과. validation_failed · incomplete(출력 잘림) 는 기록 후 계속.
 import getpass, hashlib, io, json, sys, uuid, warnings, zipfile
 from decimal import Decimal
 from pathlib import Path
-assert 'V_pilot2' in globals() and V_pilot2.ran and V_pilot2._key is None, '셀 B2 r2 를 돌린 런타임이 아님'
+assert 'V_pilot2' in globals() and V_pilot2.ran and V_pilot2._key is None, '선별 재개가 멈춘 런타임에서 실행하세요.'
 assert V_pilot2.report['phases']['select_smoke']['status'] == 'error' and 'diag_pilot' not in V_pilot2.report['phases']
-assert Path('/content/V_pilot_report_r2.json').exists() and not Path('/content/V_pilot_report_r3.json').exists(), 'B3 이미 실행함'
+assert Path('/content/V_pilot_report_r2.json').exists() and not Path('/content/V_pilot_report_r3.json').exists(), '선별 재개 기록이 없거나 진단 결과가 이미 있습니다.'
 _s0 = V_pilot2.report['pilot_summary']
 assert _s0['paid_calls'] == 16 and _s0['select_calls'] == 16 and _s0['diag_calls'] == 0 and _s0['pending_reservations'] == 0
 assert _s0['select_status'] == {{'judged': 14, 'incomplete_no_retry': 1, 'uncertain_no_retry': 1}}
@@ -451,19 +455,20 @@ B4_EXPECTED_LITERAL = ("{'lists_sha256_prefix': '10802ec13c8f09b5', 'old_snapsho
 
 
 def b4_notebook(params: dict, support_name: str, support_sha: str, folder: str) -> dict:
-    """검증 규칙: new CPU runtime. Prepare again (no key), rebuild the ledger state from Drive only,
-    refresh the price/model evidence, then the 20-image diagnostic pilot (user key via getpass)."""
+    """Prepare in a fresh CPU runtime and rebuild the state from the Drive ledger.
+    Check current pricing and model details before running the 20-image diagnostic pilot."""
     p = pprint.pformat(dict(sorted(params.items())), width=100, sort_dicts=True)
     ast.literal_eval(p)
     cells = [
-        _cell(f"""# V B4 · DeepSeek 진단 파일럿 재개 (검증 규칙)
+        _cell(f"""# 새 CPU 런타임에서 DeepSeek 진단 재개
 
 **새 CPU 런타임**에서 셀 1 → 2 → 3 순서로 실행합니다. E01 런타임 · 탭은 쓰지 않습니다.
 
 - 셀 3(준비, 키 0 · 결제 0 · Drive 쓰기 0): 고정 코드 · 과거 원장 복원 · 범위 · 엔진 SHA · 목록을 다시 만들고(약 45~60분),
-  Drive 원장(`072d-select` 33건 · `072c-diag` 1건)만으로 상태를 되살려 1109 기록값과 대조합니다. 공식 가격 페이지도 키 없이 확인합니다.
-- 셀 4(유료, **게이트 뒤**): 사용자가 키를 직접 입력 → `/models` 확인으로 근거 갱신 → 선별 종결 · 정책 갱신 기록(원장 새 파일)
-  → 진단 20(05 §3 정지 규칙, 자동 재시도 0) → 결과 표(Drive 새 파일 + 화면 출력).
+  Drive의 선별 원장(`072d-select` 33건)과 진단 원장(`072c-diag` 1건)에서 상태를 복원합니다. 복원한 호출 수·비용·지문을 `vlm/pilot.py`의 `B4_EXPECTED`와 대조하고 공식 가격 페이지를 키 없이 확인합니다. 복원 성공은 `recover: OK`로 표시됩니다.
+- 셀 4(유료): 셀 3의 원장 복원 결과를 확인합니다. 사용자가 진단 이미지 최대 20장의 외부 API 전송과 기존 파일럿 호출을 포함한 비용 상한 US$0.45를 승인한 뒤 키를 직접 입력합니다.
+  `/models`로 모델을 확인하고 선별 종료와 갱신된 정책을 새 원장 파일에 기록한 뒤 진단을 실행합니다.
+  `vlm/pilot.py`의 `_diag_pilot`은 예약할 비용이 부족하거나 호출 결과가 불확실하거나 예약·모델·사용량 제한을 어기면 멈춥니다. 출력이 잘리거나 응답 형식 검증에 실패하면 결과를 기록하고 이어갑니다. 자동 재시도는 없습니다. 결과 표는 Drive의 새 파일과 화면에서 확인합니다.
 - 연결이 끊기면 **셀 5(다시 보기)만** 실행하세요. 셀 3 · 4 를 다시 실행하지 마세요.
 - 지원 코드: `{folder}/{support_name}` (sha256 `{support_sha}`)
 """, "markdown"),
@@ -520,9 +525,9 @@ V_b4 = V_pilot_mod.PilotRun(_pilot_session, PILOT_PARAMS, prep_name='V_pilot_pre
 print(V_b4.prepare())
 print(V_b4.recover_ledger())
 """),
-        _cell(f"""# 4. 유료 — 게이트 통과 뒤에만. 사용자가 키를 직접 입력(저장 · 출력하지 않음, 실행 뒤 지움).
+        _cell(f"""# 4. 유료 — 원장 복원 완료, 이미지 전송과 비용에 대한 사용자 승인을 확인합니다. 키는 직접 입력하고 실행 뒤 지웁니다.
 import getpass, warnings
-assert globals().get('V_b4') is not None and V_b4.prepared and getattr(V_b4, 'recovered', False), '셀 3 미완료'
+assert globals().get('V_b4') is not None and V_b4.prepared and getattr(V_b4, 'recovered', False), '셀 3에서 준비와 원장 복원을 마친 뒤 실행하세요.'
 assert not V_b4.ran and not Path('/content/V_pilot_report_b4.json').exists(), '이미 실행함 — 다시 돌리지 말 것'
 assert V_pilot_mod.CAPS == {PILOT_CAPS_LITERAL}, '상한 변경 — 중지'
 _rec = V_b4.report['ledger_recovered']
@@ -639,12 +644,12 @@ def main(argv=None):
     parser.add_argument("--folder", default="V-20261108")
     parser.add_argument("--suffix", default="", help="new file name suffix, e.g. _r2 (never overwrite)")
     parser.add_argument("--publish", action="store_true", help="create-only copy into the Drive desktop mount")
-    parser.add_argument("--scratch-only", action="store_true", help="publish support ZIP + scratch cell only")
-    parser.add_argument("--pilot", action="store_true", help="build/publish support ZIP + pilot cells A/B only")
-    parser.add_argument("--pilot-resume", action="store_true", help="support ZIP + diagnostic D + resume A2 cells")
-    parser.add_argument("--pilot-continue", action="store_true", help="support ZIP + truncation D3 + continue B2 r2 cells")
-    parser.add_argument("--pilot-diag-only", action="store_true", help="support ZIP + diagnostic-only B3 cell")
-    parser.add_argument("--b4", action="store_true", help="support ZIP + B4 notebook (new runtime, 검증 규칙)")
+    parser.add_argument("--scratch-only", action="store_true", help="Build the support ZIP and restore retry cell")
+    parser.add_argument("--pilot", action="store_true", help="Build the read-only preparation and first paid validation cells")
+    parser.add_argument("--pilot-resume", action="store_true", help="Build cells to inspect a preparation failure and resume after the engine digest check")
+    parser.add_argument("--pilot-continue", action="store_true", help="Build the truncation check and selection continuation cells")
+    parser.add_argument("--pilot-diag-only", action="store_true", help="Build the cell that closes selection after 16 calls and runs diagnostics only")
+    parser.add_argument("--b4", action="store_true", help="Build the notebook that restores the ledger in a fresh CPU runtime before paid diagnostic calls")
     args = parser.parse_args(argv)
     if args.b4:
         result = build_b4(args.out, args.folder)

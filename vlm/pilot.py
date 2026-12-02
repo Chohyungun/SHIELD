@@ -1,22 +1,18 @@
-"""V pilot: suitability smoke 20 (072d) + diagnostic label pilot 20 (072c), one Colab runtime.
+"""Run the 20-image suitability and 20-image diagnostic pilots in one Colab runtime.
 
-Two scratch cells, two phases.
+``PilotRun.prepare()`` checks the pinned code, restores the earlier run, checks the
+protected set and recorded duplicate, then hashes allowed ZIP members to build
+the pilot lists. It needs no key and makes no paid calls or Drive writes.
 
-* ``PilotRun.prepare()`` — no key, no paid call, no Drive write. Pinned code (hash-checked,
-  reused from this runtime when already imported) → 072b folder check → full restore and
-  baseline → recount and prior reservations → scope (protected set and the one recorded
-  content-duplicate exclusion asserted unchanged) → SHA of every priority engine image (read
-  from its allowed ZIP member only) → ledger de-duplication counts → fixed pilot lists.
-* ``PilotRun.run_pilot(key)`` — only after the gate and the user's getpass. Fresh price and
-  model evidence → old-ledger snapshot recheck → two new folders on the Drive mount → per
-  image: reservation (new file, read back) → one call → result (new file). Hard caps:
-  20 + 20 calls and US$0.45 pilot spend above the legacy upper bound (combined stop US$45,
-  ceiling US$50). No automatic paid retry.
+After approval and key entry, ``PilotRun.run_pilot(key)`` checks current pricing and
+model details and rechecks the earlier ledger. It writes and reads back the
+reservation before each call, then records the result. It makes no paid retries.
+The cap is 20 calls per pilot and US$0.45 for the pilots. The combined stop is
+US$45 and the ceiling is US$50.
 
-Drive writes go through the Colab Drive mount with O_CREAT|O_EXCL plus SHA readback (gate D5):
-no Drive API write, no rclone, no overwrite/rename/delete code path. The key lives only in
-``self._key`` during ``run_pilot`` and is dropped in ``finally``; it never enters a document,
-event line, exception record or print.
+On the Colab Drive mount the pilot creates files with ``O_CREAT|O_EXCL`` and verifies
+their hashes after writing. It uses no Drive API writes or rclone. The key is held
+in memory for the run and cleared in ``finally``. Records and logs omit it.
 """
 from __future__ import annotations
 
@@ -54,7 +50,7 @@ from vlm.session import ReadOnlySession, RequestLog
 PRICE_URL = "https://api-docs.deepseek.com/quick_start/pricing/"
 MODELS_URL = "https://api.deepseek.com/models"
 MODEL = "deepseek-flash"
-RESPONSE_MODELS = ["deepseek-flash", "DeepSeek-V4.1-Flash-1017"]  # same list as 072b
+RESPONSE_MODELS = ["deepseek-flash", "DeepSeek-V4.1-Flash-1017"]
 SELECT_RESERVE = Decimal("0.0098304")   # (8192 x 0.30 + 6144 x 1.20) / 1M
 DIAG_RESERVE = Decimal("0.0122880")     # (8192 x 0.30 + 8192 x 1.20) / 1M
 CAPS = {"select_calls": 20, "diag_calls": 20, "pilot_usd": "0.45", "combined_stop_usd": "45", "ceiling_usd": "50"}
@@ -63,12 +59,12 @@ EXPECTED_EXCLUDED = {"protected_group": 1159, "protected_key": 597, "protected_c
 EXPECTED_CONTENT_EXCLUSION = {"302_12_SYN-content-overlap.jpg":
                               ["302_19_SYN-protected-overlap.jpg"]}
 MAX_IMAGE = 32 * 1024**2
-# Fixed before the B2 results (gate 1109 08:36): within the 20-image selection smoke, at most this many
-# outputs may end truncated at the pinned 6,144 cap (finish=length, cost known, no judgment, no re-call).
-# Any other non-judged selection result still stops the run.
+# In the 20-image selection pilot, allow at most three known-cost truncations
+# at the 6,144-token cap, with no judgment or retry. Any other result without
+# a judgment stops the run immediately.
 MAX_SELECT_TRUNCATED = 3
-# B4 (검증 규칙): a new runtime rebuilds the state from the Drive ledger only. Values fixed from the
-# 1109 transcripts (cell A2 lists, B2 r2 stop) before any B4 run; any difference stops before a key.
+# A fresh runtime rebuilds the state from the Drive ledger and checks
+# these recorded values before it accepts a key.
 B4_FOLDERS = {"select": "reference-selection-run", "diag": "reference-diagnostic-run"}
 B4_EXPECTED = {"lists_sha256_prefix": "10802ec13c8f09b5", "old_snapshot_sha256_prefix": "ee7efdc3ad1a9ba1",
                "legacy_upper_usd": "12.0885831", "select_events": 33, "select_reserved": 16,
@@ -95,15 +91,14 @@ def _quantiles(values):
 
 
 def legacy_truncation_stats(journal, proof_payload: bytes, legacy_cap: int = 16384) -> dict:
-    """Read-only metadata summary of the restored 072 ledger: output truncation by output cap (call on the
+    """Summarize output truncation by token cap from the restored ledger (call on the
     cell's main thread; the journal refuses other threads).
 
     Batch results take their policy from the reservation they name; single results from their intent;
     the legacy visual100 proof rows were run at ``legacy_cap``. Truncated = error_category
     ``output_truncated`` or finish_reason ``length``."""
-    # The pinned DriveApiJournal only serves names()/read() inside ``exclusive()`` on the thread that
-    # entered it (D2 failure 1109 08:45). exclusive() re-lists the folder and checks the owner record;
-    # its session is the read-only session, so any write attempt would raise PermissionError.
+    # The journal serves names() and read() on the thread holding its exclusive context.
+    # It checks the folder and owner using a read-only session.
     with journal.exclusive():
         docs = {name: json.loads(journal.read(name))
                 for prefix in ("plan-", "intent-", "result-", "checkpoint-") for name in journal.names(prefix)}
@@ -111,16 +106,23 @@ def legacy_truncation_stats(journal, proof_payload: bytes, legacy_cap: int = 163
     groups, unknown = {}, Counter()
 
     def add(cap, defect, outcome):
-        g = groups.setdefault(f"{cap}:{defect}", {"status": Counter(), "truncated": 0, "judged_completion": [],
-                                                  "truncated_completion": []})
-        g["status"][outcome.get("status", "missing")] += 1
-        usage = outcome.get("usage") or {}
-        if outcome.get("error_category") == "output_truncated" or outcome.get("finish_reason") == "length":
-            g["truncated"] += 1
-            if isinstance(usage.get("completion_tokens"), int):
-                g["truncated_completion"].append(usage["completion_tokens"])
-        elif outcome.get("status") == "judged" and isinstance(usage.get("completion_tokens"), int):
-            g["judged_completion"].append(usage["completion_tokens"])
+        group = groups.setdefault(
+            f"{cap}:{defect}",
+            {"status": Counter(), "truncated": 0, "judged_completion": [], "truncated_completion": []},
+        )
+        status = outcome.get("status", "missing")
+        group["status"][status] += 1
+        truncated = (
+            outcome.get("error_category") == "output_truncated"
+            or outcome.get("finish_reason") == "length"
+        )
+        if truncated:
+            group["truncated"] += 1
+        if truncated or status == "judged":
+            completion = (outcome.get("usage") or {}).get("completion_tokens")
+            if isinstance(completion, int):
+                field = "truncated_completion" if truncated else "judged_completion"
+                group[field].append(completion)
 
     for name, doc in sorted(docs.items()):
         if not name.startswith("result-") or not isinstance(doc, dict):
@@ -175,8 +177,8 @@ def bounded(response, maximum: int) -> bytes:
 def priority_internal_duplicates(priority):
     """Same content (SHA) twice inside the priority scope: keep one, exclude and record the rest.
 
-    Keeper order is fixed before looking at results: train before val, collected before engine,
-    then image key. Protected data is not involved here (it was excluded by the scope gate)."""
+    Keep train before val, collected before engine, then the first image key.
+    The scope check has already excluded protected images."""
     order = sorted(priority, key=lambda r: (r["split"] != "train", r["source_kind"] != "collected",
                                             norm(r["image_key"])))
     keeper, drop, excluded = {}, set(), []
@@ -261,7 +263,7 @@ class PilotRun:
         self.report = {"schema": "nova508-vlm-pilot-v1", "started": _now(), "phases": {}, "caps": caps(),
                        "paid_calls": 0, "protected_images_opened": 0, "protected_images_sent": 0}
 
-    # ------------------------------------------------------------------ helpers
+    # Local reports
     def _status(self):
         s = self.requests.summary()
         out = {"select_calls": self.state["select_calls"], "diag_calls": self.state["diag_calls"],
@@ -302,7 +304,7 @@ class PilotRun:
         (self.workdir / name).write_bytes(body)
         return sha(body)
 
-    # ------------------------------------------------------------------ prepare (no key)
+    # Preparation without a key
     def prepare(self) -> str:
         check(not self.prepared, "Already prepared in this object")
         try:
@@ -314,7 +316,7 @@ class PilotRun:
     def resume_prepare(self, old) -> str:
         """Same runtime, after a prepare() that failed *after* restore/postcheck/scope succeeded:
         adopt that object's verified state (no second 22-minute restore), re-verify what is cheap
-        (pinned modules, 072b folder, old-ledger snapshot, engine ZIP metadata, scope summary,
+        (pinned modules, the archived recovery folder, old-ledger snapshot, engine ZIP metadata, scope summary,
         protected checks), then run the remaining phases. No key, no paid call, no Drive write."""
         check(not self.prepared and not old.prepared and not old.ran and old._key is None, "Resume state invalid")
         check(all(old.report["phases"].get(n, {}).get("status") == "ok"
@@ -569,7 +571,7 @@ class PilotRun:
         ]
         return "\n".join(lines)
 
-    # ------------------------------------------------------------------ paid pilot (key)
+    # Paid pilot
     def run_pilot(self, key: str, *, policy_fetcher=None) -> str:
         check(self.prepared and self.dedup_done, "prepare() must finish before any paid call")
         check(not self.ran, "Pilot already ran in this object; no automatic paid retry")
@@ -587,17 +589,21 @@ class PilotRun:
             self.report["pilot_sha256"] = self._save_local(self.report_name)
 
     def continue_pilot(self, old, key: str) -> str:
-        """B2: same runtime, after the cell-B object stopped inside the selection smoke. Adopts its
-        prepared lists, policies, folders and persisted ledger (re-read and replayed), then resumes:
-        remaining selection rows (already reserved rows are never called again) → diagnostic pilot.
-        Caps are cumulative over both objects (20 + 20 calls, US$0.45 above the legacy upper)."""
+        """Resume after the selection pilot stopped in the same runtime.
+
+        Reuse the prepared lists, policies and folders, and replay the persisted ledger.
+        Skip reserved rows, finish selection, then run diagnostics. The 20 + 20 calls
+        and US$0.45 above the earlier spending bound include both sessions.
+        """
         return self._resume_paid(old, key, select=True)
 
     def diag_only_pilot(self, old, key: str) -> str:
-        """B3 (decision 1109 09:33): the selection smoke is closed where the prior object stopped. The
-        remaining selection rows are never called; the closure is recorded (report + a create-only
-        ``closure-select-v1.json`` next to the selection ledger), then only the 20-image diagnostic pilot
-        runs. Same adoption checks and cumulative caps as B2."""
+        """Close selection at its stopping point and run the 20-image diagnostic pilot.
+
+        Record the closure in the report and in a new ``closure-select-v1.json``
+        next to the selection ledger. The remaining selection rows stay unused.
+        Apply the same ledger checks and cumulative caps as ``continue_pilot``.
+        """
         return self._resume_paid(old, key, select=False)
 
     def _resume_paid(self, old, key: str, *, select: bool) -> str:
@@ -770,7 +776,7 @@ class PilotRun:
         policy = self.policies["scratch"]
         for row in self.select_rows:
             if row["image_sha256"] in self.budget.chains["select"].state().reserved:
-                continue  # already called (B2 resume): never call the same image again
+                continue  # A reservation already exists for this image.
             check(self.state["select_calls"] < CAPS["select_calls"], "Selection call cap reached")
             check(row["image_sha256"] not in self.prior_reserved, "Prior reservation must not be called")
             original = self.load_original(row)
@@ -809,13 +815,14 @@ class PilotRun:
                 raise RuntimeError("Selection truncation limit exceeded")
             raise RuntimeError("Selection smoke result invalid; full reservation retained")
 
-    # ------------------------------------------------------------------ B4: new runtime, ledger-only state
+    # Recovery in a fresh runtime
     def recover_ledger(self, *, price_check=None) -> str:
-        """B4 preparation, after ``prepare()`` in a NEW runtime (no key, no paid call, no Drive write).
-        Rebuilds both chains from the persisted ``ledger-*`` files only (no prior object), replays them and
-        checks them against the freshly prepared lists and old-ledger snapshot and against the values
-        fixed from the 1109 transcripts; then checks the official price page (no key) so that a changed
-        price stops before the key is asked for."""
+        """After ``prepare()`` in a fresh runtime, replay both chains from the Drive ledger.
+
+        Compare the saved selection run with the prepared lists, earlier ledger snapshot
+        and fixed counts. Check pricing before asking for a key. This step makes no paid
+        calls and writes nothing to Drive.
+        """
         check(self.prepared and self.dedup_done and not self.ran and self.budget is None, "prepare() first, once")
         try:
             return self._with_watchdog(lambda: self._recover(price_check or self._price_page))
@@ -872,7 +879,7 @@ class PilotRun:
         self.out_select, self.out_diag = folders["select"], folders["diag"]
         self.old_policies = {"scratch": chains["select"].events[0]["policy"], "diag": chains["diag"].events[0]["policy"]}
         self.state.update(select_calls=len(sel.reserved), diag_calls=0)
-        self.report["paid_calls"] = len(sel.reserved)  # cumulative over cells B and B2 r2
+        self.report["paid_calls"] = len(sel.reserved)  # Includes reservations before and after the selection restart.
         self.report["folders"] = dict(B4_FOLDERS)
         self.report["ledger_recovered"] = {
             "select_events": len(chains["select"].events), "select_reserved": len(sel.reserved),
@@ -895,9 +902,12 @@ class PilotRun:
             f"  pilot worst case after diag 20: {worst} (<= {CAPS['pilot_usd']})"])
 
     def run_diag_b4(self, key: str, *, policy_fetcher=None) -> str:
-        """B4 paid: fresh evidence (price page + /models with the key, the 05 procedure), policy identity
-        check against the ledger baselines, selection closure + policy refresh appended to the chains
-        (new files), then the 20-image diagnostic pilot with the 05 §3 stop rules and the result table."""
+        """Run the 20-image diagnostic pilot after recovering the ledger in a fresh runtime.
+
+        Check current pricing and the model through ``/models``, then compare the policy
+        with the ledger. Record selection closure and the refreshed policy in new files.
+        Apply the diagnostic stop conditions and write the result table.
+        """
         check(getattr(self, "recovered", False) and not self.ran, "recover_ledger() first; paid run once")
         check(isinstance(key, str) and bool(key.strip()), "Empty provider key")
         self.ran = True

@@ -1,4 +1,4 @@
-"""blob(이미지 · ROI) 내용 주소 저장 — 해시 검증, origin fail-closed, 이벤트와의 순서."""
+"""해시로 저장하는 이미지와 ROI의 업로드 및 데이터 출처 검사."""
 
 from __future__ import annotations
 

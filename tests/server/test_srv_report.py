@@ -1,4 +1,4 @@
-"""보고서 v1 고정 템플릿 · 지식표 · 판 · 검토 상태 · 복구 스캐너(검증 항목)."""
+"""보고서 v1의 골든 출력과 지식표, 수정·검토 및 기동 복구 시험."""
 
 from __future__ import annotations
 
@@ -43,8 +43,6 @@ def _draft_for(event: dict, knowledge_path=None):
     facts = build_facts(norm, body_sha256=sha, tz_offset_min=offset, class_map=cmap, knowledge=kn)
     return generate(facts)
 
-
-# ---- 생성 · 골든 ---------------------------------------------------------------
 
 def test_created_event_gets_draft_report(client):
     ev = make_event(seed=70, policy="metadata", n_det=2).event
@@ -104,7 +102,7 @@ def test_knowledge_candidates_carry_source():
 
 
 def test_policy_changes_only_scope_and_image_check():
-    """검출이 같으면 관찰 · 원인 · 조치 절은 정책과 상관없이 같다(§4)."""
+    """검출이 같으면 전송 정책을 바꿔도 관찰, 원인, 조치 절이 같다."""
     base = _golden_cases()["defect_metadata"]
     full = copy.deepcopy(base)
     full["transfer"] = {"policy": "full", "uploads": [
@@ -134,8 +132,6 @@ def test_normal_report_says_not_a_defect_free_judgement():
     assert "결함이 없다는 판정이 아니다" in draft.sections["observations"]
 
 
-# ---- 지식표 fail-closed --------------------------------------------------------
-
 @pytest.mark.parametrize("missing", ["source", "reviewed_by", "reviewed_at", "scope"])
 def test_knowledge_without_required_field_refuses_startup(make_config, tmp_path, missing):
     entry = {"category_id": 9003, "kind": "cause", "text": "합성 원인",
@@ -147,8 +143,6 @@ def test_knowledge_without_required_field_refuses_startup(make_config, tmp_path,
     with pytest.raises(ConfigError):
         create_app(make_config(knowledge_path=p))
 
-
-# ---- 판 · 검토 -----------------------------------------------------------------
 
 def _post_and_report(client, seed=90, **kw):
     ev = make_event(seed=seed, policy="metadata", n_det=1, **kw).event
@@ -230,7 +224,7 @@ def test_review_state_machine(client):
     {"action": "approve", "reviewer": "", "note": "n", "revision": 1},
     {"action": "approve", "reviewer": "r", "note": "", "revision": 1},
     {"action": "delete", "reviewer": "r", "note": "n", "revision": 1},
-    {"action": "approve", "reviewer": "r", "note": "n"},  # 검토한 판 번호 없음(1024d I1)
+    {"action": "approve", "reviewer": "r", "note": "n"},  # 검토한 판 번호 없음
 ])
 def test_review_validation_422(client, payload):
     _, rep = _post_and_report(client, seed=94)
@@ -247,7 +241,7 @@ def test_report_write_api_needs_token(client):
 
 
 def test_review_of_unseen_revision_409(client):
-    """1024d I1: 1판을 보고 낸 승인은 그 사이 2판이 저장됐으면 409(새 판 있음)."""
+    """1판을 검토하는 사이 2판이 저장됐으면 승인 요청에 409를 반환한다."""
     _, rep = _post_and_report(client, seed=96)
     rid = rep["report_id"]
     assert _edit(client, rid, 1, {"actions": "다른 검토자가 새로 쓴 조치"}).status_code == 201
@@ -266,8 +260,6 @@ def test_report_404(client):
     assert client.get("/api/v1/events/00000000-0000-4000-8000-000000000000/report").status_code == 404
     assert client.get("/api/v1/reports/999/revisions").status_code == 404
 
-
-# ---- 실패 · 복구 (검증 항목) ----------------------------------------------------
 
 class SimulatedCrash(Exception):
     """커밋 뒤 · 보고서 생성 전 프로세스 종료를 흉내 낸다."""

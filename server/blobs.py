@@ -1,7 +1,7 @@
-"""이미지 · ROI blob 의 내용 주소 저장(구현 규약).
+"""이미지와 ROI 파일을 본문의 SHA-256으로 찾을 수 있게 저장한다.
 
-파일은 state_dir/blobs/<sha 앞 2자>/<sha> 에 원자적으로(임시 파일 → os.replace) 쓴다.
-경로는 검증한 64자 소문자 hex 로만 만든다.
+검증한 64자리 소문자 해시에서 앞 두 자리를 골라 state_dir/blobs 아래의
+디렉터리로 쓴다. 임시 파일에 저장을 마친 뒤 os.replace로 최종 경로에 놓는다.
 """
 
 from __future__ import annotations

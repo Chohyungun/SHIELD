@@ -11,9 +11,9 @@ import org.nova508.ondevice.s1.json.PyText
 import java.math.BigInteger
 
 /**
- * D `knowledge_v1_schema.py` 의 pydantic strict 모델(`extra="forbid", strict=True`)을 JSON 트리 검사로 옮긴다
- * (미니스펙 §3-3). 실패는 모두 `K_SCHEMA` 하나라 어느 필드가 먼저인지는 결과에 영향이 없다.
- * pydantic 2.14.1 동작(C 가 따로 확인): 정수 칸은 JSON 정수만(실수 · `1e0` · bool · 문자열 거부, `-0` 은 0),
+ * `knowledge_v1_schema.py`의 pydantic strict 모델(`extra="forbid", strict=True`)을 JSON 트리 검사로 옮겼다.
+ * 모든 필드 오류는 `K_SCHEMA`로 보고한다.
+ * pydantic 2.14.1과 같이 정수 칸은 JSON 정수만(실수 · `1e0` · bool · 문자열 거부, `-0` 은 0),
  * 문자열 칸은 JSON 문자열만, 길이는 code point, `Text` 의 `\S` 는 Unicode White_Space 가 아닌 글자 하나 이상,
  * 정규식 `^…$` 는 끝 줄바꿈을 받지 않음, `X | None` 은 키 필수(null 허용), 기본값이 있는 칸만 생략 가능,
  * `tuple[...]` 은 JSON 배열, `Field(min_length=1)` 은 null 이 아닐 때 항목 1개 이상.

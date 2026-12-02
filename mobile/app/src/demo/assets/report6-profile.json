@@ -1,0 +1,6 @@
+{
+  "model_id": "Qwen/Qwen3.5-2B",
+  "generation_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+  "runtime_revision": "171527522610996f5f0acf12334e185156ca8f44",
+  "contract_sha256": "c83b5c384a5829e4a29ca781b77354a4c8742680434430774674cb3ff4a87ec0"
+}

@@ -24,15 +24,15 @@ import org.nova508.ondevice.s1.json.JsonValue
 import org.nova508.ondevice.s1.stub.StubSet
 
 /**
- * C 서식 대체(fallback, 미니스펙 §9-4 · L 설계 §4 L6). 조건 넷:
- * 1. 서식 바이트는 L `template_bytes` 와 같은 `wire_statement` 구성(검출 핸들 전부 · 근거 없음 · 등록 한계)의 정규 직렬화다([StubSet.templateBytes]).
+ * 서식 대체의 네 가지 조건.
+ * 1. 서식 바이트는 `template_bytes`와 같은 `wire_statement` 구성(검출 핸들 전부 · 근거 없음 · 등록 한계)의 정규 직렬화다([StubSet.templateBytes]).
  * 2. 실패한 시도와 같은 request · 같은 조회 결과로 검증한다. 조회 전에 실패한 시도는 빈 조회 `{"items": []}` 로 검증하고 그 sha 를
  *    서식 VALIDATION 의 `retrieval_result_sha256` 에 남긴다.
  * 3. 서식 VALIDATION 은 실패한 시도의 ATTEMPT · 로컬 레코드에 넣지 않는다(레코드 불변). `storage_receipt_key`(= request_id)로 잇는
- *    C `fallback` 영수증에만 묶는다.
+ *    `fallback` 영수증에만 묶는다.
  * 4. 서식 성공은 `fallback_valid` 로만 센다. `first_output_valid` 는 바꾸지 않는다([Counts]).
- * 영수증 본문은 L `metrics` 가 받는 꼴 `{request_id, mode: "template", valid, validation_sha256}` 그대로다([checkReceipt]).
- * 서식 VALIDATION 의 키 집합은 시도 VALIDATION v2 와 같고, 서식에는 prompt 가 없어 `prompt_sha256` 은 null 이다(C 정의).
+ * 평가 도구가 읽는 영수증 본문은 `{request_id, mode: "template", valid, validation_sha256}` 그대로다([checkReceipt]).
+ * 서식 VALIDATION 의 키 집합은 시도 VALIDATION v2 와 같고, 서식에는 prompt 가 없어 `prompt_sha256` 은 null이다.
  */
 object TemplateFallback {
     const val MODE = "template"
@@ -155,7 +155,7 @@ object TemplateFallback {
         return Result(receipt, core.encoded(receipt), template, validation, retrievalBytes, draft, error)
     }
 
-    /** L `metrics`(statement_adapter.py:361-370)의 영수증 조건. 어긋나면 `TYPE_MISMATCH`("C 서식 검증 영수증 필요"). */
+    /** 평가 도구가 요구하는 영수증 조건. 어긋나면 `TYPE_MISMATCH`("C 서식 검증 영수증 필요"). */
     fun checkReceipt(attempt: JObj, receipt: JsonValue?) {
         val ok = (attempt["fallback_signal"] as? JStr)?.value == "template_requested" &&
             receipt is JObj && receipt.keys == RECEIPT_KEYS &&
@@ -166,7 +166,7 @@ object TemplateFallback {
         if (!ok) fail(LCode.TYPE_MISMATCH, "C template validation receipt required")
     }
 
-    /** L `metrics` 의 셈: 첫 출력 성공과 서식 성공을 따로 센다. */
+    /** 평가에서 첫 출력 성공과 서식 성공을 따로 센다. */
     data class Counts(val firstOutputValid: Int, val templateRequested: Int, val templateDone: Int, val fallbackValid: Int)
 
     fun counts(attempts: List<JObj>, receipts: Map<String, JObj>): Counts {

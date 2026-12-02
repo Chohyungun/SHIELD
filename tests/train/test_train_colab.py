@@ -206,7 +206,7 @@ def test_entry_dry_run_then_resume_on_fake_drive(tmp_path):
 
 @pytest.mark.resource_heavy
 def test_entry_fedavg_dry_run_on_fake_drive(tmp_path):
-    """FedAvg 경로(fl.simulate 하위 프로세스) round 1 dry-run — Ray 를 띄우므로 통합 게이트 전용."""
+    """Ray를 사용하는 fl.simulate 하위 프로세스가 FedAvg를 1라운드 실행하는지 확인한다."""
     commit = _head()
     drive = tmp_path / "drive/nova508_work"
     (drive / "code").mkdir(parents=True)

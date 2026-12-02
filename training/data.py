@@ -1,4 +1,4 @@
-"""A 서브셋 어댑터 · 데이터셋 · 증강 · 분할 격리(구현 규약 §2-1 · §2-4 · §2-6).
+"""학습 서브셋, 이미지 증강, 분할 격리.
 
 - 학습 대상 = scheme 일치 · 격리 아님 · task_det = 1. 정상(101)은 상자 없는 배경으로 포함.
 - test · holdout 은 allow_eval_assets=True(최종 평가 명령) 일 때만 연다.
@@ -161,7 +161,7 @@ def load_index(
 
 
 def _join_assignments(root: Path, rows: list[dict]) -> list[dict]:
-    """subset_images.csv 에 칸 열이 없으면 assignments.csv 를 붙인다(구현 규약 §12-2 Q-A)."""
+    """scheme, bucket, split 중 빠진 열이 있으면 assignments.csv를 image_key로 결합한다."""
     path = root / "assignments.csv"
     if not path.is_file():
         raise ValueError(
@@ -235,7 +235,7 @@ def decode_rgb(path: Path, width: int, height: int) -> np.ndarray:
 
     EXIF Orientation 을 적용한 뒤(ImageOps.exif_transpose) 크기가 라벨 (width, height) 와 다르면 즉시
     오류다. 라벨 상자는 이 프레임 좌표 그대로 쓴다(변환 없음). D14 #3 의 저장 프레임 규칙 · "EXIF 표지가
-    있는 결함 거부" 는 폐기했다(검증 규칙, 근거 검증 규칙-4: 스크래치 352/352 · 정상 1,258 장).
+    있는 결함 거부" 는 폐기했다(근거: 스크래치 352/352 · 정상 1,258장).
     """
     with Image.open(path) as im:
         orientation = im.getexif().get(EXIF_ORIENTATION)
@@ -300,7 +300,7 @@ class DetectionDataset(Dataset):
         xyxy = np.array(
             [[x, y, x + w, y + h] for _, x, y, w, h in it.boxes], dtype=np.float64
         ).reshape(-1, 4)
-        lb = letterbox_params(img.shape[1], img.shape[0], self.in_w, self.in_h)  # EXIF 적용 프레임 크기(= 라벨 크기)
+        lb = letterbox_params(img.shape[1], img.shape[0], self.in_w, self.in_h)  # EXIF 라벨 프레임
         if self.augment is None:
             img, xyxy = apply_letterbox(img, lb), boxes_to_input(xyxy, lb)
         else:
@@ -352,7 +352,9 @@ def collate(batch: list[dict]) -> dict:
 class EpochSampler(Sampler):
     """(seed, stream, epoch) 로 순열과 표본 시드를 정한다 — 워커 수와 무관하게 결정적."""
 
-    def __init__(self, n: int, seed: int, stream: str, epoch: int, shuffle: bool, *, include_epoch=False):
+    def __init__(
+        self, n: int, seed: int, stream: str, epoch: int, shuffle: bool, *, include_epoch=False
+    ):
         self.n = n
         self.epoch = epoch if include_epoch else None
         rng = np.random.default_rng(derive_seed(seed, stream, epoch))
@@ -378,13 +380,20 @@ def make_loader(
     shuffle: bool,
     num_workers: int = 0,
     include_epoch: bool = False,
+    prefetch_factor: int | None = None,
+    pin_memory: bool = False,
+    timeout: float = 0,
+    collate_fn=collate,
 ) -> DataLoader:
     sampler = EpochSampler(len(dataset), seed, stream, epoch, shuffle, include_epoch=include_epoch)
     return DataLoader(
         dataset,
         batch_size=batch_size,
         sampler=sampler,
-        collate_fn=collate,
+        collate_fn=collate_fn,
         num_workers=num_workers,
         drop_last=False,
+        prefetch_factor=prefetch_factor,
+        pin_memory=pin_memory,
+        timeout=timeout,
     )

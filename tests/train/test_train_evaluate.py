@@ -104,7 +104,7 @@ def test_false_positives_on_normal_images():
 
 
 def test_eval_assets_need_final_flag_once_and_are_logged(imported_subset, tmp_path):
-    """E01 도 최종 평가로는 연다(평가 계약 v1 §4) — final 필수 · 실행 · split 당 1회 · holdout 은 동결 sha 필수."""
+    """E01의 시험 입력은 최종 평가에서 실행과 분할마다 한 번만 연다. 보류셋에는 동결 목록의 SHA-256이 필요하다."""
     idx = load_index(imported_subset.root, "noniid")
     log = tmp_path / "eval_access_log.jsonl"
     kw = {
@@ -119,7 +119,7 @@ def test_eval_assets_need_final_flag_once_and_are_logged(imported_subset, tmp_pa
     with pytest.raises(EvalAssetDenied):
         open_eval_set(idx, "holdout", experiment="E01", final=True, **kw)  # 동결 목록 없음
     with pytest.raises(EvalAssetDenied):
-        open_eval_set(idx, "test", experiment="E01", final=True, **kw)  # 검증 규칙: test 도 동결 필수
+        open_eval_set(idx, "test", experiment="E01", final=True, **kw)  # test를 열기 전에 체크포인트를 동결한다.
     assert not log.exists()
     with pytest.raises(EvalAssetDenied, match="등록된 유일한 동결"):  # 원장에 freeze 없음
         open_eval_set(

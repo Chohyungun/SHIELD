@@ -69,6 +69,25 @@ class PostprocessParityTest {
         }
     }
 
+    @Test fun largerInputsMapFlakingBoxBackToCameraFrame() {
+        for ((side, anchors) in listOf(960 to 18900, 1280 to 33600)) {
+            val raw = FloatArray(6 * anchors)
+            val last = anchors - 1
+            for ((channel, value) in listOf(.5f, .5f, .25f, .125f, 0f, .9f).withIndex()) {
+                raw[channel * anchors + last] = value
+            }
+            val lb = Letterbox.of(1920, 1080, side, side)
+            assertEquals(side * 9 / 16, lb.newH)
+            val box = Postprocess.raw(raw, 2, anchors, .25, .7, 300, 1920, 1080, side, side, "normalized").single()
+            assertEquals(1, box.classIndex)
+            assertEquals(last, box.anchorIndex)
+            assertEquals(720.0, box.x, 1e-6)
+            assertEquals(420.0, box.y, 1e-6)
+            assertEquals(480.0, box.w, 1e-6)
+            assertEquals(240.0, box.h, 1e-6)
+        }
+    }
+
     @Test fun rejectsUnknownCoordinates() {
         assertThrows(IllegalArgumentException::class.java) {
             Postprocess.raw(floatArrayOf(32f, 32f, 8f, 8f, 0.9f), 1, 1, 0.25, 0.7, 10,

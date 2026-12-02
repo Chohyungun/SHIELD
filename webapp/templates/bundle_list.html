@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}촬영 묶음 보고서{% endblock %}
+{% block body_class %}report-workspace{% endblock %}
+{% block main %}
+<div class="report-content">
+  <div class="report-heading"><h1>촬영 묶음 보고서</h1></div>
+  {% if rows %}
+  <div class="table-wrap"><table class="report-data-table">
+    <thead><tr><th scope="col">보고서</th><th scope="col">접수 시각</th><th scope="col">검토 상태</th></tr></thead>
+    <tbody>{% for row in rows %}
+      <tr><td><a href="/bundles/{{ row.bundle_id }}/report">보고서 {{ row.report_id }}</a></td>
+        <td>{{ row.created_at | utc }}</td><td>{{ REPORT_STATUS_KO[row.status] }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>접수한 촬영 묶음이 없습니다.</p>{% endif %}
+</div>
+{% endblock %}

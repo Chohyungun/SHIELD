@@ -1,6 +1,6 @@
-"""Append-only reservation chains and the combined budget gate (D1 option A).
+"""Append-only reservations and their shared spending limit.
 
-One process, two chains (``select`` = 072d, ``diag`` = 072c), one lock. A reservation
+The suitability and diagnostic chains share a lock in each process. A reservation
 is persisted through the chain's ``writer`` *before* the caller may dispatch the paid
 call. The combined accounted upper bound is
 

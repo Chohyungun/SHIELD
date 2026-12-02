@@ -1,7 +1,7 @@
-"""dry-run 싱크 — outbox 의 pending 행을 JSONL 로그에 쓰고 logged 로 바꾼다. 네트워크 0.
+"""dry-run 알림을 로컬 JSONL 로그에 쓰고 DB 행을 logged로 바꾼다.
 
-로그 한 줄을 쓴 뒤 · 행을 logged 로 바꾸기 전에 죽으면 다음 drain 에서 같은 notif_id 줄이 한 번 더
-쓰일 수 있다(로그는 at-least-once). 읽는 쪽은 notif_id 로 중복을 걸러낸다.
+로그를 쓴 뒤 상태를 저장하기 전에 프로세스가 종료되면 같은 notif_id가
+다시 기록될 수 있다. 로그를 읽을 때 notif_id로 중복을 거른다.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ class DryRunSink:
         self.log_path = log_path
 
     def drain(self) -> int:
-        return self._drain_table(db.notifications) + self._drain_table(db.report_notifications)
+        return sum(self._drain_table(table) for table in (
+            db.notifications, db.report_notifications, db.bundle_notifications))
 
     def _drain_table(self, n) -> int:
         with self.engine.connect() as conn:
@@ -43,12 +44,17 @@ class DryRunSink:
                 for field in embed.get("fields", []):
                     if field["name"] == "검토 이력":
                         field["value"] = "[내부 링크 비공개]"
+            if n is db.bundle_notifications:
+                reference = {"kind": "bundle", "bundle_id": r.bundle_id, "rule_id": r.rule_id,
+                             "dedup_key": f"{r.bundle_id}:{r.rule_id}"}
+            elif n is db.notifications:
+                reference = {"kind": "event", "event_id": r.event_id, "rule_id": r.rule_id,
+                             "dedup_key": r.dedup_key}
+            else:
+                reference = {"kind": "report", "event_id": r.event_id,
+                             "rule_id": "report_reviewed", "dedup_key": str(r.review_action_id)}
             line = {
-                "notif_id": r.notif_id, "rule_id": (r.rule_id if n is db.notifications
-                                                    else "report_reviewed"),
-                "event_id": r.event_id,
-                "dedup_key": (r.dedup_key if n is db.notifications else str(r.review_action_id)),
-                "kind": "event" if n is db.notifications else "report",
+                "notif_id": r.notif_id, **reference,
                 "mode": "dry_run", "provisional": True,
                 "would_send_bytes": len(discord_payload.encode(payload)),
                 "payload": logged_payload, "created_at": r.created_at, "logged_at": db.utcnow_iso(),
@@ -57,6 +63,7 @@ class DryRunSink:
                 f.write(json.dumps(line, ensure_ascii=False, sort_keys=True) + "\n")
             with self.engine.begin() as conn:
                 conn.execute(update(n).where(n.c.notif_id == r.notif_id)
-                             .where(n.c.status == "pending").values(status="logged"))
+                             .where(n.c.status == "pending", n.c.delivery_mode == "dry_run")
+                             .values(status="logged"))
             done += 1
         return done

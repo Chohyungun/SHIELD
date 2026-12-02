@@ -124,7 +124,8 @@ def approval(path: Path, expected_sha: str, bundle: dict) -> dict:
             or doc["selection_sha256"] != SELECTION_SHA256
             or doc["complete_sha256"] != bundle["selection"]["identity"]["subset_complete_sha256"]):
         raise ValueError("phone approval scope/selection/subset mismatch")
-    parsed = load_approval(path)  # 9e24178은 알려진 다섯 필드만 읽고 추가 필드를 허용한다.
+    # 학습 로더가 공통 키 다섯 개를 이름으로 읽는다. 폰의 범위와 선택 해시는 위에서 대조한다.
+    parsed = load_approval(path)
     if parsed.subset_id != SUBSET_ID or parsed.complete_sha256 != doc["complete_sha256"]:
         raise ValueError("training approval differs from phone approval")
     return doc
@@ -233,7 +234,7 @@ def make_references(root: Path, items, bundle: dict, eval_cfg, runners: dict, *,
             raw = checked_raw(runners[precision].run(x)[0]).copy()
             if digest(x.tobytes()) != before:
                 raise ValueError("runner mutated the shared reference input")
-            # 단계 A evaluate의 TFLite 좌표 복원 및 deploy 경로를 그대로 사용한다.
+            # E01 변환 때의 val 평가와 같은 좌표 복원과 후처리를 쓴다.
             raw[:, :4] *= np.array([640, 640, 640, 640], np.float32)[None, :, None]
             boxes, scores, classes = postprocess_raw(torch.from_numpy(raw), PostCfg.deploy_mode(eval_cfg))[0]
             original, keep = to_original_boxes(boxes, lb)

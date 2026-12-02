@@ -1,11 +1,11 @@
-"""프레임 규약 대조(1102a, D19 로 갱신): 앱이 모델에 넣은 프레임 크기와 검출 좌표가 EXIF 적용 프레임 기준인지 본다.
+"""앱의 입력 크기와 COCO xywh 검출 좌표를 EXIF 적용 프레임 기준으로 확인한다.
 
-- 앱 쪽: 세션 frames.jsonl 의 src(w, h, ref) · dets(원본 픽셀 COCO xywh, score, class).
-- 참조 쪽: Mac 에서 같은 이미지를 export.realdata.read_label_frame(EXIF 적용) → 같은 TFLite → export.nms 로 후처리.
-- 기하 수정(검증 규칙) 전 앱 로그의 dets 는 공통 r 역변환 값이다. header 의 app.git_commit 으로 구별하고,
-  수정 전후 로그를 섞어 대조하지 않는다.
-- 판정: 크기가 EXIF 적용 프레임과 같고(한쪽만 회전했다면 w · h 가 뒤바뀐다), 점수 순 상위 검출끼리 IoU 가 기준 이상.
-  리사이즈 보간이 달라(앱 Bitmap 쌍선형 vs PIL) 점수 · 좌표가 조금 다를 수 있어 IoU 로 본다.
+같은 이미지와 TFLite 모델을 Mac에서 실행해 NMS 결과를 비교한다. 앱 Bitmap과 PIL의
+보간 차이로 좌표나 점수가 조금 달라질 수 있어 상위 검출의 IoU를 쓴다.
+앱 0.1.x의 dets는 EXIF 회전 전 저장 좌표를 기준으로 하고, letterbox를 되돌릴 때 두 축에 같은
+리사이즈 배율을 썼다. 0.2.0부터는 EXIF 적용 프레임과 축별 역변환이 기준이다. 비교 전에
+header.json의 app.version과 app.git_commit을 확인한다. 두 좌표계는 한 판정에 섞지 않는다.
+정사각형 프레임은 크기를 대조해도 좌표계가 다른지 알 수 없다.
 """
 
 from __future__ import annotations

@@ -58,7 +58,7 @@ class S1ReplayDetector private constructor(
             }
             require(frames.all { it.id.startsWith("SYN-") } && frames.map { it.id }.toSet().size == frames.size) { "replay frame ids" }
             val replay = S1ReplayDetector(Hex.sha256(raw), raw.size, size.getInt(0), size.getInt(1), post, frames)
-            // E 사건 생산 규칙으로 입력의 수치 · 맵 · hold를 검사한다. 기대 사건을 만드는 과정이 아니다.
+            // 사건 생성과 같은 규칙으로 합성 입력의 수치, 맵, hold를 검사한다.
             val session = EventAssembly.SessionFacts("synthetic", "SYN-site", "SYN-device", "SYN-replay", "file_replay",
                 "SYN-zone", "SYN-session", replay.modelRef(), post)
             for ((i, f) in frames.withIndex()) {

@@ -9,7 +9,7 @@ import org.nova508.ondevice.s1.json.JNull
 import org.nova508.ondevice.s1.json.JObj
 import org.nova508.ondevice.s1.json.JStr
 
-/** context 한 칸(L `{value, origin}`). 사람이 입력하지 않은 칸은 `value = null`, `origin = unknown`. */
+/** 요청 context의 `{value, origin}` 한 칸. 입력을 비워 두면 `value = null`, `origin = unknown`이다. */
 data class ContextCell(val value: String?, val origin: String) {
     companion object {
         val UNKNOWN = ContextCell(null, "unknown")
@@ -18,7 +18,7 @@ data class ContextCell(val value: String?, val origin: String) {
 }
 
 /**
- * 내부 요청 `nova508.phone_analysis.proposal.v1`(닫힌 12키) 생산 — 미니스펙 §6-1.
+ * 요청 `nova508.phone_analysis.proposal.v1`의 고정 키 12개를 채운다.
  * observations · hold 는 snapshot 바이트를 다시 읽어 token 그대로 옮긴다(수 lexeme 보존). 판정은 하지 않는다 —
  * 검사는 admission 의 [RequestCheck.request] 가 한다. context 는 6키 모두 쓴다(미입력은 unknown).
  */

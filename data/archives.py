@@ -1,4 +1,4 @@
-"""ZIP 파일 이름 규칙(configs/data/archives.yaml)과 기대 inventory."""
+"""configs/data/archives.yaml의 규칙으로 ZIP 이름을 읽고 누락된 파일을 찾는다."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def parse_archive_name(path_or_name: str, rules: ArchiveRules) -> ArchiveName:
 
 
 def expected_inventory(rules: ArchiveRules, kind: str) -> list[str]:
-    """kind(label | image) 의 기대 ZIP 이름 목록(NFC). 접두마다 양품 부위 + 결함 소분류."""
+    """라벨이나 이미지의 ZIP 이름을 접두어, 양품 부위, 결함 소분류로 조합한다."""
     names = []
     for prefix, meta in rules.prefixes.items():
         if meta["kind"] != kind:
@@ -98,7 +98,7 @@ def expected_inventory(rules: ArchiveRules, kind: str) -> list[str]:
 
 
 def inventory_diff(present: list[str], rules: ArchiveRules, kind: str):
-    """(missing, unexpected, unparsed) — 모두 NFC 이름의 정렬 목록."""
+    """누락, 예상 밖, 규칙으로 읽을 수 없는 이름을 NFC로 맞춰 각각 정렬한다."""
     parsed = [parse_archive_name(p, rules) for p in present]
     unparsed = sorted(a.name for a in parsed if not a.parsed)
     have = {a.name for a in parsed if a.parsed and a.kind == kind}

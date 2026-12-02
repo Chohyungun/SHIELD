@@ -21,6 +21,7 @@ object Postprocess {
     fun raw(
         out: FloatArray, nc: Int, anchors: Int, conf: Double, iou: Double, maxDet: Int,
         srcW: Int, srcH: Int, dstW: Int, dstH: Int, coords: String = "input_pixels",
+        classAgnostic: Boolean = false,
     ): List<Detection> {
         require(out.size == (4 + nc) * anchors) { "raw size ${out.size} != ${(4 + nc) * anchors}" }
         require(coords in setOf("input_pixels", "normalized")) { "unsupported output coords: $coords" }
@@ -49,7 +50,7 @@ object Postprocess {
         }
         val kept = ArrayList<Int>()
         for (i in cand) {
-            if (kept.any { j -> cls[j] == cls[i] && iouOf(boxes[i], boxes[j]) > iou }) continue
+            if (kept.any { j -> (classAgnostic || cls[j] == cls[i]) && iouOf(boxes[i], boxes[j]) > iou }) continue
             kept.add(i)
             if (kept.size == maxDet) break
         }
@@ -63,7 +64,7 @@ object Postprocess {
         }
     }
 
-    /** 자른 뒤 유지 판정: 폭 · 높이 모두 엄격히 양수(model_io v0.1 §4). */
+    /** 프레임 경계에서 자른 뒤 폭과 높이가 모두 양수인 상자를 남긴다. */
     fun retained(xyxy: DoubleArray): Boolean = xyxy[2] > xyxy[0] && xyxy[3] > xyxy[1]
 
     internal fun iouOf(a: DoubleArray, b: DoubleArray): Double {

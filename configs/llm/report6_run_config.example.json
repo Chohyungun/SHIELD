@@ -1,0 +1,20 @@
+{
+  "gate_sha256": "3752cfbb12402069d072e71f05f0796b863442fd6d7058be464d531ed7a0989c",
+  "contract_sha256": "c83b5c384a5829e4a29ca781b77354a4c8742680434430774674cb3ff4a87ec0",
+  "model_approval_gate_sha256": "c542f6f1d3e53070f1a48548e3480482508094aaeb1fc1e4df44623557fb0d4e",
+  "queue_slot": "74e7_after_H2",
+  "h2_finished": false,
+  "run_id": "",
+  "source_commit": "",
+  "source_manifest_sha256": "",
+  "dataset_manifest": "/content/nova508-l1-inputs/colab/DATASET.json",
+  "dataset_sha256": "",
+  "snapshot": "/content/hf/qwen3.5-2b-15852e8c16360a2fea060d615a32b45270f8a8fc",
+  "base_approval_sha256": "",
+  "runtime_approval_sha256": "",
+  "runtime_source": "/content/nova508-l1-runtime",
+  "quantizer": "/content/nova508-l1-runtime/build/bin/llama-quantize",
+  "quantizer_sha256": "",
+  "converter_python": "/content/nova508-l1-converter/bin/python",
+  "budget_seconds": 14400
+}

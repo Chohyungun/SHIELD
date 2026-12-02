@@ -1,7 +1,7 @@
 """INT8 보정 표본. train 범위만 허용한다.
 
 - 공통 보류 평가셋 · 사일로 val/test 는 보정에 쓰지 않는다(평가셋 격리 규칙).
-- from_image_dir(1102a): 승인된 로컬 경로(realdata.require_approved) 의 YOLO train 폴더에서 seed 고정 n 장.
+- from_image_dir는 승인된 로컬 YOLO train 폴더에서 고정 시드로 n장을 고른다.
   이미지는 읽기만 하고 남기지 않는다. descriptor 에는 파일명 목록 대신 해시만 둔다.
 - from_manifest: A 의 데이터 manifest 계약 소비는 아직 없다(거부).
 """

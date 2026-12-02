@@ -12,8 +12,8 @@ import org.nova508.ondevice.s1.pipeline.Receipt
 import org.nova508.ondevice.s1.pipeline.RecordStore
 
 /**
- * 분석 저장소 `s1_analysis.db` 판 1(검증 규칙 (B), 미니스펙 §9-3). 사건 큐(`event_queue.db`)와 다른 파일이다 — 분석 쪽
- * 결함이 큐 DB 를 잠그지 않는다. 큰 바이트는 [BlobFiles](앱 전용 폴더 `files/s1/blobs/`)에 내용 주소로 두고 표에는 sha 만 적는다.
+ * 분석 저장소 `s1_analysis.db` 판 1은 분석 오류가 사건 큐(`event_queue.db`)를 잠그지 않도록 별도 파일을 쓴다.
+ * 큰 바이트는 [BlobFiles]가 `files/s1/blobs/`에 해시로 저장하고 DB에는 해시만 남긴다.
  * - `records` 는 삽입만, `receipts` 는 추가만(UNIQUE(request_id, sequence)). 갱신은 `reservations.state` 뿐이다.
  * - 봉인은 한 트랜잭션: records 삽입 + reservations sealed + persist 영수증.
  * - 자동 삭제 없음. 판 올림 경로 없음(판 1).
@@ -159,7 +159,7 @@ class AnalysisDb(context: Context, private val blobs: BlobFiles, name: String = 
 
     private fun android.database.Cursor.getStringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)
 
-    // ---- 세션 기록 · 재조회 ----
+    // 세션 기록과 재조회
 
     fun sessionEvent(sessionId: String, eventId: String?, kind: String, code: String?, stage: String?, detail: String?, at: String) {
         writableDatabase.insertOrThrow(

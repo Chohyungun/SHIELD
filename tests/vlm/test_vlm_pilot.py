@@ -1,4 +1,4 @@
-"""V pilot (072d selection smoke 20 + 072c diagnostic pilot 20): zero-cost tests.
+"""Test the 20-image suitability and diagnostic pilots without paid calls.
 
 No network, no key, no real data. Pinned legacy modules are replaced by small fakes here;
 ``test_pilot_policies_with_pinned_code`` exercises the real pinned policy code in a subprocess
@@ -22,7 +22,7 @@ KEY = "sk-TESTKEY-0123456789abcdef"
 SHA = lambda i: f"{i:064x}"
 
 
-# ---------------------------------------------------------------- caps and cells
+# caps and cells
 def test_caps_literal_matches_module_and_covers_reservations():
     assert ast.literal_eval(notebook_build.PILOT_CAPS_LITERAL) == pilot.CAPS
     caps = pilot.caps()
@@ -50,7 +50,7 @@ def test_pilot_cells_compile_and_keep_the_key_out(tmp_path):
     assert notebook_build.build_pilot(tmp_path / "again", "V-20261108") == result  # deterministic
 
 
-# ---------------------------------------------------------------- mount writer
+# mount writer
 def test_mount_folder_is_create_only(tmp_path):
     folder = pilot.MountFolder.new(tmp_path, "072c-diag-x")
     with pytest.raises(FileExistsError):
@@ -64,7 +64,7 @@ def test_mount_folder_is_create_only(tmp_path):
         folder.create("../escape.json", b"{}")
 
 
-# ---------------------------------------------------------------- ledger accounting
+# ledger accounting
 def _budget(legacy="12.0885831", stop="12.5385831"):
     events = []
     chain = Chain("diag", "072c", pilot.DIAG_RESERVE, lambda name, body: events.append(name))
@@ -92,7 +92,7 @@ def test_budget_stop_blocks_reservation_beyond_pilot_cap():
     assert budget.reserve("diag", SHA(3)) is None and budget.stopped
 
 
-# ---------------------------------------------------------------- diag helpers
+# diag helpers
 def test_boxes_from_annotations_normalizes_label_frame():
     boxes = diag.boxes_from_annotations([{"bbox_xywh": [302.4, 403.2, 604.8, 806.4]}], 3024, 4032)
     assert boxes == [pytest.approx([0.1, 0.1, 0.3, 0.3])]
@@ -152,7 +152,7 @@ def test_diag_payload_swaps_only_prompt_model_and_cap():
     assert payload["max_tokens"] == 8192 and base["max_tokens"] == 6144
 
 
-# ---------------------------------------------------------------- end-to-end with fakes
+# end-to-end with fakes
 class FakeMixed:
     class resume:
         @staticmethod
@@ -362,7 +362,7 @@ def test_diag_over_reservation_halts_and_accounts_excess(tmp_path, tiny_jpeg):
     assert Decimal(s["pilot_spent_upper_usd"]) == 20 * (Decimal("0.0000015")) + excess
 
 
-# ---------------------------------------------------------------- prepare pieces
+# prepare pieces
 def test_dedup_and_lists_skip_prior_reservations_and_protected_annotations(tmp_path):
     run = pilot.PilotRun(None, {}, workdir=tmp_path, echo=lambda line: None)
     priority = [{"image_key": f"302_12_{i:04d}.jpg", "image_sha256": SHA(i), "split": "train" if i < 40 else "val",
@@ -411,7 +411,7 @@ def test_load_original_refuses_keys_outside_priority(tmp_path):
         run.load_original({"image_key": "302_19_SYN-protected-overlap.jpg"})
 
 
-# ---------------------------------------------------------------- pinned code (subprocess, optional)
+# pinned code (subprocess, optional)
 PINNED = r'''
 import json, sys, zipfile
 from datetime import UTC, datetime
@@ -449,7 +449,7 @@ def test_pilot_policies_with_pinned_code(tmp_path):
                       "diag_max_tokens": 8192, "effort": "max", "image": "image_url"}
 
 
-# ---------------------------------------------------------------- cell A failure (1109): internal duplicates + resume
+# Duplicate detection and preparation recovery
 def _prow(i, split="train", source="engine", group=None, digest=None):
     return {"image_key": f"302_19_{i:04d}.jpg", "split": split, "group_id": group or f"g{i}", "source_kind": source,
             "image_sha256": digest or SHA(1000 + i), "defect_class": "scratch", "bucket": "s1", "crc32": "beae048c"}
@@ -596,7 +596,7 @@ def test_resume_cells_compile_and_stay_read_only(tmp_path):
     assert notebook_build.PILOT_CAPS_LITERAL in resume_cell
 
 
-# ---------------------------------------------------------------- cell B stop (1109 08:36): truncation + B2
+# Selection stop and truncation recovery
 TRUNC = {"model": "deepseek-flash", "finish_reason": "length", "usage": {"prompt_tokens": 1523, "completion_tokens": 6144}}
 JUDGED = {"model": "deepseek-flash", "usage": {"prompt_tokens": 1500, "completion_tokens": 900}}
 
@@ -752,7 +752,7 @@ def test_legacy_truncation_stats_groups_by_policy_cap():
     }
     proof = json.dumps({"results": [out("judged", 9000), out("incomplete_no_retry", 16384, None, "length")]}).encode()
     journal = _Journal(docs)
-    with pytest.raises(PermissionError, match="exclusive context"):  # the D2 call shape
+    with pytest.raises(PermissionError, match="exclusive context"):  # Match the notebook call signature.
         journal.names("result-")
     stats = pilot.legacy_truncation_stats(journal, proof)
     assert journal._thread is None
@@ -844,9 +844,9 @@ def test_truncation_stats_against_pinned_journal_thread_rule(tmp_path):
                       "other_thread_inside_context": "PermissionError", "lock_released": True}
 
 
-# ---------------------------------------------------------------- B2 r2 stop (1109 09:33): selection closed, B3 diag only
+# Diagnostic run after selection closes
 def _stopped_b2(tmp_path, monkeypatch):
-    """Cell B stops at selection 9 (truncated, old rule); B2 continues and stops at selection 16 (uncertain)."""
+    """Under the old rule, truncation stops selection at call 9. The continuation stops at call 16 on an uncertain result."""
     old, _transport, _calls, lines, out_parent = _stopped_cell_b(tmp_path, monkeypatch)
     _continue_env(monkeypatch)
     old.p["engine_zip_id"] = "e"
@@ -966,13 +966,13 @@ def test_diag_only_cell_compiles_and_keeps_the_key_out(tmp_path):
     assert "'0.0414666'" in body and "'12.1300497'" in body
 
 
-# ---------------------------------------------------------------- 검증 규칙: new runtime, ledger-only state
+# Rebuild state from the ledger in a fresh runtime
 NEW_WHEN = "2026-11-11T05:30:00+00:00"
 
 
 def _b4_world(tmp_path, monkeypatch):
-    """1109 end state on the 'mount' (B stop + B2 r2 stop), then a fresh object that only shares what a
-    re-run of prepare() reproduces (lists, snapshot, legacy upper) — never the prior objects' chains."""
+    """Build the persisted ledger through both stops, then start with a fresh object.
+    It gets only the lists, snapshot and earlier spending bound from prepare()."""
     b2, lines, out_parent = _stopped_b2(tmp_path, monkeypatch)
     folders = {"select": next(p.name for p in out_parent.iterdir() if p.name.startswith("072d-select-")),
                "diag": next(p.name for p in out_parent.iterdir() if p.name.startswith("072c-diag-"))}

@@ -6,11 +6,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * 폰 로컬 이벤트 큐(1024b — 비행 중 단절이 기본). 직렬화한 본문 바이트를 그대로 보관하고 재시도 때 같은
- * 바이트를 보낸다(D §8-2). 동기화 워커 · 응답 처리(D §3-1) 는 D API 시험 가능 뒤 붙인다.
+ * 네트워크가 끊겨도 사건 본문을 로컬에 보관한다. 전송을 재시도할 때 쓸 수 있도록 직렬화한 바이트를 그대로 둔다.
  *
- * DB 판 2(검증 규칙): `schema_version` 열을 더한다. 과거(판 1) 행은 NULL(= v0 본문)로 남고 body · state 는
- * 건드리지 않는다 — 자동 변환 · 삭제 · 전송 0. 나중에 붙일 전송 워커는 v0.2 행만 고른다.
+ * DB 판 2는 `schema_version` 열을 추가한다. 판 1의 행은 NULL(v0 본문)로 남고 body와 state를 보존한다.
+ * 전송 대상은 별도 전송 코드에서 v0.2로 제한한다.
  * 이 판 올림은 JVM 시험으로 확인할 수 없다(SQLite 는 Android 런타임). 실폰 설치 전에 에뮬레이터 확인이 선행 조건이다.
  */
 class EventQueue(context: Context) : SQLiteOpenHelper(context, "event_queue.db", null, DB_VERSION) {
@@ -53,6 +52,17 @@ class EventQueue(context: Context) : SQLiteOpenHelper(context, "event_queue.db",
             arrayOf(eventId, InspectionEvent.SCHEMA)).use {
             if (it.moveToFirst()) it.getString(0).toByteArray(Charsets.UTF_8) else null
         }
+
+    /** Iterate one historical capture without loading unrelated sessions or changing delivery state. */
+    fun visitSession(sessionId: String, visit: (String, String) -> Unit) {
+        readableDatabase.rawQuery("SELECT event_id, body, schema_version FROM events WHERE session_id=? ORDER BY created_ns,event_id",
+            arrayOf(sessionId)).use { cursor ->
+            while (cursor.moveToNext()) {
+                require(cursor.getString(2) == InspectionEvent.SCHEMA) { "지원하지 않는 사건 판본" }
+                visit(cursor.getString(0), cursor.getString(1))
+            }
+        }
+    }
 
     fun eventIds(): List<String> =
         readableDatabase.rawQuery("SELECT event_id FROM events WHERE schema_version = ? ORDER BY created_ns DESC, event_id",

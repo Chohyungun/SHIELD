@@ -1,8 +1,15 @@
 package org.nova508.ondevice.demo
 
+import android.os.PowerManager
+import org.json.JSONObject
+import org.nova508.ondevice.BuildConfig
 import org.nova508.ondevice.demo.delivery.DemoEventChoice
+import org.nova508.ondevice.inference.NmsProfile
 import org.nova508.ondevice.inference.Detection
+import org.nova508.ondevice.input.FrameSource
+import org.nova508.ondevice.model.ClassMap
 import org.nova508.ondevice.model.ClassMaps
+import org.nova508.ondevice.session.sessionStopReason
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -36,6 +43,9 @@ sealed interface DemoStatus {
 
 object DemoFormat {
     const val NONE = "–"
+    const val PHONE_GPU = "폰 GPU 가속"
+
+    fun chip(label: String, checked: Boolean) = "$label ${if (checked) "켜짐" else "꺼짐"}"
 
     fun elapsed(ms: Long): String {
         val s = max(0L, ms) / 1000
@@ -49,19 +59,102 @@ object DemoFormat {
     fun temp(c: Double?): String = if (c == null) NONE else "%.1f°".format(Locale.US, c)
     fun battery(pct: Int?): String = if (pct == null) NONE else "$pct%"
     fun fps(v: Double?): String = if (v == null) NONE else v.roundToInt().toString()
-    fun score(s: Double): String = (min(1.0, max(0.0, s)) * 100).roundToInt().toString()
+    fun score(s: Double): String = "${(min(1.0, max(0.0, s)) * 100).roundToInt()}%"
+    fun inferenceMs(ms: Double?): String = if (ms == null) NONE else "%.1f".format(Locale.US, ms)
+    fun frameSummary(onScreen: Int?, detected: Long, processed: Long): String {
+        val current = onScreen?.let { "${count(it.toLong())}개" } ?: NONE
+        return "지금 화면 $current\n검출된 프레임 ${count(detected)} / 처리 ${count(processed)}"
+    }
 
     fun endReason(code: String): String = when (code) {
         "user_stop" -> "정지"
         "completed" -> "완료"
         "safety_stop" -> "보호 정지"
         "budget_stop" -> "한도 도달"
+        "error" -> "실행 오류"
         else -> code
     }
 
-    /** 상자 옆에 붙이는 이름. 등록된 스크래치 한 분류 맵만 결함 이름으로 부른다. */
-    fun label(classMapVersion: String?): String =
-        if (classMapVersion == ClassMaps.E01_SCRATCH_NC1_V1.version) "긁힘" else "검출"
+}
+
+internal object DemoThermal {
+    const val STOP_STATUS = PowerManager.THERMAL_STATUS_CRITICAL
+    const val START_BLOCKED = "폰이 뜨겁습니다. 식힌 뒤 다시 시작하세요"
+
+    fun blocksStart(sample: JSONObject): Boolean =
+        sessionStopReason(false, sample, 0.0, 0.0, STOP_STATUS) == "safety_stop"
+
+    fun warning(sample: JSONObject): String? =
+        if (sample.optInt("thermal_status") >= PowerManager.THERMAL_STATUS_SEVERE)
+            "폰 발열 높음 — 잠시 쉬었다 찍기" else null
+
+    fun stopDetail(sample: JSONObject): String {
+        val status = sample.optInt("thermal_status")
+        return if (status >= STOP_STATUS) "보호 정지: 폰 발열(단계 $status)"
+        else "보호 정지: 배터리 온도 ${DemoFormat.temp(sample.optDouble("battery_temp_c"))}C"
+    }
+}
+
+internal enum class DemoDetectionStyle(val label: String, val color: Int) {
+    SCRATCH("긁힘", DemoPalette.ACCENT),
+    FLAKING("도막떨어짐", DemoPalette.FLAKING),
+    GENERIC("검출", DemoPalette.ACCENT);
+}
+
+internal class DemoDetectionTypes(map: ClassMap? = null) {
+    private val styles = map?.categoryIds.orEmpty().map {
+        when (it) {
+            302 -> DemoDetectionStyle.SCRATCH
+            303 -> DemoDetectionStyle.FLAKING
+            else -> DemoDetectionStyle.GENERIC
+        }
+    }
+    val hasBreakdown = map?.version == ClassMaps.E02_SCRATCH_FLAKING_NC2_V1.version
+
+    fun style(index: Int) = styles.getOrNull(index) ?: DemoDetectionStyle.GENERIC
+
+    /** 현재 표시 기준을 통과한 한 프레임의 검출을 센다. 프레임 사이에서 누적하지 않는다. */
+    fun summary(visible: List<Detection>): String? {
+        if (!hasBreakdown) return null
+        val counts = IntArray(styles.size)
+        for (detection in visible) {
+            val index = detection.classIndex
+            if (index in counts.indices) counts[index]++
+        }
+        return styles.indices.joinToString(" · ") { index ->
+            "${styles[index].label} ${DemoFormat.count(counts[index].toLong())}개"
+        }
+    }
+}
+
+internal fun packagedNmsProfile(): NmsProfile? = if (BuildConfig.NMS_MODE.isEmpty()) null else
+    NmsProfile(BuildConfig.NMS_MODE, BuildConfig.NMS_IOU_PERCENT, BuildConfig.NMS_FLOOR_PERCENT)
+
+internal data class DemoDisplayThreshold(val percent: Int) {
+    fun includes(score: Double): Boolean = score.toFloat() >= percent / 100f
+    fun visible(detections: List<Detection>) = detections.filter { includes(it.score) }
+
+    companion object {
+        val TWENTY_FIVE = DemoDisplayThreshold(25)
+        val FIFTY = DemoDisplayThreshold(50)
+        val SEVENTY = DemoDisplayThreshold(70)
+        val DEFAULT = DemoDisplayThreshold(BuildConfig.DEFAULT_DISPLAY_THRESHOLD_PERCENT)
+        val options = listOf(TWENTY_FIVE, FIFTY, SEVENTY, DEFAULT).distinct().sortedBy { it.percent }
+        fun fromStored(percent: Int) = options.firstOrNull { it.percent == percent } ?: DEFAULT
+    }
+}
+
+internal class DemoDisplaySettings(private val read: () -> Int, private val write: (Int) -> Unit) {
+    var threshold: DemoDisplayThreshold
+        get() = DemoDisplayThreshold.fromStored(read())
+        set(value) = write(value.percent)
+
+    /** 실행기는 시작 때 header.input, 종료 때 footer.input_final에 현재 설정을 기록한다. */
+    fun recordThreshold(source: FrameSource, live: String = "", fixed: DemoDisplayThreshold? = null): FrameSource = object : FrameSource by source {
+        override fun info(): JSONObject = source.info().put("display_threshold_percent", (fixed ?: threshold).percent).also {
+            if (live.isNotEmpty()) it.put("display_persistence", DisplayPersistence.metadata(live == "2of3"))
+        }
+    }
 }
 
 /** 처리 수가 늘어나는 속도(초당 프레임). 화면에 보이는 근삿값이며 측정값으로 쓰지 않는다. */
@@ -90,7 +183,10 @@ class FpsMeter(private val weight: Double = 0.3) {
 
 /** 프레임을 자르지 않고 화면 영역 가운데에 비율대로 맞춘다. 좌표는 화면 픽셀이다. */
 data class Fit(val scale: Float, val left: Float, val top: Float, val width: Float, val height: Float) {
-    data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
+    data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        fun overlaps(other: Box): Boolean =
+            left < other.right && right > other.left && top < other.bottom && bottom > other.top
+    }
 
     /** 원본 픽셀 xywh 검출을 화면 좌표로 옮긴다. 프레임 밖으로 나간 부분은 가장자리에서 자른다. */
     fun box(d: Detection): Box {
@@ -119,6 +215,22 @@ object BoxLabels {
     /** 이름표를 붙일 검출의 자리. 점수가 같으면 앞선 것이 먼저다. */
     fun pick(scores: List<Double>, max: Int = MAX): List<Int> =
         scores.indices.sortedWith(compareByDescending<Int> { scores[it] }.thenBy { it }).take(max.coerceAtLeast(0))
+
+    fun place(box: Fit.Box, frame: Fit.Box, width: Float, height: Float, gap: Float,
+              occupied: List<Fit.Box>): Fit.Box? {
+        if (width > frame.right - frame.left || height > frame.bottom - frame.top) return null
+        val left = box.left.coerceIn(frame.left, frame.right - width)
+        fun at(top: Float) = Fit.Box(left, top, left + width, top + height)
+        val above = at(box.top - height)
+        if (above.top >= frame.top && occupied.none(above::overlaps)) return above
+        var inside = at(box.top)
+        val lastTop = max(box.top, box.bottom - height)
+        while (inside.top <= lastTop && inside.bottom <= frame.bottom) {
+            val blocking = occupied.filter(inside::overlaps).maxOfOrNull { it.bottom } ?: return inside
+            inside = at(blocking + gap)
+        }
+        return null
+    }
 }
 
 /** 전송 판의 사건 한 줄. 검출이 없다는 사실만 적고 결함이 없다고 말하지 않는다. */

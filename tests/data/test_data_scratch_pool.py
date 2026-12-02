@@ -1,4 +1,4 @@
-"""스크래치 우선 pool v1(검토 책임자 보충 1024e-1 정의) 시험 — 합성 감사 행만."""
+"""합성 라벨 감사 표에서 스크래치 우선 pool v1의 후보 선택을 확인한다."""
 
 import json
 from dataclasses import replace

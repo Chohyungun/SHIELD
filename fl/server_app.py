@@ -1,4 +1,4 @@
-"""Flower ServerApp — 엄격 FedAvg 라운드 진행 · 라운드 끝 기록 · 재개(구현 규약).
+"""Flower ServerApp의 FedAvg 집계, 기록, 재개.
 
 라운드 끝 처리(전역 모델 갱신 → 체크포인트 · 지표 · best)는 `Strategy.start` 의 evaluate_fn 훅에서 한다 —
 이 훅은 학습 집계와 연합 평가 집계가 모두 끝난 뒤 불린다(round 0 호출은 건너뛴다).

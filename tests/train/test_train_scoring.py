@@ -163,7 +163,7 @@ def test_iou_matrix_degenerate():
     assert iou_matrix([[1, 1, 1, 1]], [[1, 1, 1, 1]])[0, 0] == 0.0
 
 
-# ---- ultralytics val 지표와의 차이(표는 구현 규약) --------------------------------
+# Ultralytics val 지표와 대조
 
 
 def test_known_difference_from_ultralytics_on_perfect_predictions():

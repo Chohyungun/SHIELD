@@ -1,4 +1,4 @@
-"""서브셋 생성 — 구현 규약 의 Colab 절차. 이 Mac 에서는 합성 ZIP 으로만 시험한다.
+"""Colab 서브셋 생성. 로컬 시험은 합성 ZIP을 쓴다.
 
 흐름: manifest 검증 → 서브셋 선정(data.subset) → 라벨 멤버(sha256 = manifest 값 확인) · 원천 멤버를
 ZIP 에서 스트림 읽기(전체 해제 없음) → staging 에 결정적 tar shard + 표 → 검증 → 새 출력 폴더로 복사

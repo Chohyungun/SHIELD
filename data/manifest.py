@@ -1,4 +1,4 @@
-"""분할 manifest 쓰기 · 읽기 — 구현 규약 (2판 A2: provenance 분리).
+"""분할 manifest와 입력 출처를 별도 파일에 기록한다.
 
 계약 파일(CONTRACT_FILES)과 SHA256SUMS 는 같은 입력 · 같은 설정이면 바이트가 같다. 생성 시각 ·
 코드 커밋 · 실행 환경은 provenance.json(+ SHA256SUMS.provenance)에만 둔다. 이미지는 복사하지
@@ -128,7 +128,7 @@ def read_assignments(out_dir: str | Path) -> list[dict]:
 
 
 def holdout_keys(out_dir: str | Path) -> set[str]:
-    """manifest 의 holdout image_key 집합 — 확정 단계의 동결 holdout 입력(A1)."""
+    """manifest의 holdout 이미지 키를 모아 다음 분할의 동결 목록으로 쓴다."""
     if verify_manifest(out_dir):
         raise ValueError(f"{out_dir}: SHA256SUMS mismatch")
     return {r["image_key"] for r in read_assignments(out_dir) if r["bucket"] == "holdout"}

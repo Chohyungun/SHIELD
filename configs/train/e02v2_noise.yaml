@@ -1,0 +1,33 @@
+# Fallback proposal for the 12-01 noon gate. Intensities interpolate between these endpoints.
+# Channel values are in 8-bit RGB. Geometric fractions are relative to the model canvas.
+probability:
+  photometric: 0.75
+  geometry: 0.35
+photometric:
+  motion_blur: [3, 9]
+  defocus_blur: [0.5, 2.2]
+  resample: [0.90, 0.50]
+  jpeg: [88, 38]
+  sensor_noise: [2, 12]
+  brightness: [6, 32]
+  contrast: [0.06, 0.35]
+  gamma: [0.06, 0.38]
+  highlight: [0.15, 0.48]
+  shadow: [0.10, 0.45]
+  white_balance: [0.04, 0.20]
+  haze: [0.06, 0.33]
+  droplets: [0.04, 0.15]
+geometry:
+  rotation: [2, 10]
+  perspective: [0.01, 0.075]
+  occlusion: [0.07, 0.22]
+retention:
+  min_box_px: 2.0
+  min_visible_fraction: 0.25
+calibration:
+  long_edge: 640
+  lap_reference_quantile: 0.75
+  lap_floor: 1.0
+  brightness_span: 96.0
+  minimum_span: 0.15
+ema_decay: 0.9

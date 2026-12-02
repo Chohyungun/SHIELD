@@ -1,9 +1,8 @@
-"""C4: read-only diagnostic run of the legacy restorer (Colab CPU, no key, no Drive writes).
+"""Diagnose a legacy restore on Colab CPU without a key or Drive writes.
 
-Goal: confirm the 072b first-stop cause (H1 wrapper / H3 rate limit / other) and recount
-the legacy baseline. The only files written are Colab-local ``/content/V_c4_*`` (events
-and report) so the evidence survives a lost front-end connection, which is what hid the
-072b exception (C1: "previous execution ended unexpectedly").
+The run checks which operation stopped the restore and recounts the baseline.
+It records events and the report under ``/content/V_c4_*`` so the files are
+available after the notebook frontend disconnects.
 """
 from __future__ import annotations
 
@@ -182,7 +181,7 @@ def legacy_population(zip_path: Path, *, zip_sha: str, population_sha: str) -> l
 
 
 def postcheck(runtime: dict, modules: dict, read_session) -> dict:
-    """072b ``restore_ledger`` tail, read-only: recount history and reserved identities."""
+    """Read the restored ledger and recount historical events and reservations."""
     restore, mixed = modules["cold_restore_visual"], modules["deepseek_visual_mixed_7000"]
     journal, legacy = runtime["visual_journal"], runtime["visual_legacy"]
     with journal.exclusive():
@@ -348,8 +347,8 @@ def compact(report: dict) -> str:
 
 
 def rerun_loaded(session, params: dict, *, workdir: Path = Path("/content")) -> dict:
-    """C4 r3 scratch path: same Colab runtime, pinned modules reused (hash-checked), identity
-    encoding on every read, encoding probe on the old-plan control pin, new local file names."""
+    """Retry the restore in the same Colab runtime using the verified modules.
+    Request uncompressed bytes, check the archived plan and write to new local files."""
     old = sys.modules.get("old607_launcher")
     check(old is not None, "Pinned modules not loaded; use the fresh-runtime notebook")
     return run_c4(session, params, workdir=workdir, import_modules=reuse_pinned, identity_encoding=True,
@@ -383,8 +382,8 @@ def flaking_inventory_direct(modules: dict, read_session) -> dict:
 def run_scope_only(session, params: dict, *, workdir: Path = Path("/content"), prior_report: Path | None = None,
                    import_modules=reuse_pinned, inventory_builder=flaking_inventory_direct,
                    scope_builder=build_scope_dry, clock=time.monotonic, tag: str = "V_c4r4") -> dict:
-    """C4 r4: scope dry run only, same runtime, no journal replay. Restore/baseline evidence is
-    taken from the r3 local report; ledger de-duplication counts are left to the paid notebook."""
+    """Preview candidate scope in the same runtime without replaying the journal.
+    Use the prior local restore report. The paid notebook checks ledger duplicates."""
     log = EventLog(workdir / f"{tag}_events.jsonl")
     requests_log = RequestLog(clock)
     ro = ReadOnlySession(session, recorder=requests_log, identity_encoding=True)

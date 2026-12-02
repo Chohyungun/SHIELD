@@ -1,4 +1,4 @@
-"""데모 단계 C 호스트 도구 — 가짜 adb · 가짜 HTTP 로만 시험한다(실제 기기 · 네트워크 0)."""
+"""합성 사건의 유선 전송 절차를 가짜 adb와 HTTP 응답으로 시험한다."""
 from __future__ import annotations
 
 import hashlib

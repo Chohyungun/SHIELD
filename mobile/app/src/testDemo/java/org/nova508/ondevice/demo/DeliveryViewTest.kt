@@ -64,7 +64,7 @@ class DeliveryViewTest {
         assertFalse(synthetic.single().ownCapture)
         assertFalse(synthetic.single().toString().contains("직접 촬영"))
         assertTrue(DemoEvents.choices("other", mapOf(id to bytes)).isEmpty())
-        // 단계 E: 직접 촬영 사건은 목록에 나오고 그렇게 표시된다.
+        // 목록에서 직접 촬영 사건의 출처를 구분할 수 있어야 한다.
         val own = DemoEvents.choices(session, mapOf(id to origin("own_capture")))
         assertEquals(listOf(id), own.map { it.id })
         assertTrue(own.single().ownCapture)

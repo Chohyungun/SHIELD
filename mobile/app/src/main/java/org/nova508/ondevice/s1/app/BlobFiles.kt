@@ -6,9 +6,9 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * 내용 주소 파일(미니스펙 §9-3): `<dir>/<sha256>`. 쓰기는 같은 폴더의 임시 파일 → `FileDescriptor.sync()` → rename 이다.
+ * blob은 `<dir>/<sha256>`에 둔다. 같은 폴더의 임시 파일에 쓰고 `FileDescriptor.sync()` 뒤 이름을 바꾼다.
  * 이미 있으면 다시 읽어 sha 를 확인한 뒤 재사용하고, 다르면 [IOException](덮어쓰지 않는다). 자동 삭제는 없다 — 고아 파일은
- * [orphans] 로 목록만 낸다(§9-4). `java.io` 만 써서 JVM 에서 시험한다. fsync · rename 의 기기 내구성은 에뮬레이터 확인 항목이다.
+ * [orphans]로 삭제 없이 목록만 낸다. `java.io` 만 써서 JVM 에서 시험한다. fsync · rename 의 기기 내구성은 에뮬레이터 확인 항목이다.
  */
 class BlobFiles(private val dir: File) {
     private fun target(sha: String): File {

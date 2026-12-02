@@ -15,4 +15,4 @@ r2_day_bounded: false        # 참이면 R2 연쇄를 촬영일 경계에서 끊
 max_group_frac: 0.02
 min_groups_full: 10
 approvals: {}                 # 승인 코드 → 근거 경로(승인 기록). A3
-exclude_classes: []           # 묶음 1개 클래스를 검출 대상에서 빼는 결정(검토 책임자)
+exclude_classes: []           # 검토에서 제외를 승인한 묶음 1개짜리 클래스

@@ -1,4 +1,4 @@
-"""Create-only copy into the Google Drive desktop mount (gate D5).
+"""Create-only copy into the Google Drive desktop mount.
 
 Equivalent to ``cp -n`` that *fails* instead of silently skipping: the destination is
 opened with O_CREAT|O_EXCL, so an existing file is never touched. After the write the

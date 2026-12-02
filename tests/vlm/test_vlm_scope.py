@@ -64,7 +64,7 @@ def test_split_count_drift_fails():
 
 def test_content_duplicate_of_protected_is_excluded_from_priority_not_relaxed():
     selection, holdout, population, collected, engine = fixture()
-    # t1 (train priority, collected) has the same CRC32 as protected test x1 (C4 r3 case: val vs test photo).
+    # The collected train candidate t1 shares a CRC32 with protected test image x1.
     for row in collected:
         if row["image_key"] == "t1.jpg":
             row["crc32"] = "AAAA0001"

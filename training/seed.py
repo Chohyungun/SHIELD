@@ -2,7 +2,7 @@
 
 난수 흐름은 (base seed, stream, 전역 epoch, …) 에서 유도한다. 그래서 재개 때 RNG 상태를
 저장하지 않아도 epoch 경계에서 같은 순서 · 같은 증강이 나온다. 그래도 전역 RNG(python · numpy · torch ·
-CUDA)를 체크포인트에 함께 남기고 재개 때 되돌린다(실행 조건 — 유도 밖 난수 사용에 대비).
+CUDA)를 체크포인트에 남긴다. 별도 시드를 쓰지 않는 난수 연산도 재개할 수 있도록 상태를 복원한다.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""1024c: 승인된 라벨 ZIP(이 Mac 의 Drive 마운트)으로 라벨 단계 감사를 돌리는 CLI.
+"""승인된 Mac의 Drive 라벨 ZIP에서 라벨의 형식과 내용을 검사한다.
 
   python -m data.run_label_audit probe --out ~/nova508_data/audit/<YYYYMMDD>-v<n>-probe
   python -m data.run_label_audit audit --out ~/nova508_data/audit/<YYYYMMDD>-v<n>
@@ -152,7 +152,7 @@ def _write_json(path: Path, obj) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="승인된 라벨 ZIP 라벨 단계 감사(1024c)")
+    ap = argparse.ArgumentParser(description="승인된 라벨 ZIP의 형식과 내용 검사")
     ap.add_argument("command", choices=("probe", "audit"))
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--config", type=Path, default=LOCAL_LABEL_APPROVAL)

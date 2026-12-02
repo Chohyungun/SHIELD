@@ -1,11 +1,10 @@
-"""측정 세션 내보내기 — 원장 · 항목 · 요청 측정 · 클라이언트 시각 원자료 + 합계 + content_sha256.
+"""세션의 요청, 수집 항목, 측정값과 클라이언트 시각을 내보낸다.
 
-세션 합계는 요청 원장 행을 한 번씩 더한다(검증 항목). 두 합계를 낸다:
-- logical_payload_bytes_all: 그 세션의 모든 요청(재시도 · 중복 · 거부 포함)
-- logical_payload_bytes_first_success: 새 이벤트를 하나 이상 만들었거나 새 blob 을 저장한 요청만
-content_sha256 = sha256(정규 JSON(data)). generated_at 은 해시에서 뺀다. 받는 쪽은 data 로 다시 계산한다.
-세션 소속: 이벤트는 본문 measurement.session_id(묶음은 모든 항목이 같은 세션일 때), blob 은
-X-Nova508-Session 헤더. 클라이언트 시각 업로드는 이벤트 바이트 합계에 넣지 않는다.
+logical_payload_bytes_all에는 재시도, 중복, 거부 요청도 포함한다.
+logical_payload_bytes_first_success는 새 이벤트나 blob을 저장한 요청만 합산한다.
+content_sha256은 data의 정규 JSON으로 계산하므로 generated_at은 빠진다.
+이벤트는 measurement.session_id로 묶으며, 배치의 모든 항목이 같은 세션이어야
+한다. blob은 X-Nova508-Session 헤더를 쓴다. 클라이언트 시각 업로드는 바이트 합계에서 뺀다.
 """
 
 from __future__ import annotations

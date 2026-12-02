@@ -1,13 +1,13 @@
 """export manifest · 산출물별 sidecar · 모델 식별 4요소.
 
-- sidecar 는 산출물 파일마다 하나(`<stem>_<precision>.json`, 게이트 C2).
-- 모델 식별 4요소 (model_id, model_version, artifact_sha256, class_map_version) 를 sidecar →
-  측정 세션 header → D 이벤트 model 블록이 같은 값으로 나른다(게이트 X1). 앱(Kotlin) 도 같은 사상.
+- 모델 산출물마다 `<stem>_<precision>.json` sidecar 파일 하나를 쓴다.
+- sidecar, 측정 세션 헤더와 이벤트 `model`은 같은 식별값을 쓴다. Kotlin 앱도
+  `model_id`, `model_version`, `artifact_sha256`, `class_map_version`을 그대로 전달한다.
 - manifest · sidecar 에는 파일명만 남기고 절대경로 · Drive ID 를 넣지 않는다.
-- sidecar v2(검증 규칙): 사건 v0.2 를 만들 수 있는 판. `model_io: {version: v0.1, geometry_golden_sha256}`,
-  `class_map_sha256`(E 등록 맵 파일), `classes: [{index, category_id, name_en}]`(E 맵 사본에서 읽음),
-  `output.box_units ∈ {input_px, normalized_input}`, `input.frame: exif_applied`. `contract_version` 문자열은
-  B 레코드 문자열(`nova508.model_io/v0`)을 그대로 둔다 — `nova508.model_io/v0.1` 이라는 문자열은 쓰지 않는다.
+- sidecar v2는 사건 v0.2를 만들 때 쓰는 판이다. `model_io: {version: v0.1, geometry_golden_sha256}`,
+  `class_map_sha256`과 `classes: [{index, category_id, name_en}]`은 등록 클래스 맵에서 가져온다.
+  `output.box_units`는 `input_px` 또는 `normalized_input`이고 `input.frame`은 `exif_applied`다.
+  `contract_version`에는 학습 결과와 같은 `nova508.model_io/v0`을 쓴다.
   v1 sidecar 는 측정에만 쓰고 사건을 만들지 않는다(앱).
 """
 
@@ -28,34 +28,42 @@ IDENTITY_KEYS = ("model_id", "model_version", "artifact_sha256", "class_map_vers
 D_PRECISIONS = {"fp32", "fp16", "int8"}
 D_DELEGATES = {"nnapi", "gpu", "cpu", "other"}
 
-# 기하 골든 v0.1(91eadbd configs/train/geometry_golden_v01.json) — sidecar v2 model_io 블록이 가리키는 판
+# sidecar v2의 model_io는 configs/train/geometry_golden_v01.json의 고정 지문을 쓴다.
 MODEL_IO_VERSION = "v0.1"
 GEOMETRY_GOLDEN_SHA256 = "c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1"
 BOX_UNITS = {"input_px": "input_pixels", "normalized_input": "normalized"}  # v2 이름 → 후처리 coords
-# E 등록 클래스 맵 사본(e93faa6 server/class_maps/, 바이트 그대로). 읽기 전에 sha256 을 대조한다.
+# server/class_maps/에 등록한 파일의 사본이다. 읽기 전에 원본의 SHA-256과 대조한다.
 CLASS_MAP_DIR = Path(__file__).resolve().parent / "class_maps"
+E02_PHONE_CLASS_MAP = "e02-scratch-flaking-nc2-v1"
+PHONE_CLASS_MAPS = {
+    E02_PHONE_CLASS_MAP: ("e02-scratch-flaking-v1.yaml",
+                          "8705d93abbe211a0ffb2e3d08b7b5bfbd4ec7f3e5d592397e5fa2f56461e9376"),
+}
 CLASS_MAPS = {
     "e01-scratch-nc1-v1": ("e01-scratch-nc1-v1.yaml",
                            "a73af2e96717a807e01c57e9be5c9b00b60bd195a85c62e67bc36e3c3fa7765c"),
     "synth-cmap-0": ("synth-cmap-0.yaml",
-                     "3a21313373446370ba3c5d6d84c7872bfedc8f4f87f2781fd23689bddef4bf63"),
+                     "df33aca11aaa4a8ffa350ed300ee8f6a69119c5e3ddf90b7601717905222c0d2"),
 }
 
 
 class UnregisteredClassMap(ValueError):
-    """E 에 등록되지 않은 클래스 맵(예: M507 m507-scratch-nc1) — sidecar v2 · 사건을 만들지 않는다."""
+    """서버 미등록 클래스 맵의 산출물은 측정용이며 sidecar v2와 검사 사건을 발행할 수 없다."""
 
 
 def load_class_map(version: str) -> dict:
-    """E 맵 사본을 sha256 대조 뒤 읽는다 → {version, sha256, classes: [(det_index, aihub_id, name_en)]}."""
-    if version not in CLASS_MAPS:
+    """server/class_maps의 등록본과 지문이 같은 export/class_maps 사본을 읽는다."""
+    maps = {**CLASS_MAPS, **PHONE_CLASS_MAPS}
+    if version not in maps:
+        # 중간 과제의 m507-scratch-nc1처럼 등록 목록에 없는 맵은 측정에만 쓴다.
         raise UnregisteredClassMap(f"class map {version!r} is not registered by the server (E)")
-    name, sha = CLASS_MAPS[version]
+    name, sha = maps[version]
     data = (CLASS_MAP_DIR / name).read_bytes()
     if hashlib.sha256(data).hexdigest() != sha:
         raise ArtifactMismatch(f"class map copy {name}: sha256 differs from the registered file")
     doc = yaml.safe_load(data.decode("utf-8"))
-    if doc.get("class_map_version") != version:
+    source_version = "e02-scratch-flaking-v1" if version == E02_PHONE_CLASS_MAP else version
+    if doc.get("class_map_version") != source_version:
         raise ValueError(f"{name}: class_map_version {doc.get('class_map_version')!r} != {version!r}")
     rows = sorted((int(c["det_index"]), int(c["aihub_id"]), str(c["name_en"])) for c in doc["classes"])
     if [r[0] for r in rows] != list(range(len(rows))):
@@ -66,7 +74,7 @@ def load_class_map(version: str) -> dict:
 
 
 def sidecar_classes(version: str, nc: int) -> list[dict]:
-    """sidecar v2 classes: E 등록 맵의 행 그대로(index = det_index, category_id = aihub_id)."""
+    """서버 등록 맵의 det_index와 aihub_id를 sidecar v2의 index와 category_id에 넣는다."""
     rows = load_class_map(version)["classes"]
     if len(rows) != nc:
         raise ValueError(f"class map {version}: {len(rows)} classes != model nc {nc}")
@@ -77,7 +85,7 @@ V1_COORDS = ("input_pixels", "normalized")
 
 
 def output_coords(output: Mapping, sidecar_version: int) -> str:
-    """sidecar output → 후처리 coords(input_pixels · normalized). 앱 `ModelSidecar.outputCoords` 와 같은 판정(검증 규칙):
+    """앱의 `ModelSidecar.outputCoords`와 같은 규칙으로 후처리 좌표 단위를 읽는다.
 
     - 판 2: `box_units ∈ {input_px, normalized_input}` 이고 `coords` 가 없어야 한다.
     - 판 1: `coords ∈ {input_pixels, normalized}` 이고 `box_units` 가 없어야 한다(기본값 없음).
@@ -173,6 +181,7 @@ def sidecar_doc(artifact_file: str, artifact_sha256: str, artifact_bytes: int, *
     if out.get("kind") != "raw" or out.get("box_units") not in BOX_UNITS or "coords" in out:
         raise ValueError("sidecar v2 needs output.kind raw and output.box_units (input_px | normalized_input)")
     if inp.get("frame") != "exif_applied":
+        # 기존 오류문의 D19는 모델 입출력 규약의 EXIF 적용 프레임을 가리킨다.
         raise ValueError("sidecar v2 needs input.frame exif_applied (D19)")
     nc = len(classes)
     if list(out.get("shape", [])) != [1, 4 + nc, anchors(inp["h"], inp["w"])]:
@@ -204,7 +213,7 @@ def header_model_block(sidecar: Mapping, file_bytes: int) -> dict:
 
 
 def event_model_block(header_model: Mapping, runtime: str, delegate: str) -> dict:
-    """D 검사 이벤트 스키마 v0 의 model 블록. input_size 는 D 규약대로 [w, h]."""
+    """server/schemas/inspection_event.v0.schema.json의 model 필드를 만든다. input_size는 [너비, 높이]다."""
     if delegate not in D_DELEGATES:
         raise ValueError(f"delegate {delegate!r} not in D schema v0 {sorted(D_DELEGATES)}")
     precision = d_precision(header_model["precision"])

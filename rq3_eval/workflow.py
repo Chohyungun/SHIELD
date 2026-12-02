@@ -92,7 +92,7 @@ def append_score(root, freeze, output, record, checkpoint=None):
         )
     score_state(records + [record], plan, root, raws, pins, rules)
     event_at = record.get("event_at") or record["timing"]["submitted_at"]
-    # Separate single-writer actor journals. The private coordinator ledger pins their tips.
+    # Separate single-writer actor journals. The private approval ledger pins their tips.
     directory = "actors/" + record["reviewer_id"]
     parents = (
         verify_seal(root, checkpoint["relative_path"], checkpoint["sha256"])["parents"]

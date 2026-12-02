@@ -34,7 +34,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-/** 요청 context 고르기(검증 규칙): stub 목록 프리셋(목록 바이트 그대로 → `context_sha256` 일치) 또는 직접 입력(기본 사례로 간다). */
+/** 프리셋 context는 stub 목록의 바이트를 그대로 써서 `context_sha256`을 맞춘다. 직접 입력은 기본 사례를 쓴다. */
 sealed class ContextChoice {
     data class Preset(val presetId: String) : ContextChoice()
     data class Direct(val cells: Map<String, ContextCell>) : ContextChoice()
@@ -55,7 +55,7 @@ class PipelineEnv(
     val store: RecordStore,
     /** 레코드 `created_at` · 영수증 시각(`YYYY-MM-DDTHH:MM:SS.ffffffZ`, [S1Clock.format]). */
     val clock: () -> String,
-    /** `jvm_test` / `android_emulator` / `android_device` — 단계마다 갈리고 합산하지 않는다(미니스펙 §14). */
+    /** `jvm_test` / `android_emulator` / `android_device`의 결과는 따로 집계한다. */
     val platform: String,
     val executionLocation: String,
     /** 영수증 사건 원천 표지([S1Pipeline.REPLAY_SOURCE] 등). */
@@ -68,7 +68,7 @@ class PipelineEnv(
 sealed class AnalysisOutcome {
     abstract val requestId: String
 
-    /** 레코드 없이 끝난 C 진단(공간 부족 · stub 선택 0/2+ · 봉투 신원 거부 · 저장 실패). 화면은 "설명 차단". */
+    /** 레코드 없이 끝난 앱 진단(공간 부족 · stub 선택 0/2+ · 봉투 신원 거부 · 저장 실패). 화면은 "설명 차단". */
     class Diagnostic(override val requestId: String, val code: String, val stage: String, val detail: String) : AnalysisOutcome()
 
     /** 레코드를 만들어 봉인을 시도했다. [saved] 는 readback 통과 영수증이 있을 때만 참이다. */
@@ -95,14 +95,18 @@ object S1Clock {
     fun format(at: Instant): String = FORMAT.format(at)
 }
 
-/** 공간 가드(검증 규칙: 256 MiB, 제안값이며 측정에서 나온 수가 아니다). 부족하면 분석을 건너뛰고 검출 · 사건 저장은 계속한다. */
+/** 여유 공간이 256 MiB 미만이면 분석만 건너뛴다. 이 기준은 설정값이며 검출과 사건 저장은 계속한다. */
 object SpaceGuard {
     const val MIN_FREE_BYTES = 256L * 1024 * 1024
     const val LOW_SPACE = "S1C_STORE_LOW_SPACE"
     fun allows(freeBytes: Long): Boolean = freeBytes >= MIN_FREE_BYTES
 }
 
-/** analyze 의 기록 묶음을 메모리에 받는다(L `AttemptJournal`: 요청 묶음 재사용 · 같은 이름 두 번 쓰기 금지). 봉인 때 blob 으로 옮긴다. */
+/**
+ * [ArtifactSink]의 앱 구현. 요청 ID마다 한 번만 메모리 묶음을 열고 각 이름에 바이트 사본을 한 번만 쓴다.
+ * 레코드를 봉인할 때 참조하는 바이트를 blob으로 저장한다. Python의 대응 구현은
+ * `llm/statement_adapter.py`의 `AttemptJournal`이다.
+ */
 class JournalSink : ArtifactSink {
     val folders = LinkedHashMap<String, LinkedHashMap<String, ByteArray>>()
     override fun begin(requestId: String): ArtifactFolder {
@@ -117,15 +121,13 @@ class JournalSink : ArtifactSink {
 }
 
 /**
- * 사건 하나의 S1 분석(미니스펙 §10): 저장 본문 → snapshot → 요청(context 프리셋 · 직접) → stub 선택 → 봉투 → admission v0.2 →
- * analyze(조회 → prompt → 봉인 stub → strict) → 레코드 → 봉인(예약 → blob → 검사 → 한 트랜잭션) → readback 영수증 →
- * (`template_requested` 이면) C 서식 · fallback 영수증.
- * - 공간 가드 미달 · stub 0/2+ 매칭 · 봉투 신원(4 · 5 · 6단계) 거부는 레코드 없이 C 진단이다(검증 규칙 수정 2, L 설계 §2.5).
- * - snapshot 파생 실패와 그 밖의 admission 거부는 blocked 레코드(L 규칙표)를 봉인한다.
- * 판정은 모두 이식 함수가 한다. 이 함수는 순서와 연결만 맡는다.
+ * 저장된 사건을 S1 분석 요청으로 만들고 분석 레코드를 봉인한다. 다시 읽어 영수증을 남긴 뒤
+ * `template_requested`이면 서식 대체와 fallback 영수증을 처리한다.
+ * 공간 부족, stub 사례 0개 또는 2개 이상, 봉투 신원 거부(4~6단계)는 레코드 없이 앱 진단으로 남긴다.
+ * snapshot 파생 실패와 나머지 admission 거부는 blocked 레코드로 기록한다.
  */
 object S1Pipeline {
-    /** 재생 검출기 사건의 영수증 표지(검증 규칙). */
+    /** 재생 검출기로 생성한 사건의 영수증 표지. */
     const val REPLAY_SOURCE = "[합성] 재생 검출기"
     const val TASK = "report"
 
@@ -164,7 +166,7 @@ object S1Pipeline {
                 requestArtifactId = null, snapshotArtifactId = null, edition = contract.edition)
             return sealBlocked(rid, input, blocked, sealer, null)
         }
-        // 2. 요청과 stub 선택. 0 · 2개 이상 매칭은 core 를 부르지 않고 레코드도 만들지 않는다.
+        // stub 사례가 하나로 정해져야 코어를 호출하고 레코드를 만든다.
         val request = RequestBuilder.build(
             requestId = rid, snapshotRaw = snapshot, task = TASK, question = s.stubs.question,
             context = contextCells(s.stubs, input.context),
@@ -188,7 +190,6 @@ object S1Pipeline {
             }
             is AdmissionOutcome.Accepted -> Unit
         }
-        // 4. analyze(봉인 stub).
         val case = s.stubs.case(caseId)
         val raw = (case["raw_output"] as? JObj)?.let { s.raw[(it["path"] as JStr).value] }
         val capture = RetrievalCapture()
@@ -198,7 +199,6 @@ object S1Pipeline {
             s.support, env.cancel, input.parentRequestId, capture,
         )
         val written = sink.folders[rid] ?: LinkedHashMap()
-        // 5. 레코드 · 봉인 · readback.
         val a = LocalRecord.attemptRefs(rid, call, artifacts, written, result.attempt)
         val reasons = LocalRecord.REF_NAMES.filter { a.refs[it] == null }.associateWith { LocalRecord.NOT_PRODUCED }
         val record = LocalRecord.build(
@@ -214,7 +214,7 @@ object S1Pipeline {
             is Sealed.Failed -> return AnalysisOutcome.Diagnostic(rid, r.code, "store", r.detail)
             is Sealed.Done -> r
         }
-        // 6. 서식 대체(L6): 시도는 바꾸지 않고 fallback 영수증에만 묶는다.
+        // 서식 결과는 기존 시도에 덧쓰지 않고 fallback 영수증으로 연결한다.
         val fallback = if (a.fallbackSignal == "template_requested" && saved.readbackPass) {
             val f = contract.template(
                 result.attempt, request, snapshot, ClassMapArg.E01, written["RETRIEVAL.json"], s.policy, s.policySha256, s.support,
@@ -231,7 +231,7 @@ object S1Pipeline {
         )
     }
 
-    /** blocked 레코드의 fixture_pin case_id 자리(봉투 전 실패에는 선택된 사례가 없다). C 표지이며 L 사례 ID 가 아니다. */
+    /** blocked 레코드의 fixture_pin case_id 자리(봉투 전 실패에는 선택된 사례가 없다). 앱에서만 쓰는 표지다. */
     const val NO_CASE = "SYN-no-case-before-envelope"
 
     private fun sealBlocked(rid: String, input: AnalysisInput, b: BlockedRecord.Outcome, sealer: RecordSealer, caseId: String?): AnalysisOutcome = when (b) {
@@ -252,7 +252,7 @@ object S1Pipeline {
         class Failed(val code: String, val detail: String) : Sealed()
     }
 
-    /** 봉인 → readback. 저장 계열 실패(S1C_STORE_*)는 [Sealed.Failed]. 레코드 검사 실패(StrictFailure)는 C 결함이라 그대로 던진다. */
+    /** 봉인 → readback. 저장 계열 실패(S1C_STORE_*)는 [Sealed.Failed]. 레코드 검사 실패(StrictFailure)는 호출부에 전파한다. */
     private fun seal(rid: String, input: AnalysisInput, record: ByteArray, artifacts: Map<String, ByteArray>, sealer: RecordSealer): Sealed = try {
         when (val o = sealer.seal(rid, input.eventId, input.parentRequestId, createdAtOf(record), record, artifacts)) {
             is RecordSealer.Outcome.Saved -> Sealed.Done(o.recordSha256, true)

@@ -1,7 +1,7 @@
-"""E06 측정 훅(D-4) — 요청 측정 · 서버 단계 시각 · 시각 API · 클라이언트 시각 · 세션 내보내기 · 재생 smoke.
+"""합성 요청으로 본문 바이트, 처리 시각, 세션 집계를 확인한다.
 
-지표 이름은 논리 payload 바이트(앱이 읽은 HTTP 요청 본문). wire 바이트가 아니다(검증 항목).
-여기 결과는 합성 재생 smoke 이며 E06 결과가 아니다.
+논리 payload 바이트는 서버 앱이 읽은 HTTP 요청 본문 길이다.
+합성 재생 시험에서는 세 전송 조건의 집계와 촬영 참조값을 비교한다.
 """
 
 from __future__ import annotations
@@ -142,8 +142,6 @@ def test_session_export_by_delivery_mode(client):
     assert set(t["logical_payload_bytes_by_mode"]) == {"realtime", "post_landing_sync"}
 
 
-# ---- 합성 재생 smoke -----------------------------------------------------------
-
 @pytest.mark.parametrize("url", ["http://10.0.0.5:8000", "https://example.com", "http://0.0.0.0:8000"])
 def test_replay_refuses_non_loopback(url):
     with pytest.raises(ValueError):
@@ -156,7 +154,7 @@ def test_replay_accepts_loopback():
 
 
 def test_replay_smoke_three_policies(make_config, make_client, tmp_path):
-    """정책별 새 상태 디렉터리(§7 반복 공정성). 바이트 순서는 합성 이미지에서의 smoke 확인일 뿐이다."""
+    """정책마다 상태 디렉터리를 새로 만든다. 바이트 순서는 합성 이미지로 점검한다."""
     out = {}
     for policy in ("full", "roi", "metadata"):
         c = make_client(config=make_config(state_dir=tmp_path / policy))
@@ -169,7 +167,7 @@ def test_replay_smoke_three_policies(make_config, make_client, tmp_path):
     assert n_blob["metadata"] == 0 and n_blob["full"] == 6
     b = {p: out[p]["totals"]["logical_payload_bytes_all"] for p in out}
     assert b["metadata"] < b["roi"] < b["full"]
-    # 같은 seed 의 세 조건은 같은 촬영(source_ref) 을 가리킨다
+    # 하나의 시드에서 만든 세 전송 조건은 촬영 참조값을 공유한다.
     assert out["full"]["source_refs"] == out["roi"]["source_refs"] == out["metadata"]["source_refs"]
 
 

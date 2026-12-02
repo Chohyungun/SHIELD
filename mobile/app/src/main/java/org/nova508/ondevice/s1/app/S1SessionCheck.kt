@@ -28,7 +28,7 @@ import org.nova508.ondevice.s1.stub.StubSet
 /** 세션 시작 검사 한 행. [result] 는 pass · fail · not_run. 실패 행만 code · stage · detail 이 있다. */
 data class CheckRow(val id: String, val what: String, val result: String, val code: String?, val stage: String?, val detail: String?)
 
-/** 세션 시작 검사 결과(미니스펙 §3-1 7). 실패하면 설명만 끈다 — 검출 · 사건 저장은 계속한다(R4). */
+/** 시작 검사에 실패해도 검출과 사건 저장은 계속한다. 설명만 끈다. */
 sealed class S1Session {
     abstract val rows: List<CheckRow>
 
@@ -56,10 +56,9 @@ sealed class S1Session {
 }
 
 /**
- * 세션 시작 검사(검증 규칙): assets 상한 → 계약 schema 사본 sha → D 묶음 적재(검토 판정 §1 의 묶음 pin) → L 어댑터 →
- * 맵 pin(맵 파일 sha · D manifest · 앱 상수 · 어댑터 맵) → L pin(L 단계 B 게이트 표) → stub 목록 검사(schema · 분할, stage `stub_set`).
- * 첫 실패에서 멈추고 나머지 행은 not_run 이다. 세션 안에서 다시 시도하지 않는다(미니스펙 §3-4) — 다음 세션이 처음부터 다시 본다.
- * 판정 코드는 정본 이식 함수가 낸 그대로(D `K_*`, 언어모델 계약 코드)이고, C 가드 · pin 은 C 진단(`S1C_*`)이다.
+ * 앱 자산과 스키마 해시부터 확인하고 지식 묶음과 어댑터를 읽는다. 맵과 언어모델의 pin을 대조한 뒤 stub 목록을 검사한다.
+ * 첫 실패에서 멈추고 나머지 행은 `not_run`으로 기록한다. 다음 세션에서 처음부터 다시 검사한다.
+ * 지식 로더와 계약의 판정 코드는 그대로 기록한다. 앱의 자산 상한이나 pin 오류에는 `S1C_*`를 쓴다.
  */
 object S1SessionCheck {
     const val CLASS_MAP_PIN = "S1C_CLASS_MAP_PIN"
@@ -92,7 +91,7 @@ object S1SessionCheck {
 
     private fun pinFail(code: String, stage: String, detail: String): Nothing = throw Stop(code, stage, detail)
 
-    /** 판정 · 진단 예외를 (code, stage, detail) 로. 그 밖의 예외는 C 진단 `S1C_SESSION_CHECK`(예상 밖 결함). */
+    /** 판정 · 진단 예외를 (code, stage, detail) 로. 그 밖의 예외는 앱 진단 `S1C_SESSION_CHECK`(예상 밖 결함). */
     private fun stopOf(e: Throwable, defaultStage: String): Stop = when (e) {
         is Stop -> e
         is S1CFailure -> Stop(e.code, defaultStage, e.detail)
@@ -257,7 +256,7 @@ object S1SessionCheck {
     const val PROBE_REQUEST_ID = "00000000-0000-4000-8000-000000000000"
 }
 
-/** assets 에서 읽은 바이트 위의 D 묶음 원천. APK assets 에는 심볼릭 링크가 없다(미니스펙 §3-2 1행). */
+/** APK 자산으로 포장한 지식 묶음의 바이트를 읽는다. APK 자산에는 심볼릭 링크가 없다. */
 class MapBundleSource(private val files: Map<String, ByteArray>) : BundleSource {
     override fun hasSymlinkInPath() = false
     override fun isDirectory() = true

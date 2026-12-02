@@ -1,8 +1,8 @@
-"""데모 단계 C(실폰 → Mac 로컬 서버, dry-run) 호스트 보조 도구. 절차는 mobile/DEMO-stage-c.md.
+"""USB로 폰의 합성 사건을 로컬 서버에 보내고 보고서 초안을 확인한다.
 
-import · 시험에서는 기기 · 네트워크를 부르지 않는다. 폰으로 나가는 명령은 허용 목록의 모양만 실행하고
-(삭제 · 설정 변경 · S1 앱 쓰기 없음), HTTP 는 127.0.0.1 로만 나간다. 토큰은 환경변수에서만 읽고
-출력 · 증거 파일에 남기지 않는다. 서버는 로컬 설정이 없는 깨끗한 사본에서 dry-run 으로만 띄운다.
+기기 명령은 허용 목록으로 제한한다. HTTP 요청은 127.0.0.1로만 보내고
+토큰은 환경변수에서 읽어 결과 파일에 가린다. 서버는 로컬 설정 없는 사본으로
+dry-run에서 실행한다. 명령 예시는 mobile/DEMO-stage-c.md에 있다.
 """
 from __future__ import annotations
 
@@ -359,7 +359,7 @@ def clean_server_root(root: Path) -> Path:
 
 
 def consumer_check(server_root: Path, found: dict) -> dict:
-    """폰이 만든 사건을 E 의 새 임시 서버(TestClient)에 처음부터 다시 넣어 본다. 네트워크 0."""
+    """서버의 정규 본문을 새 임시 DB의 TestClient에 다시 보내 수신, 중복 처리, 보고서 조회를 확인한다."""
     root = clean_server_root(server_root)
     sys.path.insert(0, str(root))
     from fastapi.testclient import TestClient

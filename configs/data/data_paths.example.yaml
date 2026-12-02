@@ -1,6 +1,6 @@
-# 견본 — 복사해서 configs/local/data_paths.yaml(미추적)로 쓴다. ID · 개인 경로를 넣지 않는다.
-# 실데이터는 Colab 에서만 연다. mode: real 은 approval(by · at · ref) · runtime: colab · 실제 Colab
-# 판정이 모두 참이어야 열린다(data/paths.py). 이 Mac 에서는 mode: synthetic 만 쓴다.
+# 견본을 복사해 Git이 추적하지 않는 configs/local/data_paths.yaml로 쓴다.
+# ID와 개인 경로는 이 견본에 넣지 않는다. Mac에서는 mode: synthetic만 쓴다.
+# mode: real은 approval의 by, at, ref와 runtime: colab, 실제 Colab 판정을 모두 요구한다(data/paths.py).
 mode: synthetic
 runtime: mac
 approval:

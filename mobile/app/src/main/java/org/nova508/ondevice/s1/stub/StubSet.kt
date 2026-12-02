@@ -23,12 +23,11 @@ import org.nova508.ondevice.s1.json.JObj
 import org.nova508.ondevice.s1.json.JStr
 import org.nova508.ondevice.s1.json.JsonValue
 
-/** 앱 상수(L `app_constants.json` 의 `stub_set_sha256` · `profile` · `class_map_pin`). assets 밖에서 들어온 값은 받지 않는다. */
+/** 앱에 고정한 `app_constants.json`의 `stub_set_sha256`, `profile`, `class_map_pin`. 외부 값으로 바꾸지 않는다. */
 class StubApp(val stubSetSha256: String, val profile: String, val classMapPin: JObj)
 
 /**
- * 언어모델 앱 stub 목록 `nova508.llm.s1-stub-set.v0.1`(언어모델 5a4f1ae `llm/s1_phone_stub.py`, L 설계 §4 L1). 합성 전용 — 생성기는 봉인 raw
- * 를 돌려주거나 전제조건 실패를 낸다. 봉인 raw 를 조회 결과에 맞게 고쳐 쓰지 않고 모델을 부르지 않는다.
+ * 합성 전용 stub 목록 `nova508.llm.s1-stub-set.v0.1`. 생성기는 조건이 맞을 때 고정된 출력 바이트를 그대로 돌려준다.
  *
  * [check] 는 세션 시작 검사(첫 실패만, stage `stub_set`)다: 목록 sha = 앱 상수 → 읽기 v1 → 정규 바이트 → 판본 → schema →
  * profile · 맵 pin = 앱 → 프리셋(6키 · context sha · 중복) → 사례(ID 중복 · guard 의 profile · 맵 pin · 빈 범위 · 근거 사례의
@@ -44,7 +43,7 @@ class StubSet private constructor(val doc: JObj) {
 
     fun case(caseId: String): JObj = cases.first { (it["case_id"] as JStr).value == caseId }
 
-    /** 요청 시점 선택. 정확히 하나가 아니면 사례를 지어내지 않고 C 진단(검증 규칙 수정 2). */
+    /** 요청과 맞는 사례가 정확히 하나일 때만 선택한다. */
     fun selectOrDiagnose(request: JObj): JObj {
         val s = select(doc, request)
         return when (s.diagnostic) {
@@ -81,7 +80,7 @@ class StubSet private constructor(val doc: JObj) {
 
         fun contextSha256(context: JsonValue): String = Hex.sha256(PhoneContract.canonicalBytes(context))
 
-        /** 검사 없이 읽기(L `_plain(read_json(raw))`) — 선택기 층 · 요청 사실 읽기. */
+        /** 선택기에 넘길 요청의 값을 읽는다. 요청 계약 검사는 호출부에서 한다. */
         fun plainRead(raw: ByteArray): JObj = LocalRecord.plain(LJson.read(raw)) as JObj
 
         fun check(raw: ByteArray, files: Map<String, ByteArray>, app: StubApp, schema: ContractSchema): StubSet {
@@ -174,8 +173,9 @@ class StubSet private constructor(val doc: JObj) {
         }
 
         /**
-         * L `select_case`: guard 와 요청 사실(검출 수 · hold · context 누락 · context sha)만 본다. 기대값은 쓰지 않는다.
+         * 사례는 guard와 요청의 검출 수, hold, context 누락 여부와 해시로 고른다.
          * 요청 context 의 sha 와 같은 근거 사례가 기본 사례보다 먼저다. 정확히 하나가 아니면 진단.
+         * 봉인된 조회 기대값은 사례를 고른 뒤 생성 전제조건에서 실제 조회 결과와 대조한다.
          */
         fun select(stubSet: JObj, request: JObj): Selection {
             val n = (request["observations"] as JArr).items.size.toLong()
@@ -207,7 +207,7 @@ class StubSet private constructor(val doc: JObj) {
             },
         )
 
-        /** L `counter(case)`: 주입 합성 카운터 — 입력 수, 그다음 출력 수. 모델 측정이 아니다. */
+        /** 합성 사례의 토큰 카운터. 첫 호출은 기록된 입력 수를, 다음 호출은 출력 수를 돌려준다. */
         fun counter(case: JObj): TokenCounter {
             val counts = case["synthetic_counts"] as JObj
             val values = ArrayDeque(listOf(long(counts["input"])!!.toInt(), long(counts["output"])!!.toInt()))
@@ -215,8 +215,7 @@ class StubSet private constructor(val doc: JObj) {
         }
 
         /**
-         * C 서식 대체 바이트(L 설계 §4 L6 조건 1, L `template_bytes`): observed/empty · cause_unknown · missing/confirm_context ·
-         * action_hold, 검출 핸들 전부, 근거 핸들 없음, 등록 한계. catalog 문장을 바이트 그대로 쓴다(L 게이트 §2-4).
+         * 서식에는 catalog 문장을 그대로 쓰고 검출 핸들과 등록 한계를 넣는다. 근거 핸들은 비운다.
          */
         fun templateBytes(catalog: List<JObj>, n: Int, missing: Boolean): ByteArray {
             val handles = (0 until n).map { "d$it" }
@@ -229,7 +228,7 @@ class StubSet private constructor(val doc: JObj) {
             return org.nova508.ondevice.s1.explain.KnowledgeAdapterPort.encoded(J.obj("statements" to JArr(rows)))
         }
 
-        /** L `statement_adapter.wire_statement`(catalog 한 줄 → 응답 문장). */
+        /** catalog 한 줄을 응답 문장 JSON으로 만든다. */
         private fun wireStatement(catalog: List<JObj>, key: String, detections: List<String>): JObj {
             val row = catalog.firstOrNull { (it["key"] as JStr).value == key } ?: throw S1CFailure(S1C.UNSUPPORTED_VALUE, "catalog key $key")
             return J.obj(
@@ -242,9 +241,9 @@ class StubSet private constructor(val doc: JObj) {
 }
 
 /**
- * L `generator(case, raw, capture)`: 봉인 raw 를 그대로 돌려주거나 전제조건 실패(`INPUT_INVALID`/generation,
+ * 고정된 출력 바이트를 돌려주거나 전제조건 실패를 반환한다(`INPUT_INVALID`/generation,
  * `stub_case_precondition_failed`). 근거 사례는 생성 단계에서 실제 조회 결과(handle · entry_id · entry_sha256 · applicability)가
- * 봉인 기대와 같을 때만 raw 를 낸다(L 설계 §4, G9). raw 의 sha · 크기는 세션 시작 검사가 이미 봤다.
+ * 사례의 기대값과 같을 때만 출력한다. 출력 해시와 크기는 세션 시작 때 확인한다.
  */
 class SealedStubGenerator(
     private val case: JObj,

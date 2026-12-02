@@ -9,10 +9,10 @@ import java.security.MessageDigest
 /** 데모 source set 전용. 같은 합성 세 장을 실제 모델 경로로 읽으며 외부 Intent 설정은 받지 않는다. */
 object DemoBundle {
     const val MODEL = "tiny_demo_fp32.tflite"
-    /** 화면의 그림 영역에 항상 보이는 한 줄. 측정 판정(S1)과 별개 빌드라는 사실은 정보 판에 적는다. */
+    /** 프레임 위에 붙는 시연 안내. 정보 화면에서 S1 측정 빌드와의 차이를 설명한다. */
     const val BADGE = "합성 그림과 랜덤 초기화 대역 모델, 정확도 평가 아님"
     // export/configs/demo_bundle_v1.json 바이트. 생성 환경이 달라지면 조용히 새 묶음으로 대체하지 않는다.
-    private const val BUNDLE_SHA256 = "f321565e78f73ebfd062117645d8d9b780055cab6dc7002dc828ca2ee049e49c"
+    private const val BUNDLE_SHA256 = "367abc972f8e85751dd27eaf851994cac165e01beae0e8377a561dfd8c7c4740"
     private val paths = listOf("models/$MODEL", "models/tiny_demo_fp32.json",
         "inputs/demo-fixed/01-grid.png", "inputs/demo-fixed/02-stripes.png", "inputs/demo-fixed/03-dark.png")
 

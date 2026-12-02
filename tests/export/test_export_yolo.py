@@ -1,6 +1,6 @@
 """단계 7: YOLO 대역(ultralytics YAML, 랜덤 초기화) — 출력 꼴 · 변환 · INT8 좌표 단위.
 
-무거운 변환은 resource_heavy(검토 책임자 게이트에서만). 빠른 시험은 래퍼 · 패치 · e2e 비교 규칙만 본다.
+전체 모델 변환에는 resource_heavy를 붙인다. 빠른 시험은 래퍼, 패치와 e2e 비교만 확인한다.
 수치는 합성 입력 · 랜덤 초기화 대역의 것이며 정확도 · 폰 성능 주장이 아니다.
 """
 
@@ -17,7 +17,7 @@ from export import calib, cli, compare, runners, standin, synth, to_onnx, to_tfl
 NC = 8
 
 
-# --- 빠른 시험 ------------------------------------------------------------------------------
+# 빠른 시험
 
 def test_normalize_coords_wrapper_divides_box_channels_only():
     tiny = standin.build_tiny(nc=NC, imgsz=(64, 96), seed=0)
@@ -68,7 +68,7 @@ def test_cli_rejects_e2e_config(tmp_path):
         cli.build_model(cfg)
 
 
-# --- 무거운 시험(검토 책임자 게이트) ------------------------------------------------------------------
+# 전체 모델 변환
 
 def _convert(model, hw, out, precisions, calibration=None):
     to_onnx.export_onnx(model, hw, out / "m.onnx")
@@ -93,7 +93,7 @@ def test_yolo11n_raw_fp32_fp16_parity(net_guard, tmp_path, hw):
 
 @pytest.mark.resource_heavy
 def test_yolo26n_end2end_shape_and_conversion(net_guard, tmp_path):
-    # 게이트 학습 적대 검토 3: YOLO26 end2end 출력 꼴 확정(fuse 전에 end2end 를 켜야 한다).
+    # YOLO26 end2end 출력에는 fuse 전에 end2end 설정이 필요하다.
     model = standin.build_ultralytics("yolo26n.yaml", nc=NC, seed=0, end2end=True)
     with torch.no_grad():
         assert tuple(model(torch.zeros(1, 3, 320, 320)).shape) == (1, 300, 6)
@@ -113,7 +113,7 @@ def test_yolo26n_end2end_shape_and_conversion(net_guard, tmp_path):
 @pytest.mark.resource_heavy
 def test_int8_pixel_coords_collapse_scores_normalized_preserve(net_guard, tmp_path):
     # 점수를 0.5 로 둔 대역: 픽셀 좌표(0–320) 와 점수가 한 텐서면 INT8 에서 점수가 0 으로 뭉개지고,
-    # 정규화 좌표(0–1) 면 점수가 보존된다(스펙 §2-7 3 · 구현 규약).
+    # 좌표를 0–1로 정규화하면 점수의 양자화 해상도를 유지한다.
     hw = (320, 320)
     cal = calib.synthetic(n=16, h=hw[0], w=hw[1], seed=5)
     x = synth.make_inputs("pattern", n=2, h=hw[0], w=hw[1], seed=1)
@@ -129,7 +129,7 @@ def test_int8_pixel_coords_collapse_scores_normalized_preserve(net_guard, tmp_pa
         cos[norm] = (met["score"]["cosine"], met["box"]["cosine"])
     assert cos[False][0] < 0.5
     assert cos[True][0] > 0.99
-    assert cos[True][1] > 0.99  # head 안 정규화(concat 전) — 상자도 보존(1102a)
+    assert cos[True][1] > 0.99  # head에서 점수와 이어 붙이기 전에 상자 좌표를 정규화한다.
 
 
 @pytest.mark.resource_heavy
@@ -141,7 +141,7 @@ def test_cli_yolo11n_640(net_guard, tmp_path):
 
 @pytest.mark.parametrize("hw", [(320, 320), (288, 640)])
 def test_head_normalized_coords_match_wrapper_before_concat(net_guard, hw):
-    # INT8: 픽셀 상자와 점수가 head 안 concat 에서 한 scale 을 쓰면 상자가 포화된다(1102a M 모델 실측).
+    # INT8에서 픽셀 상자와 점수가 같은 스케일을 쓰면 상자가 포화된다. 중간발표 모델에서 관찰했다.
     # 그래서 정규화는 concat 전에(head 상자 복원 단계) 한다. float 에서는 래퍼(concat 뒤 나눔) 와 같아야 한다.
     head_norm = standin.build_ultralytics("yolo11n.yaml", nc=1, seed=0, normalize_coords=True, imgsz=hw)
     wrapped = standin.NormalizeCoords(standin.build_ultralytics("yolo11n.yaml", nc=1, seed=0), hw,

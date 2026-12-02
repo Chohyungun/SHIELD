@@ -1,4 +1,4 @@
-"""서브셋 importer(구현 규약 §2-1 ①~⑥, 조건 B2).
+"""학습용 서브셋 가져오기와 해시 검증.
 
 COMPLETE · SHA256SUMS · 사용 shard 해시를 모두 확인하고, tar entry 를 검사한 뒤에만 새 빈 폴더로
 추출한다. 추출한 이미지마다 subset_images.csv 의 image_sha256 과 대조한다.

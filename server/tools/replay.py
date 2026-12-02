@@ -1,14 +1,14 @@
-"""합성 재생 smoke — 합성 이벤트를 측정 세션으로 서버에 재생하고 세션 내보내기 합계를 모은다.
+"""합성 검사 이벤트를 루프백 서버에 보내 전송 조건별 요청 본문 바이트를 집계한다.
 
     NOVA508_INGEST_TOKEN=... python -m server.tools.replay --n 20 --repeats 3 \
         --base-url http://127.0.0.1:8000 --out .scratch/replay_smoke.json
 
-- 결과 이름은 "합성 재생 smoke" 다. E06 결과가 아니다(폰 · 실제 네트워크 · 실데이터 아님).
-- 루프백(127.0.0.1 · ::1 · localhost) 밖 주소는 거부한다(외부 호출 0).
-- 세 조건(full · roi · metadata) 은 같은 seed 의 같은 촬영(source_ref) 을 쓰고, event_id 는 세션마다
-  새로 만든다. 측정 세션에서는 HEAD 생략을 하지 않고 blob 을 매번 올린다(§7 · §8).
-- 반복 공정성(§7): E06 은 세션마다 새 state_dir 로 서버를 띄운다. 한 서버에 여러 세션을 재생하면
-  blob 은 "exists" 로 받아도 본문 바이트는 원장에 남는다.
+세 전송 조건(full, roi, metadata)은 같은 시드와 합성 촬영 참조값(source_ref)을
+쓴다. event_id는 세션마다 다시 만들고, 이미지 blob이 있는 경우 매번 전송한다.
+
+저장소를 비운 상태에서 본문 바이트를 비교하려면 세션마다 새 state_dir로 서버를
+띄운다. 이 명령은 실행 중인 서버에 연결하므로 여러 세션을 같은 서버에서 돌리면
+이미 있는 blob의 요청 본문도 합계에 들어간다. 결과의 label은 "합성 재생 smoke"다.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import httpx
 from server.tools.synth_events import make_event
 
 POLICIES = ("full", "roi", "metadata")
-LABEL = "합성 재생 smoke — E06 결과 아님"
+LABEL = "합성 재생 smoke"
 
 
 def check_loopback(base_url: str) -> None:
@@ -74,12 +74,13 @@ def replay_session(client: httpx.Client, *, token: str, policy: str, n: int, see
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description=LABEL)
-    ap.add_argument("--base-url", default="http://127.0.0.1:8000")
-    ap.add_argument("--n", type=int, default=20)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--repeats", type=int, default=1)
-    ap.add_argument("--out", type=Path, default=None)
+    ap = argparse.ArgumentParser(description="합성 검사 이벤트를 서버에 보내 전송 조건별 집계를 확인한다.")
+    ap.add_argument("--base-url", default="http://127.0.0.1:8000",
+                    help="미리 시작한 루프백 서버 주소. 서버와 같은 NOVA508_INGEST_TOKEN이 필요하다.")
+    ap.add_argument("--n", type=int, default=20, help="세션당 합성 이벤트 수")
+    ap.add_argument("--seed", type=int, default=0, help="합성 촬영을 생성하는 시드")
+    ap.add_argument("--repeats", type=int, default=1, help="세 전송 조건을 반복하는 횟수")
+    ap.add_argument("--out", type=Path, default=None, help="JSON을 쓸 파일. 생략하면 표준 출력에 쓴다.")
     args = ap.parse_args(argv)
     check_loopback(args.base_url)
     token = os.environ.get("NOVA508_INGEST_TOKEN")

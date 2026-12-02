@@ -1,14 +1,14 @@
 """기하 골든 v0.1 생성기 · 독립 오라클(nova508.model_io/v0.1 §2 · §3 · §4, configs/train/model_io_v01.md).
 
 기대값은 문서의 식만으로 계산한다. 구현(training.preprocess · training.postprocess)과 numpy · cv2 를
-import 하지 않는다(시험 T2). 거꾸로 training/ · fl/ 의 다른 모듈도 이 모듈을 import 하지 않는다.
+import 하지 않는다. training과 fl의 런타임 코드도 이 생성기를 import 하지 않는다.
 
-- 새 크기: 정본은 binary64 연산 순서다(검증 규칙). r = min(fl(W/w), fl(H/h)) → fl(n·r) → 동점 짝수
+- 새 크기: 규격의 binary64 연산 순서를 따른다. r = min(fl(W/w), fl(H/h)) → fl(n·r) → 동점 짝수
   반올림 → max(1, ·). fl(q) = float(Fraction) 는 CPython 에서 올바른 반올림이라 IEEE-754 binary64 연산을
   Fraction 위에서 그대로 흉내 낸다. 정확 유리수 크기도 함께 기록한다(binary64_tie 사례만 다르다).
 - 좌표 · 유지 여부: 정확 유리수. JSON 에는 binary64 로 올바르게 반올림한 값과 "p/q" 문자열을 함께 쓴다.
 - 레코드 xywh: 정확 유리수의 소수 3자리 반올림. 값마다 반올림 경계((k+½)/1000)까지 거리가
-  RECORD_BOUNDARY_MARGIN_PX = 2·COORDS_ABS_PX 이하면 생성을 거부한다(검증 규칙). 폭 · 높이는 두 좌표의
+  RECORD_BOUNDARY_MARGIN_PX = 2·COORDS_ABS_PX 이하면 생성을 거부한다. 폭 · 높이는 두 좌표의
   차라 구현 오차가 최대 2·COORDS_ABS_PX 까지 합쳐지므로, 이 여유가 있어야 좌표 허용오차 안의 구현이
   같은 소수 3자리(동점 짝수든 HALF_UP 이든)를 낸다.
 
@@ -54,8 +54,8 @@ ORIENTATION_STORED_WH = (5, 3)
 ORIENTATION_POINT = (1, 0)
 
 # (id, group, note, stored_wh, exif_orientation, input_wh, inverse input_xyxy, forward frame_xyxy)
-# approved9 의 입력은 정합안 제안 JSON(sha256 0a5d99de…2a22) 과 같다. forward 상자 · supplement 는 미니스펙
-# 구현 규약 §2-10(검증 규칙 승인).
+# approved9는 정합안 JSON(SHA-256 0a5d99de…2a22)의 입력을 쓴다.
+# 순변환 상자와 supplement의 근거는 configs/train/model_io_v01.md §9를 참고한다.
 CASES = [
     (
         "wide_axis_scale",

@@ -178,9 +178,12 @@ def test_receipt_does_not_hide_post_download_tampering(setup, tmp_path):
 def test_real_approval_records_are_complete_and_models_separate():
     directory = Path("configs/llm/approvals")
     models = []
+    runtimes = set()
     for path in sorted(directory.glob("*.json")):
-        if path.stem == "runtime":
+        if json.loads(path.read_bytes()).get("schema_version") == "nova508.llm.runtime-approval.v1":
+            runtimes.add(path.stem)
             continue
         doc = a.load_approval(path, a.file_sha256(path))
         models.append(doc["model_id"])
+    assert runtimes == {"runtime", "runtime_report6_qwen35"}
     assert set(models) == set(a.MODEL_IDS)

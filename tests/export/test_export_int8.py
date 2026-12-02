@@ -60,7 +60,7 @@ def test_synthetic_calibration_is_marked_smoke_only(tiny_int8):
     assert info["calibration"]["n"] == 8
 
 
-# --- 보정 split 가드 (평가 자산 격리, docs/REPRODUCIBILITY.md 불변조건 2) ---
+# 보정 split 가드 (평가 자산 격리, docs/REPRODUCIBILITY.md 불변조건 2)
 
 def _records(splits):
     return [{"id": f"img{i:03d}", "split": s} for i, s in enumerate(splits)]
@@ -88,7 +88,7 @@ def test_real_data_calibration_is_fail_closed():
         calib.from_manifest("anything.jsonl", n=10, seed=0)
 
 
-# --- 폰 비교 허용치: float I/O 와 정수 I/O 를 나눈다 (검증 항목) ---
+# 폰 비교 허용치: float I/O 와 정수 I/O 를 나눈다 (검증 항목)
 
 def test_phone_tolerance_key_routing():
     k = compare.phone_tolerance_key

@@ -1,4 +1,4 @@
-"""Expectation authoring only: no server/parser/canonical imports. Run before implementation."""
+"""Author fixed test expectations without importing the server parser or canonicalizer."""
 
 import hashlib
 import json
@@ -77,7 +77,7 @@ def raw(ev):
 
 
 def normalized(ev):
-    # Explicit contract oracle, not production code. Typed fields are authored as JSON numbers.
+    # Use JSON numbers for the numeric fields in the expected records.
     d = deepcopy(ev)
     d.pop("delivery", None)
     d["capture"]["captured_at"] = (

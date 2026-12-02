@@ -1,4 +1,4 @@
-"""단계 6: 참조 후처리(letterbox 역변환 · 클래스별 NMS → 원본 픽셀 COCO xywh) 와 Kotlin 공용 fixture."""
+"""letterbox 역변환과 클래스별 NMS를 검사한다. 결과는 Kotlin 시험과 같은 원본 픽셀 COCO xywh를 쓴다."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def test_class_wise_nms_keeps_other_class_and_suppresses_same_class():
 
 
 def test_conf_threshold_inclusive_and_iou_threshold_exclusive():
-    # 점수 == conf 는 남긴다(B 7-3 "conf ≥ τ"). IoU == iou 는 억제하지 않는다(IoU > iou 만 억제).
+    # 점수가 conf와 같으면 남긴다. IoU가 iou를 넘을 때만 같은 클래스의 상자를 억제한다.
     raw = _raw([(5, 5, 10, 10), (5, 2.5, 10, 5)], [[0.5], [0.25]])  # IoU 정확히 0.5
     dets = nms.postprocess_raw(raw, conf=0.25, iou=0.5, max_det=10, src_w=10, src_h=10,
                                dst_w=10, dst_h=10)
@@ -77,7 +77,7 @@ def test_ties_broken_by_anchor_index_and_max_det():
 
 
 def test_output_is_original_pixel_coco_xywh_clipped():
-    # 640×640 레터박스 입력의 박스를 4032×1816 원본 픽셀 COCO xywh(좌상단 원점) 로 되돌린다(공통 결정 C4).
+    # 640×640 레터박스 입력의 박스를 4032×1816 원본 픽셀 COCO xywh(좌상단 원점) 로 되돌린다.
     p = nms.letterbox_params(4032, 1816, 640, 640)
     cx, cy = 320.0, p.top + 10.0  # 위쪽 가장자리 근처, 일부는 패딩 영역으로 넘친다
     raw = _raw([(cx, cy, 64.0, 40.0)], [[0.9]])

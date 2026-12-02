@@ -1,9 +1,9 @@
-"""스크래치 우선 pool v1 — 검토 책임자 보충(1024e-1)의 pool 정의를 감사 이미지 표에 적용한다.
+"""라벨 감사 표에서 스크래치와 정상 이미지 후보를 고른다.
 
 scratch pool = 302 보유 · 부위 ∉ exclude_parts · 스크래치 상자 최대 면적비 ≥ min_max_area_ratio.
 part_tier = flat_hull(flat_parts) / cabin_engine(그 밖). 정상 pool = normal_archives 의 101 이미지 전부.
 group_id 는 **전체 모집단**(모든 클래스)에서 만든 묶음(R2 촬영일 + 부위 + 연속 시각, R4)이다 — 스크래치만으로
-묶으면 사이의 다른 클래스 이미지가 빠져 한 세션이 갈라진다(구현 규약). 고정 시험셋 후보 =
+묶으면 사이의 다른 클래스 이미지가 빠져 한 촬영 세션이 갈라진다. 고정 시험셋 후보 =
 test_candidate_tiers 이미지를 담은 묶음의 pool 이미지 전부. 산출물은 파일 단위 상세라 미추적 폴더에만 쓴다.
 """
 

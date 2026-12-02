@@ -1,9 +1,9 @@
-"""학습된 ultralytics 체크포인트(.pt) 를 export 꼴로 적재한다(1102a: 모듈 중간 과제 모델).
+"""중간발표 모델의 Ultralytics 체크포인트(.pt)를 변환용으로 불러온다.
 
 - sha256 을 먼저 대조하고, 다르면 열지 않는다(pickle 적재 전 확인).
 - ultralytics 저장 꼴: {"model": half 모델, "ema": None, ...} 또는 ema 에 모델. float 로 올린 뒤
   standin.export_form 과 같은 순서(fuse → eval → head.export) 로 둔다.
-- 출력 [1, 4+nc, A] raw. normalize_coords=True 면 좌표 0–1(INT8 점수 보존, 스펙 §2-7 3).
+- 출력 [1, 4+nc, A] raw. normalize_coords=True 면 좌표 0–1 범위로 정규화해 INT8에서 좌표와 점수의 범위 차이를 줄인다.
 """
 
 from __future__ import annotations

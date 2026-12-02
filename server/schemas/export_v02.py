@@ -1,4 +1,4 @@
-"""v0.2 JSON Schema만 새 파일에 내보낸다. 기존 export와 계약 사본은 변경하지 않는다."""
+"""검사 이벤트 v0.2의 JSON Schema를 내보낸다."""
 from __future__ import annotations
 
 import json

@@ -1,6 +1,6 @@
-"""알림 outbox · 규칙 · 반복 억제 · dry-run 로그 · Discord payload (D-3, 구현 규약).
+"""알림 규칙과 반복 억제, dry-run 기록 및 Discord 메시지 시험.
 
-실전송은 없다(소켓 차단 fixture 아래). "한 번만" 은 DB 행 기준이며 외부 전달 보장이 아니다.
+외부 소켓을 막고 DB 행 기준으로 중복 여부를 센다.
 """
 
 from __future__ import annotations

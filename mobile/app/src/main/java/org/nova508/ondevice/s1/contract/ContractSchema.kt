@@ -18,12 +18,12 @@ import org.nova508.ondevice.s1.json.StrictJsonReader
 import java.math.BigInteger
 
 /**
- * L `_schema` / `validate_schema`(06302aa s1_phone_contract.py :151~:237, 5a4f1ae 에서 바뀌지 않음)의 이식.
+ * `s1_phone_contract.py`의 `_schema`와 `validate_schema`를 옮겼다.
  * 일반 JSON Schema 엔진이 아니라 L schema 4개(v0.2 봉투 · 레코드 · 자료 목록, stub 목록 v0.1)가 쓰는 키워드 부분집합만 그 순서대로 본다:
  * anyOf → const → enum → type(+정수 범위) → minLength · pattern → required · additionalProperties · properties
  * → minItems · items → allOf → if/then/else. 실패는 모두 TYPE_MISMATCH(stage 는 호출자).
  * 정규식은 Python `re.fullmatch` 의미로 옮긴다: `\d` 는 Python Nd 표([PyText])로 바꾸고, 그 밖의 문자 부류
- * escape(`\w` `\s` `\b` 등)가 나오면 지원하지 않는 schema 로 보고 C 진단으로 멈춘다.
+ * escape(`\w` `\s` `\b` 등)가 나오면 지원하지 않는 schema 로 보고 앱 진단으로 멈춘다.
  */
 class ContractSchema private constructor(val name: String, val root: JObj) {
     private val patterns = HashMap<String, Regex>()
@@ -130,11 +130,11 @@ class ContractSchema private constructor(val name: String, val root: JObj) {
     }
 
     companion object {
-        /** 언어모델 5a4f1ae 계약 v0.2 schema 사본의 sha256(검증 규칙 단계 B, 독립 검토 전). 읽기 전에 먼저 대조한다. */
+        /** 언어모델 계약 v0.2의 스키마 사본에 기대하는 SHA-256. 사본의 바이트를 대조한 뒤 JSON을 읽는다. */
         val PINNED = mapOf(
             "phone_call" to "cfcf44cb9071a1f0281d3009c70075f5b3958142be5e9f07941573d9bed6dba0",
             "analysis_local_record" to "97a674835224cb752bdbc278855beb27f7dc70d7e502cb5868bc744976aa4b48",
-            // 언어모델 a5b1146 `contracts/s1_r2/analysis_local_record.v0.3.schema.json`(레코드 v0.3 — v0.2 와 상수 둘만 다르다).
+            // 레코드 v0.3의 스키마는 v0.2와 상수 두 개만 다르다.
             "analysis_local_record_v03" to "2067f779aa8af1e20bf293cc010eaac2a9ff55e7ef46bbb50692035b6a6695f6",
             "golden_manifest" to "3b211d84dba40a12cb24f7592e765e5a3f762ea7128a4c7c042ace457f3c4f50",
             "stub_set" to "518a58da7bdd9f93c99e5dc32f875f2a016654505a87f9a851b2ec1a868fbf9f",

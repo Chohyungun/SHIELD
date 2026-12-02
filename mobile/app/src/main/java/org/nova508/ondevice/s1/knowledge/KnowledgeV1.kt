@@ -11,7 +11,7 @@ import org.nova508.ondevice.s1.json.JsonValue
 import org.nova508.ondevice.s1.json.PyText
 import org.nova508.ondevice.s1.json.UnicodeScalars
 
-/** D `SelectedEntry`(knowledge_v1.py :27). payload · approval 은 검증된 JSON 트리 그대로(읽기 전용으로 다룬다). */
+/** 선택한 지식 항목. 검증된 payload와 approval의 JSON 트리는 읽기 전용으로 다룬다. */
 class SelectedEntry(
     val area: String,
     val payload: JObj,
@@ -25,7 +25,7 @@ class SelectedEntry(
     val entrySha256: String get() = (payload["entry_sha256"] as JStr).value
 }
 
-/** D `Selection`(:38). scope_issues 는 비적격 항목 ID → 사유 목록(이행 의존 포함, 정렬됨). */
+/** `scope_issues`에는 부적격 항목 ID별로 정렬한 사유 목록을 담는다. 전이 의존 항목의 사유도 포함한다. */
 class Selection(
     val eligible: List<SelectedEntry>,
     val unknownScope: List<SelectedEntry>,
@@ -37,7 +37,7 @@ class Selection(
 )
 
 /**
- * D `KnowledgeV1`(:51) 과 `load_knowledge_v1`(:158). 적재는 `read_bundle` → `validate_entries` → 부적격이 하나라도 있으면
+ * 지식 묶음을 읽고 항목을 검증한다. 부적격 항목이 하나라도 있으면
  * `K_INELIGIBLE_BUNDLE`. 항목 순서는 영역(domain · common · extension) 순, 그 안에서 entry_id(code point) 순.
  */
 class KnowledgeV1 private constructor(
@@ -155,7 +155,7 @@ class KnowledgeV1 private constructor(
 
     private fun deps(payload: JObj) = (payload["dependencies"] as JArr).items.map { ((it as JObj)["entry_id"] as JStr).value }
 
-    /** D 적재 대조 기대의 `dependency_order`: 적재된 항목 순서로 다시 구한 의존 먼저 순서. */
+    /** `dependency_order` 대조용. 적재한 항목 순서에서 의존 항목을 먼저 배치한다. */
     fun dependencyOrder(): List<String> =
         EntryValidator.dependencyOrder(LinkedHashMap(entries.associate { it.entryId to it.payload }))
 

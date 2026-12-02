@@ -17,12 +17,12 @@ class _Strict(BaseModel):
 
 
 class ModelCfg(_Strict):
-    arch: Literal["yolo11n", "yolo26n"] = "yolo11n"
+    arch: Literal["yolo11n", "yolo11s", "yolo11m", "yolo26n"] = "yolo11n"
     nc: int = Field(8, ge=1)
     imgsz: tuple[int, int] = (640, 640)  # (W, H)
     init: Literal["random", "file"] = "random"
     init_file_sha256: str | None = None
-    # 게이트 Important 3: C 와의 export smoke 로 출력 꼴을 확정했는지. yolo26n 실데이터 학습은 true 일 때만
+    # 실데이터 YOLO26n 학습 전에 변환 시험에서 출력 모양을 확인해야 한다.
     export_shape_confirmed: bool = False
 
     @field_validator("imgsz")
@@ -87,7 +87,8 @@ class EvalCfg(_Strict):
     conf_deploy: float = Field(0.25, ge=0, le=1)
     max_det_deploy: int = Field(100, ge=1)
     match_iou: float = Field(0.5, gt=0, le=1)
-    # 보고 체크포인트: best = val 점수 최대(동률 → 이른 라운드), last = 마지막 라운드(E01 계약 §4 — val 선택 금지)
+    # best는 val 점수가 가장 높은 라운드다(동점이면 이른 라운드).
+    # E01의 보고용 모델은 마지막 라운드다. val 점수는 학습 상태를 살피는 데만 쓴다.
     report_checkpoint: Literal["best", "last"] = "best"
 
 
@@ -118,8 +119,8 @@ class FLCfg(_Strict):
 
 class IOCfg(_Strict):
     checkpoint_every_rounds: int = Field(1, ge=1)
-    # 라운드 체크포인트 보존(결정 1102b): 0 이면 전부 보존. k > 0 이면 k 의 배수 라운드 + 마지막 keep_last 개만
-    # 남기고, 이 실행이 만든 나머지 라운드 체크포인트는 다음 라운드들이 완료된 뒤 지운다(로컬 · 미러).
+    # 0이면 모든 라운드를 보존한다. k > 0이면 k의 배수와 최근 checkpoint_keep_last개를 보존한다.
+    # 나머지는 라운드 완료 뒤 지운다. 로컬과 미러에서 이 실행이 만든 파일만 정리한다(training.checkpoint).
     checkpoint_keep_every: int = Field(0, ge=0)
     checkpoint_keep_last: int = Field(2, ge=1)
     publish_retries: int = Field(5, ge=0)
@@ -173,16 +174,25 @@ class TrainConfig(_Strict):
         data = serialize(self)
         if self.e02_augment is None:
             data.pop("e02_augment", None)
+        elif self.e02_augment.mosaic_off_scope == "run" and "e02_augment" in data:
+            data["e02_augment"].pop("mosaic_off_scope", None)
         return data
 
 
 class E02AugmentCfg(_Strict):
     mosaic: float = Field(ge=0, le=1)
-    mosaic_off_epochs: int = Field(ge=0)
+    mosaic_off_epochs: int = Field(ge=0, le=200)
     vflip: float = Field(ge=0, le=1)
     mosaic_translate: float = Field(ge=0, lt=0.5)
     min_box_px: float = Field(gt=0)
     min_visible_fraction: float = Field(ge=0, le=1)
+    mosaic_off_scope: Literal["run", "stage"] = "run"
+
+    @model_validator(mode="after")
+    def _mosaic_off_limit(self) -> E02AugmentCfg:
+        if self.mosaic_off_scope == "stage" and self.mosaic_off_epochs > 100:
+            raise ValueError("Per-stage mosaic-off epochs must be in [0, 100]")
+        return self
 
 
 TrainConfig.model_rebuild()

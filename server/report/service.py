@@ -1,9 +1,9 @@
-"""보고서 생성 · 복구 · 판 · 검토 상태.
+"""초안을 만들고 보고서 수정 이력과 검토 상태를 기록한다.
 
-생성은 reports.status='pending' 일 때만 1판을 쓴다(확인과 삽입을 한 트랜잭션에서 — 두 번 생성되지 않음).
-pending 행은 수집 트랜잭션에서 이벤트와 함께 생기므로(게이트 D1), 커밋 뒤 · 생성 전에 프로세스가 죽어도
-남아 있다가 기동 복구 스캐너(recover_pending) 나 중복 재전송에서 생성된다.
-생성 중 예외는 failed + 오류 문구로 남긴다. 자동 재시도는 pending 에만 한다(기동 반복 사고 방지).
+수집 트랜잭션에서 생긴 pending 행은 이벤트와 함께 커밋된다. 초안을 쓰기 전에
+프로세스가 종료되면 기동 시 또는 같은 이벤트의 재전송 시 생성한다.
+생성 여부를 확인하고 첫 판을 쓰는 작업은 한 트랜잭션에서 한다. 생성에 실패하면
+오류와 함께 failed로 기록한다. 자동 복구 대상은 pending 행이다.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 from server import db
 from server.classmap import ClassMapRegistry
+from server.notify.bundles import load_committed_bundle, queue_bundle
 from server.notify.reports import enqueue_report
 from server.report.knowledge import Knowledge
 from server.report.template_v1 import (
@@ -68,8 +69,8 @@ class ReportService:
         self.knowledge = knowledge
         self.notify_config = notify_config
         self.after_review = after_review
+        self.after_bundle_pending = None
 
-    # ---- 생성 ----------------------------------------------------------------
     def generate_if_pending(self, event_id: str) -> str:
         r, e = db.reports, db.events
         with self.engine.connect() as conn:
@@ -109,15 +110,19 @@ class ReportService:
                              .values(status="failed", last_error=f"{type(exc).__name__}: {exc}"[:500],
                                      updated_at=db.utcnow_iso()))
             return "failed"
+        return self.persist_draft(row.report_id, draft, generator, author)
+
+    def persist_draft(self, report_id, draft, generator, author):
+        r = db.reports
         now = db.utcnow_iso()
         try:
             with self.engine.begin() as conn:
-                cur = conn.execute(select(r.c.status).where(r.c.report_id == row.report_id)
+                cur = conn.execute(select(r.c.status).where(r.c.report_id == report_id)
                                    ).scalar_one()
                 if cur != "pending":
                     return cur
                 conn.execute(insert(db.report_revisions).values(
-                    report_id=row.report_id, revision=1, generator=generator, author=author,
+                    report_id=report_id, revision=1, generator=generator, author=author,
                     created_at=now, header_md=draft.header_md,
                     sections_json=json.dumps(draft.sections, ensure_ascii=False),
                     rendered_md=render_document(draft.header_md, draft.sections),
@@ -126,26 +131,28 @@ class ReportService:
                     knowledge_sha256=draft.knowledge_sha256,
                     class_map_digest=draft.class_map_digest,
                 ))
-                conn.execute(update(r).where(r.c.report_id == row.report_id).values(
+                conn.execute(update(r).where(r.c.report_id == report_id).values(
                     status="draft", head_revision=1, last_error=None, updated_at=now))
         except IntegrityError:
             with self.engine.connect() as conn:
-                return conn.execute(select(r.c.status).where(r.c.report_id == row.report_id)
+                return conn.execute(select(r.c.status).where(r.c.report_id == report_id)
                                     ).scalar_one()
         return "draft"
 
     def recover_pending(self) -> int:
-        """기동 복구 스캐너. pending 보고서를 모두 생성하고 draft 가 된 수를 돌려준다."""
+        """기동 시 pending 보고서를 처리하고 draft가 된 건수를 반환한다."""
         with self.engine.connect() as conn:
             ids = conn.execute(select(db.reports.c.event_id)
-                               .where(db.reports.c.status == "pending")
+                               .where(db.reports.c.status == "pending",
+                                      db.reports.c.event_id.is_not(None))
                                .order_by(db.reports.c.report_id)).scalars().all()
         return sum(1 for eid in ids if self.generate_if_pending(eid) == "draft")
 
     def regenerate(self, report_id: int) -> str:
         r = db.reports
         with self.engine.begin() as conn:
-            row = conn.execute(select(r.c.event_id, r.c.status).where(r.c.report_id == report_id)
+            row = conn.execute(select(r.c.event_id, r.c.bundle_id, r.c.status)
+                               .where(r.c.report_id == report_id)
                                ).first()
             if row is None:
                 raise ReportError(404, "not_found", "보고서가 없다")
@@ -154,9 +161,12 @@ class ReportService:
                                   f"{row.status} 상태의 보고서는 다시 생성하지 않는다(실패 · 대기만)")
             conn.execute(update(r).where(r.c.report_id == report_id)
                          .values(status="pending", updated_at=db.utcnow_iso()))
-        return self.generate_if_pending(row.event_id)
+        if row.event_id is not None:
+            return self.generate_if_pending(row.event_id)
+        if self.after_bundle_pending is not None:
+            self.after_bundle_pending()
+        return "pending"
 
-    # ---- 조회 ----------------------------------------------------------------
     def _head(self, conn, report_id: int, revision: int):
         if revision <= 0:
             return None
@@ -166,16 +176,22 @@ class ReportService:
         return _revision_json(row) if row else None
 
     def get_for_event(self, event_id: str) -> dict | None:
+        return self._get(db.reports.c.event_id, event_id)
+
+    def get_for_bundle(self, bundle_id: str) -> dict | None:
+        return self._get(db.reports.c.bundle_id, bundle_id)
+
+    def _get(self, subject, subject_id) -> dict | None:
         r = db.reports
         with self.engine.connect() as conn:
-            row = conn.execute(select(r).where(r.c.event_id == event_id)).first()
+            row = conn.execute(select(r).where(subject == subject_id)).first()
             if row is None:
                 return None
             head = self._head(conn, row.report_id, row.head_revision)
             n_actions = conn.execute(select(func.count()).select_from(db.review_actions)
                                      .where(db.review_actions.c.report_id == row.report_id)
                                      ).scalar_one()
-        return {"report_id": row.report_id, "event_id": row.event_id, "status": row.status,
+        return {"report_id": row.report_id, subject.name: subject_id, "status": row.status,
                 "head_revision": row.head_revision, "last_error": row.last_error,
                 "updated_at": row.updated_at, "review_action_count": n_actions,
                 "revision": head}
@@ -193,7 +209,9 @@ class ReportService:
                                 .where(db.review_actions.c.report_id == report_id)
                                 .order_by(db.review_actions.c.id)).all()
         return {
-            "report_id": rep.report_id, "event_id": rep.event_id, "status": rep.status,
+            "report_id": rep.report_id,
+            **({"bundle_id": rep.bundle_id} if rep.bundle_id else {"event_id": rep.event_id}),
+            "status": rep.status,
             "head_revision": rep.head_revision,
             "revisions": [_revision_json(x) for x in revs],
             "review_actions": [
@@ -204,7 +222,6 @@ class ReportService:
             ],
         }
 
-    # ---- 수정 · 검토 -----------------------------------------------------------
     def edit(self, report_id: int, *, base_revision: int, sections: dict[str, str], editor: str,
              note: str) -> int:
         unknown = set(sections) - set(SECTION_KEYS)
@@ -240,7 +257,7 @@ class ReportService:
 
     def review(self, report_id: int, *, action: str, reviewer: str, note: str, revision: int,
                review_duration_ms: int | None = None) -> str:
-        """revision = 검토자가 읽은 판. 그 사이 새 판이 저장됐으면 409(보지 않은 판을 승인하지 않게)."""
+        """검토자가 읽은 판이 최신 판과 다르면 409를 반환한다."""
         r = db.reports
         now = db.utcnow_iso()
         with self.engine.begin() as conn:
@@ -263,7 +280,12 @@ class ReportService:
             conn.execute(update(r).where(r.c.report_id == report_id)
                          .values(status=to, updated_at=now))
             if self.notify_config is not None:
-                enqueue_report(conn, self.notify_config, rep, to, review.inserted_primary_key[0], now)
+                review_id = review.inserted_primary_key[0]
+                if rep.event_id is not None:
+                    enqueue_report(conn, self.notify_config, rep, to, review_id, now)
+                elif to == "approved" and self.notify_config.report6_enabled:
+                    manifest = load_committed_bundle(conn, rep.bundle_id)
+                    queue_bundle(conn, self.notify_config, manifest["bundle"], to, now, review_id)
         if self.after_review is not None:
             self.after_review()
         return to

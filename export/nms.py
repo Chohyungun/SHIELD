@@ -78,7 +78,7 @@ def _iou(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def postprocess_raw(raw: np.ndarray, conf: float, iou: float, max_det: int, src_w: int,
-                    src_h: int, dst_w: int, dst_h: int, coords: str = "input_pixels") -> list[dict]:
+                    src_h: int, dst_w: int, dst_h: int, coords: str = "input_pixels", *, class_agnostic: bool = False) -> list[dict]:
     if coords not in {"input_pixels", "normalized"}:
         raise ValueError(f"unsupported output coords: {coords}")
     out = np.asarray(raw, np.float64)
@@ -95,7 +95,7 @@ def postprocess_raw(raw: np.ndarray, conf: float, iou: float, max_det: int, src_
     xyxy = np.stack([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], 1)
     kept: list[int] = []
     for i in cand:
-        if any(cls[j] == cls[i] and _iou(xyxy[i], xyxy[j]) > iou for j in kept):
+        if any((class_agnostic or cls[j] == cls[i]) and _iou(xyxy[i], xyxy[j]) > iou for j in kept):
             continue
         kept.append(i)
         if len(kept) == max_det:

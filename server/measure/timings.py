@@ -1,8 +1,7 @@
-"""요청 단위 서버 단계 시각(서버 monotonic) — 측정 미들웨어가 열고, 수집 경로가 mark 한다.
+"""요청 시작부터 각 단계까지 monotonic clock으로 잰 경과 시간(ms).
 
-contextvar 에 가변 dict 를 둔다. starlette 의 run_in_threadpool 은 context 를 복사해 넘기므로
-작업 스레드에서 한 mark 도 같은 dict 에 남는다. 측정 대상이 아닌 요청에서는 mark 가 아무 일도 안 한다.
-벽시계와 섞지 않는다 — 단계 값은 요청 시작부터의 경과(ms) 로만 내보낸다.
+Starlette의 run_in_threadpool은 context를 복사하므로 가변 dict를 ContextVar에 넣어
+작업 스레드에서도 같은 기록에 쓴다. 측정 대상이 아닌 요청은 mark를 건너뛴다.
 """
 
 from __future__ import annotations

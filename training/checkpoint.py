@@ -1,4 +1,4 @@
-"""라운드 끝 기록 · 재개 판정(구현 규약, 조건 B3 · B4).
+"""학습 체크포인트 기록과 재개.
 
 `RunRecorder` 가 Local · Pooled(training/run.py) 와 FedAvg 서버(fl/server_app.py) 에 공통이다.
 - 라운드 r 은 체크포인트 → 라운드 지표 파일 순으로 게시한다. 지표 파일이 가리키는 체크포인트(sha256)
@@ -177,7 +177,7 @@ class RunRecorder:
         self.segment: dict = {}
         self.data_inputs: dict = {}
 
-    # ---- 게시 · 미러 동기화 -------------------------------------------------
+    # 게시와 미러 동기화
     def publish(self, kind: str, name: str, data: bytes, *, exclusive: bool = False) -> Published:
         pub = publish_bytes(
             data, self.local.dir(kind), name, exclusive=exclusive, **self.publish_kw
@@ -208,7 +208,7 @@ class RunRecorder:
             return self.mirror, "mirror"
         return self.local, "local"
 
-    # ---- 시작 · 재개 ---------------------------------------------------------
+    # 시작과 재개
     def begin(self, *, data_inputs: dict) -> ResumeState | None:
         self.data_inputs = deepcopy(data_inputs)
         for dirs in (self.local, self.mirror):
@@ -317,7 +317,7 @@ class RunRecorder:
             len(history), payload, ck_best, [mm for mm, _ in history], src_name, ck.path.name
         )
 
-    # ---- 라운드 끝 · 완료 ----------------------------------------------------
+    # 라운드 끝과 실행 완료
     def end_round(
         self,
         r: int,
@@ -331,6 +331,7 @@ class RunRecorder:
         peak_memory: dict | None = None,
         inputs: dict | None = None,
         extra: dict | None = None,
+        ema_state: dict | None = None,
     ) -> dict:
         ms_sha = model_state_sha256(state_dict)
         self.best = better(self.best, Best(SCORE_METRIC, score, r, epochs_done, ms_sha))
@@ -352,6 +353,8 @@ class RunRecorder:
             "extra": extra or {},
             "rng_state": capture_rng(),  # 라운드 끝 전역 RNG — 재개 때 되돌린다
         }
+        if ema_state is not None:
+            payload["ema_state"] = ema_state
         ck = self.publish("ckpts", round_ckpt_name(r), checkpoint_bytes(payload))
         ck_id = {"name": ck.path.name, "sha256": ck.sha256}
         best = None

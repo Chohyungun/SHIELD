@@ -1,4 +1,4 @@
-"""실제 Gradle XML 결과가 없거나 demo 시험이 누락·skip되면 인계를 통과시키지 않는다."""
+"""Gradle XML 결과에서 데모 시험의 누락과 건너뜀을 검출한다."""
 
 import re
 import xml.etree.ElementTree as ET
@@ -26,9 +26,9 @@ def results(build, debug_count=287, demo_methods=DEMO_METHODS, include_delivery=
     ]
     if include_delivery:
         for name in ("DeliverySenderTest", "LoopbackHttpTest", "DeliveryViewTest", "DemoFlightTest",
-                     "DemoScreenTest"):
+                     "DemoScreenTest", "report/ReplayContractTest"):
             source = Path(f"mobile/app/src/testDemo/java/org/nova508/ondevice/demo/{name}.kt").read_text()
-            suites.append(("demo", "org.nova508.ondevice.demo." + name,
+            suites.append(("demo", "org.nova508.ondevice.demo." + name.replace("/", "."),
                            re.findall(r"@Test\s+fun\s+(\w+)\(", source)))
     for variant, name, methods in suites:
         root = ET.Element("testsuite", {"name": name, "tests": str(len(methods)),
@@ -44,7 +44,7 @@ def test_actual_demo_methods_and_debug_floor_are_required(tmp_path):
     results(tmp_path)
     counts = check_unit_test_results(tmp_path)
     # 합성 XML의 수이며 Gradle 실행 수가 아니다.
-    assert counts == {"debug": 287, "demo": 325, "demo_specific": 49, "demo_common": 276}
+    assert counts == {"debug": 287, "demo": 343, "demo_specific": 67, "demo_common": 276}
 
 
 @pytest.mark.parametrize("common_count", [0, 275])
@@ -90,7 +90,7 @@ def test_delivery_results_must_really_execute_in_demo_only(tmp_path, fault):
 
 @pytest.mark.parametrize("suite", ["DemoFlightTest", "DeliverySenderTest", "DeliveryViewTest"])
 def test_stage_e_methods_are_required_by_name(tmp_path, suite):
-    """단계 E: 직접 촬영 운용 시험과 출처 허용 시험이 빠지거나 옛 이름으로 바뀌면 통과시키지 않는다."""
+    """직접 촬영 운용과 출처 제한 시험의 누락이나 이름 변경을 검출한다."""
     results(tmp_path)
     path = tmp_path / f"test-results/testDemoUnitTest/TEST-org.nova508.ondevice.demo.{suite}.xml"
     root = ET.parse(path).getroot()
@@ -117,7 +117,7 @@ def test_flight_results_alone_missing_is_rejected(tmp_path):
 @pytest.mark.parametrize("required", ["noticesKeepTheScopeStatement", "boxFollowsTheFrameAndStaysInsideIt",
                                       "otherTextIsKeptAsANoteNotGuessed"])
 def test_stage_f_screen_methods_are_required_by_name(tmp_path, required):
-    """단계 F: 주장 범위 문구 · 상자 좌표 · 상태 줄 해석 시험이 빠지거나 이름이 바뀌면 통과시키지 않는다."""
+    """안내 문구, 상자 좌표, 상태 줄 시험의 누락이나 이름 변경을 검출한다."""
     results(tmp_path)
     path = tmp_path / "test-results/testDemoUnitTest/TEST-org.nova508.ondevice.demo.DemoScreenTest.xml"
     root = ET.parse(path).getroot()

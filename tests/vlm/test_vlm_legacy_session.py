@@ -1,4 +1,4 @@
-"""C3: reproduce 072b H1 against the pinned legacy code without network.
+"""Reproduce the legacy restore's session failure with the pinned code and no network.
 
 Runs in a subprocess with ``-I`` so the pinned ZIP's ``data`` package cannot collide with
 this repository's ``data`` package. Paths come from the untracked configs/local/vlm.yaml;

@@ -1,5 +1,5 @@
-{#- report_template/v0.2 — 구현 규약 §4. 출력은 결정적이어야 한다(골든 시험 tests/server/golden).
-    값 서식은 template_v1.build_facts 가 미리 만든다. 이 파일은 줄 배치만 맡는다. -#}
+{#- template_v02.build_facts가 만든 표시값을 배치한다.
+    골든 시험은 줄 배치를 포함해 최종 보고서 바이트를 비교한다. -#}
 {% macro header(f) %}
 # 검사 보고서 — 이벤트 {{ f.event_id }}
 

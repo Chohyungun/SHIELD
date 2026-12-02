@@ -1,4 +1,4 @@
-"""manifest 쓰기 시험 — 계약 바이트 결정성(A2) · SHA256SUMS · provenance 분리 · 끝단 연결."""
+"""manifest의 재현 가능한 바이트, SHA256SUMS, 별도 출처 기록을 확인한다."""
 
 import csv
 import hashlib

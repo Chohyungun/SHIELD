@@ -1,4 +1,4 @@
-"""승인된 val50 폰 검출의 대응/운영점 P·R. mAP 계산 없음; 없는 기준은 없음으로 보고."""
+"""승인된 val50의 폰 검출을 기준 검출 및 라벨과 대조해 운영점 정밀도와 재현율을 계산한다."""
 from __future__ import annotations
 
 import argparse
@@ -63,7 +63,7 @@ def rates(counts):
             "recall": tp / (tp + fn) if tp + fn else None}
 
 
-def compare(phone, inputs, reference=None, labels=None):
+def _validated_inputs(phone, inputs, reference, labels):
     if (phone.get("schema") != "nova508.e01.phone_detections/v1" or phone.get("kind") != "real"
             or inputs.get("schema") != "nova508.e01.phone_inputs/v1" or inputs.get("kind") != "real"
             or phone["selection_sha256"] != inputs["selection_sha256"]):
@@ -96,6 +96,11 @@ def compare(phone, inputs, reference=None, labels=None):
             raise ValueError("invalid phone detection count/geometry")
         detections(f["dets"])
         grouped.setdefault(name, []).append(f)
+    return images, grouped
+
+
+def compare(phone, inputs, reference=None, labels=None):
+    images, grouped = _validated_inputs(phone, inputs, reference, labels)
     totals = {"images_included": 0, "phone_detections": 0, "reference_detections": 0,
               "matched": 0}
     op = {"phone": {"tp": 0, "fp": 0, "fn": 0}, "reference": {"tp": 0, "fp": 0, "fn": 0}}
@@ -151,11 +156,13 @@ def compare(phone, inputs, reference=None, labels=None):
         per_image.append(row)
     if reference is None:
         totals["reference_detections"] = totals["matched"] = None
+    # The original conversion publication reports val aggregates. Per-image references come from the phone comparison export.
     return {"schema": "nova508.e01.phone_agreement/v1", "confidence": CONF, "match_iou": IOU,
             "status": "incomplete_phone_coverage" if missing else "complete",
             "reference_status": "provided" if reference is not None else "없음",
             "labels_status": "provided" if labels is not None else "없음",
-            "reference_note": "Stage A publishes aggregate comparisons/val reports, not per-image detections",
+            "reference_note": ("The E01 conversion publication contains aggregate validation results. "
+                               "Supply per-image detections from the E01 phone reference export with --reference."),
             "selection_sha256": inputs["selection_sha256"], "model_sha256": phone["model_sha256"],
             "policy": "first frame per image including warmup; any capped observation excludes that image",
             "matching": "class-aware highest-IoU greedy one-to-one; label matching uses descending score",

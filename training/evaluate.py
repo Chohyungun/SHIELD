@@ -1,14 +1,14 @@
-"""평가(구현 규약 §4 · §6 제안 — 정의 확정은 실행 담당자의 평가 계약).
+"""탐지 지표를 계산하고 최종 평가의 데이터 접근을 기록한다.
 
-- mAP50:95 · mAP50: pycocotools, 평가 모드 탐지(conf 0.001 · max_det 300), maxDets = 평가 max_det, area all.
-  클래스 평균은 GT 가 있는 클래스만(macro), GT 0 클래스는 None.
-- 클래스 recall · 정상 이미지당 오탐: 배포 모드 탐지(conf τ · max_det 100), IoU ≥ match_iou,
-  클래스 안 점수 내림차순 1:1 탐욕 매칭.
-- E01 평가 계약 v1 지표(운영점 P/R · 정상 오탐 · 오류 분해 · 자체 mAP)는 `training.scoring` 이 같은 탐지로
-  계산해 `contract` 키에 넣는다. 자체 mAP 와 pycocotools mAP 는 같아야 한다(test_train_scoring).
-- test · holdout 은 `final=True` 로만 연다. 실행 · split 마다 1회(원장에 같은 run_id · split 이 있으면 거부), 열기
-  전에 접근 기록(append-only)에 한 줄을 쓴다. holdout 은 동결 목록 sha256 이 있어야 연다. 최종 평가 명령은
-  `training.final_eval`(평가 계약 v1 §4, 검증 규칙). 학습 · val 선택 경로는 이 함수를 부르지 않는다.
+pycocotools는 평가 모드 탐지(기본 conf 0.001, max_det 300)에서 모든 면적의 mAP50:95와
+mAP50을 계산한다. GT가 있는 클래스만 평균에 넣고 GT가 없는 클래스는 None으로 기록한다.
+클래스 재현율과 정상 이미지당 오탐은 배포 모드(점수 문턱 τ, 기본 max_det 100)로 계산한다.
+같은 클래스에서 점수가 높은 상자부터 IoU가 match_iou 이상인 정답에 일대일로 대응시킨다.
+E01 평가 계약 v1의 운영점 정밀도·재현율, 정상 오탐, 오류 분해, mAP는 같은 탐지를
+`training.scoring`에 넘겨 `contract`에 기록한다. 두 채점기의 mAP는 시험에서 대조한다.
+`training.final_eval`만 test와 holdout을 열며, 두 분할 모두 동결 목록의 SHA-256이 필요하다.
+실행과 분할마다 열람을 한 번 허용한다. 추론 전에 접근 원장에 행을 쓰며, 중단된 실행은
+정해진 복구 조건에 따라 한 번만 다시 열 수 있다. 학습과 val 선택에는 이 경로를 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -258,11 +258,11 @@ class LedgerTampered(EvalAssetDenied):
 
 
 class FreezeMismatch(EvalAssetDenied):
-    """원장에 등록된 유일한 동결(첫 freeze 줄)이 없거나 그와 다른 동결 sha(검증 규칙)."""
+    """원장에 동결 기록이 없거나 첫 freeze 행의 SHA-256과 다르다."""
 
 
 class ReopenMismatch(EvalAssetDenied):
-    """reopen 뒤 재열람 식별값이 최초 open · reopen 줄과 다름(검증 규칙)."""
+    """재열람 요청이 첫 open과 reopen에 기록한 식별값과 다르다."""
 
 
 class InterruptedFinalEval(DuplicateFinalEval):
@@ -326,7 +326,7 @@ def append_access_row(access_log: Path, row: dict, check=None) -> str:
 
 
 MARKER_PREFIX = (
-    "ledger_"  # final_ 접두어가 아니다 — reopen 의 "게시 0" 조건과 섞이지 않게(게이트 1111c a)
+    "ledger_"  # 상태 표지를 final_ 결과 파일과 구분한다. 재개는 결과 파일이 없을 때만 허용한다.
 )
 
 
@@ -339,7 +339,7 @@ IDENTITY_KEYS = (
 
 
 def registered_freeze(rows: list[tuple[dict, str]]) -> str | None:
-    """작업 폴더의 유일한 동결 = 원장 첫 freeze 줄의 sha256(검증 규칙)."""
+    """작업 폴더에 등록한 동결 목록의 SHA-256을 원장의 첫 freeze 행에서 읽는다."""
     return next((r["frozen_sha256"] for r, _ in rows if r.get("event") == "freeze"), None)
 
 
@@ -372,7 +372,7 @@ def published_files(run_dir: Path, split: str) -> list[str]:
 
 
 def check_consistency(rows: list[tuple[dict, str]], run_dir: Path, run_id: str, split: str) -> dict:
-    """원장 상태 · 표지 수 · 결과 파일이 서로 맞는지(게이트 1111c a). 어긋나면 LedgerTampered."""
+    """open·reopen 행마다 표지의 수와 해시를 대조하고, open 없는 결과 파일을 거부한다."""
     st = ledger_state(rows, run_id, split)
     d = Path(run_dir)
     for ev in ("open", "reopen"):
@@ -416,13 +416,13 @@ def open_eval_set(
     frozen_manifest_sha256: str | None = None,
     extra: dict | None = None,
 ) -> list[Item]:
-    """test · holdout 은 최종 평가로만, 실행 · split 마다 1회(예외: reopen 1회, 검증 규칙). 원장 줄은 추론 전에 쓰고
-    바로 open 표지를 실행 폴더에 배타 생성한다(열람 = 1회 사용)."""
+    """test와 holdout은 실행·분할마다 한 번 열며, 승인된 reopen만 예외로 둔다.
+    추론 전에 접근 원장에 행을 쓰고 실행 폴더에 새 open 표지를 만든다."""
     if split not in EVAL_ASSET_SPLITS:
         return select(index, split, silos)
     if not final:
         raise SplitAccessError(f"{split} 는 최종 평가(final=True)로만 연다")
-    if not frozen_manifest_sha256:  # 검증 규칙: test 도 동결 뒤에만
+    if not frozen_manifest_sha256:
         raise EvalAssetDenied(f"{split} 는 비교군 체크포인트 동결 목록(sha256)이 있어야 연다")
     run_dir = Path(access_log).parent / run_id
     items = select(index, split, silos, allow_eval_assets=True)
@@ -459,7 +459,7 @@ def open_eval_set(
             raise FreezeMismatch(
                 f"{run_id}/{split}: 원장에 등록된 유일한 동결과 다르다(또는 동결 없음)"
             )
-        if st["state"] == "reopened":  # M2: 최초 open · reopen 줄과 식별값이 모두 같아야 다시 연다
+        if st["state"] == "reopened":  # 처음 열었을 때와 같은 평가 입력인지 해시로 확인한다.
             (first, _), (ro, _) = st["rows"]["open"][0], st["rows"]["reopen"][0]
             for key in IDENTITY_KEYS:
                 if not (row.get(key) == first.get(key) == ro.get(key)):
@@ -520,8 +520,8 @@ def evaluate_items(
     nc: int,
     return_deploy: bool = False,
 ) -> tuple:
-    """(지표, 평가 모드 탐지). return_deploy=True 면 배포 모드 탐지도 셋째로 돌려준다(검증 규칙 증거용,
-    기본값은 기존 2-튜플 — run · fl · handoff 호출자 그대로)."""
+    """지표와 평가 모드 탐지를 반환한다. return_deploy=True이면 배포 모드 탐지도
+    세 번째 값으로 반환해 최종 평가에서 같은 탐지로 근거를 계산할 수 있다."""
     preds_eval, preds_deploy = predict(
         model,
         items,

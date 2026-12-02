@@ -1,10 +1,7 @@
-"""데모 단계 E 호스트 도구 — 직접 촬영 운용의 실폰 준비 · 회수 · 정리.
+"""직접 촬영 데모용 모델을 설치하고 세션 파일을 Mac으로 복사한다.
 
-하는 일: 데모 APK 갱신 설치(자료 유지) · 모델 한 벌 넣기 · 상태 확인 · 세션 회수 · 넣은 모델 정리,
-그리고 직접 촬영 사건을 받는 서버 띄우기(serve) · 받은 결과 확인(check).
-허용한 명령 모양만 폰에 보낸다. 설정 변경 · 자료 초기화 · 앱 제거 명령은 통로에 없다.
-화면 조작(운용 시작 · 권한 창)은 이 도구의 일이 아니다.
-서버는 깨끗한 사본에서 127.0.0.1 · dry-run 알림으로만 띄운다. 서버 코드와 알림의 출처 제한은 바꾸지 않는다.
+수신 서버는 127.0.0.1에서만 듣고 알림은 dry-run으로 기록한다.
+기기 접근 범위와 명령은 mobile/DEMO-stage-e.md에 있다.
 """
 from __future__ import annotations
 
@@ -41,7 +38,7 @@ LAST_SESSION = f"{SESSIONS}/last_session.txt"
 SESSION_ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{8}")
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}\.(tflite|json)")
 SYNTH_CLASS_MAP = "synth-cmap-0"
-# 직접 촬영분(사건 프레임 · 세션 기록)을 두는 곳. 저장소 밖이며 커밋하지 않는다.
+# 직접 촬영 프레임과 세션 기록은 저장소 밖에 둔다.
 OWN_CAPTURE_ROOT = Path.home() / "nova508_data" / "own_capture"
 FOOTER_KEYS = ("end_reason", "frames_processed", "events_queued", "events_rejected",
                "event_reject_first_reason", "frames_dropped_pacing", "frames_dropped_camera", "error")

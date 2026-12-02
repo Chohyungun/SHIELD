@@ -40,6 +40,6 @@
   <button type="button" id="refresh-now">{{ icon('refresh',14) }}지금 갱신</button>
 </div>
 
-{# 빈 상태에서도 갱신 대상(#events-table) 을 늘 둔다 — 새 이벤트가 오면 자동 갱신 · 지금 갱신이 바꾼다(1024d I2) #}
+{# 목록이 비어도 새 이벤트를 표시할 #events-table을 렌더링한다. #}
 {% include "_events_table_v02.html" %}
 {% endblock %}

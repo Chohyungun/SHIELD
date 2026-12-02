@@ -1,10 +1,10 @@
-"""클래스 매핑 계약(data/class_map_v0.yaml) 시험 — 게이트 X1."""
+"""data/class_map_v0.yaml의 클래스 매핑을 확인한다."""
 
 import pytest
 
 from data.class_map import CLASS_MAP_PATH, CLASS_MAP_VERSION, load_class_map
 
-# 계약 필드의 정준 JSON sha256. 바뀌면 class_map_version 을 올리고 검토 책임자 승인을 받는다.
+# 계약 필드의 정규 JSON SHA-256이다. 계약을 바꿀 때 새 버전과 승인이 필요하다.
 PINNED_DIGEST = "b66b66b90b9421eace22ad0cd36831fcb78fd1462d483dd040a595a7b7f0a6d4"
 
 PUBLIC_SCHEMA_NAMES = {

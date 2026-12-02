@@ -33,9 +33,10 @@ class RecordSchemas(private val v02: ContractSchema, private val v03: ContractSc
 class ActiveRecord(val edition: RecordEdition, val validatorSha256: String)
 
 /**
- * 저장된 레코드의 닫힌 판별 읽기: 봉인 바이트 일치 → L 읽기 → `schema_version` 문자열로 판 결정 → 그 판의 고정 schema →
- * canonical → 신원 · Ref · 상태([LocalRecord.validate] 본문). 알 수 없거나 빠진 판은 `TYPE_MISMATCH`/local_record 다.
- * 한 판의 검사가 실패했다고 다른 판으로 다시 검사하지 않는다. 봉인 · 읽기 오류가 먼저면 그 오류가 남는다.
+ * 저장된 레코드의 스키마 판별. 봉인 바이트를 대조하고 JSON을 읽어 `schema_version`을 확인한다.
+ * 그 판의 고정 스키마에 맞는지 본 뒤 정규 바이트, 신원, Ref, 상태를 순서대로 검사한다.
+ * 봉인이나 JSON 읽기 오류가 먼저면 그대로 보고한다. 읽을 수 있지만 판이 빠졌거나 알 수 없으면
+ * `TYPE_MISMATCH`/local_record다. 판을 고른 뒤에는 그 판의 검사 결과를 반환한다.
  */
 object RecordVersions {
     const val ACTIVE_MISMATCH = "S1C_ACTIVE_CONTRACT"
@@ -60,7 +61,7 @@ object RecordVersions {
 
     /**
      * 새로 만든 레코드에만 거는 조건: 판이 지금 조합의 판이고, 레코드의 검증기 식별값이 지금 신뢰하는 소스 묶음 값이다.
-     * 저장된 옛 레코드에는 걸지 않는다(옛 값은 연결된 실제 VALIDATION 과의 일치로만 본다). 어긋나면 C 연결 결함이다.
+     * 저장된 옛 레코드에는 걸지 않는다(옛 값은 연결된 실제 VALIDATION 과의 일치로만 본다). 어긋나면 앱 연결 오류로 본다.
      */
     fun requireActive(checked: Checked, active: ActiveRecord) {
         if (checked.edition != active.edition) throw S1CFailure(ACTIVE_MISMATCH, "record edition ${checked.edition} is not the active ${active.edition}")

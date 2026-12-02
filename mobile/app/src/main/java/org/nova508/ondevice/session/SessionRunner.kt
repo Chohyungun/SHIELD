@@ -3,6 +3,7 @@ package org.nova508.ondevice.session
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -15,6 +16,7 @@ import org.nova508.ondevice.inference.Detection
 import org.nova508.ondevice.inference.InputFiller
 import org.nova508.ondevice.inference.Letterbox
 import org.nova508.ondevice.inference.LiteRtDetector
+import org.nova508.ondevice.inference.NmsProfile
 import org.nova508.ondevice.inference.Postprocess
 import org.nova508.ondevice.inference.QualityGate
 import org.nova508.ondevice.inference.QualityThresholds
@@ -46,11 +48,16 @@ interface UiSink {
  * 검출 · 보류 프레임은 사건 스키마 v0.2 본문으로 로컬 큐에 넣는다(네트워크 없음). 사건은 sidecar 판 2 + 서버 등록
  * 클래스 맵일 때만 만들고(ModelSidecar.classMapForEvents), 아니면 측정만 하고 header 에 사유를 적는다.
  */
-class SessionRunner(
+class SessionRunner @JvmOverloads constructor(
     private val context: Context,
     private val cfg: SessionConfig,
     private val sourceFactory: () -> FrameSource,
     private val ui: UiSink?,
+    private val thermalStopStatus: Int = PowerManager.THERMAL_STATUS_SEVERE,
+    private val onThermal: ((sample: JSONObject, stopping: Boolean) -> Unit)? = null,
+    private val nmsProfile: NmsProfile? = null,
+    private val onCpuFallback: (() -> Unit)? = null,
+    private val storageStop: (() -> Boolean)? = null,
 ) : Runnable {
     @Volatile private var stopRequested = false
     val sessionId: String = OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) +
@@ -69,7 +76,10 @@ class SessionRunner(
         val log = SessionLog(dir)
         File(root, "sessions/last_session.txt").writeText(sessionId)
         val readings = DeviceReadings(context)
-        val sampler = ResourceSampler(readings) { log.resource(it) }
+        val sampler = ResourceSampler(readings) {
+            log.resource(it)
+            onThermal?.invoke(it, false)
+        }
         val footer = JSONObject().put("session_id", sessionId)
         var detector: LiteRtDetector? = null
         var source: FrameSource? = null
@@ -80,7 +90,7 @@ class SessionRunner(
         val rejects = EventAssembly.RejectCounter()
         var endReason = "completed"
         try {
-            // 모델: sidecar 없거나 sha256 이 다르면 열지 않는다(게이트 C2)
+            // sidecar를 읽을 수 있고 모델 해시가 일치해야 LiteRT에서 연다.
             val modelFile = File(root, "models/${cfg.model}")
             val sidecar = ModelSidecar.parse(File(modelFile.parentFile, modelFile.nameWithoutExtension + ".json").readText())
             val tv0 = SystemClock.elapsedRealtimeNanos()
@@ -91,7 +101,12 @@ class SessionRunner(
             val classMap = sidecar.classMapForEvents()
             val eventsDisabled: String? = sidecar.eventsDisabledReason()
             detector = LiteRtDetector(modelFile, sidecar, cfg.accel)
+            if (cfg.accel != "cpu" && detector.applied == "cpu") onCpuFallback?.invoke()
             val headerModel = sidecar.headerModelBlock(modelFile.length())
+            val eventScore = sidecar.threshold("score")
+            val eventIou = sidecar.threshold("iou")
+            val maxDet = sidecar.threshold("max_det").toInt()
+            nmsProfile?.let { headerModel.put("demo_postprocess", it.describe(maxDet)) }
             val eventModel = ModelSidecar.eventModelRef(
                 ModelSidecar.eventModelBlock(headerModel, "litert", delegateName(detector.applied)))
             val nc = sidecar.outputShape[1] - 4
@@ -131,8 +146,14 @@ class SessionRunner(
             var firstPtsUs = -1L
             sampler.phase = "warmup"
             val framePoller = SessionFramePoller(cfg.input == "camera", source::next) {
-                sessionStopReason(stopRequested, sampler.latest,
-                    (SystemClock.elapsedRealtimeNanos() - tStart) / 1e9, cfg.durationS)
+                val sample = sampler.latest
+                val reason = sessionStopReason(stopRequested, sample,
+                    (SystemClock.elapsedRealtimeNanos() - tStart) / 1e9, cfg.durationS, thermalStopStatus)
+                if (reason == "safety_stop") onThermal?.invoke(sample, true)
+                reason ?: if (storageStop?.invoke() == true) {
+                    footer.put("budget_detail", "storage_low")
+                    "budget_stop"
+                } else null
             }
             while (true) {
                 val frame = framePoller.next() ?: break
@@ -145,7 +166,6 @@ class SessionRunner(
                     if (interval > 0 && now > due + interval) { droppedPacing++; continue }
                     if (now < due) Thread.sleep((due - now) / 1_000_000)
                 }
-                // 단계: 전처리
                 val tPre0 = SystemClock.elapsedRealtimeNanos()
                 val bmp = frame.bitmap
                 val lb = Letterbox.of(bmp.width, bmp.height, dstW, dstH)
@@ -158,16 +178,21 @@ class SessionRunner(
                 val luma = IntArray(px.size) { val p = px[it]; (299 * ((p shr 16) and 0xFF) + 587 * ((p shr 8) and 0xFF) + 114 * (p and 0xFF)) / 1000 }
                 val quality = QualityGate.evaluate(luma, lb.newW, lb.newH, 2, thresholds)
                 val tQ = SystemClock.elapsedRealtimeNanos()
-                // 단계: 모델
                 val tM0 = SystemClock.elapsedRealtimeNanos()
                 val raw = detector.run(input)
                 val tM1 = SystemClock.elapsedRealtimeNanos()
                 if (firstInferMs == null) firstInferMs = (tM1 - tM0) / 1e6
-                // 단계: 후처리
-                val dets = Postprocess.raw(raw, nc, anchors, sidecar.threshold("score"), sidecar.threshold("iou"),
-                    sidecar.threshold("max_det").toInt(), bmp.width, bmp.height, dstW, dstH, sidecar.outputCoords)
+                // 큐 사건은 sidecar의 고정 임계값으로 만든다. 화면과 프레임 로그에는 데모 NMS 값을 적용할 수 있다.
+                val eventDets = Postprocess.raw(raw, nc, anchors, eventScore, eventIou, maxDet,
+                    bmp.width, bmp.height, dstW, dstH, sidecar.outputCoords)
+                val profile = nmsProfile
+                val dets = if (profile == null || profile.matchesPublished(eventScore, eventIou)) {
+                    eventDets
+                } else {
+                    profile.detections(raw, nc, anchors, maxDet, bmp.width, bmp.height, dstW, dstH, sidecar.outputCoords)
+                }
                 val tP1 = SystemClock.elapsedRealtimeNanos()
-                // 단계: 표시(측정 모드 오버레이일 때만)
+                // 200 ms 안에 화면 콜백이 없으면 끝점은 후처리다.
                 var tDisp: Long? = null
                 if (cfg.overlay && ui != null) {
                     val latch = CountDownLatch(1)
@@ -187,9 +212,9 @@ class SessionRunner(
                 // 이벤트(로컬 큐) — 검출 · 보류 프레임마다, 검출 없는 프레임은 시간창마다 1건
                 val holds = quality.holdReasons
                 val normalDue = (tP1 - lastNormalEventNs) / 1e9 >= cfg.normalEventWindowS
-                val decision = EventAssembly.decide(classMap, dets, holds, normalDue)
+                val decision = EventAssembly.decide(classMap, eventDets, holds, normalDue)
                 if (decision is EventAssembly.Decision.Make) {
-                    if (dets.isEmpty() && holds.isEmpty()) lastNormalEventNs = tP1
+                    if (eventDets.isEmpty() && holds.isEmpty()) lastNormalEventNs = tP1
                     val jpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
                     val sha = sha256(jpeg)
                     if (cfg.saveEventFrames && frameBytesStored + jpeg.size <= cfg.frameStoreCapMb * 1024 * 1024) {
@@ -200,7 +225,7 @@ class SessionRunner(
                     val offset = ZoneId.systemDefault().rules.getOffset(frame.wall)
                     val facts = EventAssembly.FrameFacts(frame.wall, offset, frame.index, frame.sourceRef,
                         bmp.width, bmp.height, sha, jpeg.size.toLong())
-                    when (val r = EventAssembly.build(eventId, sessionFacts, facts, dets, decision.map, holds)) {
+                    when (val r = EventAssembly.build(eventId, sessionFacts, facts, eventDets, decision.map, holds)) {
                         is EventAssembly.Outcome.Built -> if (queue.enqueue(r.eventId, r.body, sessionId, tP1)) eventsQueued++
                         // 계약에 맞지 않는 사건은 만들지 않는다(fail-closed). 세션은 계속하고 수 · 첫 사유 · 규칙별 수를 footer 에.
                         is EventAssembly.Outcome.Rejected -> rejects.add(r)
@@ -251,10 +276,11 @@ class SessionRunner(
         fun ms(a: Long, b: Long) = (b - a) / 1e6
         val o = JSONObject().put("i", f.index).put("t_ns", tPre0).put("pts_us", f.ptsUs).put("warmup", warmup)
             .put("n_det", dets.size).put("dropped_before", f.droppedBefore)
-            // 프레임 규약 대조용(1102a): 모델에 들어간 프레임 크기 · 출처와 원본 픽셀 COCO xywh 검출(최대 DETS_LOGGED 개)
+            // 회전을 적용한 입력 프레임의 크기와 그 프레임의 COCO xywh 픽셀 좌표를 기록한다.
+            // 기본 로그는 DETS_LOGGED개까지만 쓰고 데모 NMS 프로필을 적용한 로그는 검출 목록 전체를 쓴다.
             .put("src", JSONObject().put("w", f.bitmap.width).put("h", f.bitmap.height)
                 .put("ref", f.sourceRef ?: JSONObject.NULL))
-            .put("dets", JSONArray(dets.take(DETS_LOGGED).map { d ->
+            .put("dets", JSONArray((if (nmsProfile == null) dets.take(DETS_LOGGED) else dets).map { d ->
                 JSONArray(listOf(d.x, d.y, d.w, d.h, d.score, d.classIndex))
             }))
             .put("ms", JSONObject()

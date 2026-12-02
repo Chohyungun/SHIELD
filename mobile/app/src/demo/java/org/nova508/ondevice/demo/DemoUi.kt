@@ -21,6 +21,7 @@ import android.widget.TextView
 internal object DemoPalette {
     const val INK = 0xFF1F2A44.toInt()
     const val ACCENT = 0xFFC0461E.toInt()
+    const val FLAKING = 0xFF1557A5.toInt()
     const val GREY = 0xFF6B7486.toInt()
     const val LINE = 0xFFE3E6EC.toInt()
     const val PALE = 0xFFF4F5F8.toInt()
@@ -99,10 +100,11 @@ internal class DemoUi(private val context: Context) {
         background = pressable(ColorDrawable(0), fill(DemoPalette.WHITE), 0x221F2A44)
     }
 
-    /** 켜고 끄는 선택. 켜짐은 남색으로 채우고 꺼짐은 테두리만 둔다. */
+    /** 선택의 상태를 단추의 글자와 채움으로 함께 표시한다. */
     fun chip(label: String, on: Boolean): CheckBox = CheckBox(context).apply {
-        text = label
+        text = DemoFormat.chip(label, on)
         isChecked = on
+        setOnCheckedChangeListener { button, checked -> button.text = DemoFormat.chip(label, checked) }
         isSaveEnabled = false
         buttonDrawable = null
         textSize = 14f

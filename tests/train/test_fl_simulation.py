@@ -19,10 +19,10 @@ ONE_WAY_BYTES = 10_427_104  # YOLO11n nc=8 부동소수 state(test_fl_aggregate 
 
 @pytest.mark.resource_heavy
 def test_fedavg_round_failure_then_resume_end_to_end(imported_subset, tmp_path, no_network):
-    """T14 종단 smoke + T18 실패 라운드 · 재개 + T9 통신량 + T21 메모리 · 순차 + 참조 루프 대조.
+    """실패 뒤 재개하고 통신량, 메모리, 순차 실행과 참조 루프의 가중치를 대조한다.
 
-    구현 규약 §5 T14 규칙(실측 60초 또는 RSS 3 GB 초과 → resource_heavy): 이 Mac 실측 합계 26.8초 ·
-    드라이버 + Ray RSS 합 최대 3.0 GiB(≈ 3.2 GB, 공유 메모리 중복 계산)라 통합 게이트 전용으로 옮겼다.
+    60초 또는 RSS 3 GB를 넘는 실행은 resource_heavy다. Mac 측정은 26.8초였지만
+    드라이버와 Ray의 RSS 합은 최대 3.0 GiB(약 3.2 GB, 공유 메모리 중복 포함)였다.
     """
     work = tmp_path / "w"
     runs, ckpts = work / "runs/fed", work / "checkpoints/fed"
@@ -97,7 +97,7 @@ def test_fedavg_round_failure_then_resume_end_to_end(imported_subset, tmp_path, 
 
 @pytest.mark.resource_heavy
 def test_client_waiting_75s_survives(imported_subset, tmp_path):
-    """T13: 가상 노드 하트비트 — 클라이언트가 75초 멈춰도 run 이 끝까지 간다(통합 게이트 전용)."""
+    """가상 노드의 클라이언트가 75초 기다려도 하트비트 덕분에 실행을 마친다."""
     out = simulate(
         CONFIGS,
         [*FED, "budget.rounds=1"],

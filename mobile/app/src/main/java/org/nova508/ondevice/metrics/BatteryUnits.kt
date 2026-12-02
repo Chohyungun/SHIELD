@@ -6,7 +6,7 @@ import kotlin.math.abs
 data class BatterySample(val tMs: Long, val currentRaw: Int?, val plugged: Boolean)
 
 /**
- * 배터리 계측 가능 여부 판정(스펙 §3-5). 단위 · 부호는 "추정" 이며 사람이 한 번 확인한다.
+ * 배터리 계측이 가능한지 판정한다. 단위와 부호는 추정값이므로 한 번 직접 확인한다.
  * energyMode: vi_integral(V·I 적분 가능) / charge_counter_only / unsupported(J/frame 보고 안 함).
  */
 data class BatteryVerdict(

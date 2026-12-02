@@ -1,4 +1,4 @@
-"""본문 정규화 · body_sha256 — 시험 벡터(경계 사례) 와 골든 해시."""
+"""경계 사례의 정규 본문과 body_sha256 골든 대조."""
 
 from __future__ import annotations
 
@@ -103,7 +103,7 @@ def test_canonical_json_is_compact_sorted_utf8():
 
 @pytest.mark.parametrize("x", [1e30, 1.7976931348623157e308, -1e300, 5e-324])
 def test_quantize_any_finite_float(x):
-    """1024d M6: 유한 실수면 크기와 상관없이 정규화가 실패하지 않는다."""
+    """유한 실수는 크기와 상관없이 정규화할 수 있다."""
     import math
 
     v = quantize(x, 6)

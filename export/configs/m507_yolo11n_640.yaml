@@ -1,4 +1,4 @@
-# 모듈 중간 과제 단일 클래스 YOLO11n(scratch, 학습된 체크포인트) 640×640 — 1102a 중간발표 예비 측정용(E01 아님).
+# 모듈 중간 과제 단일 클래스 YOLO11n(scratch, 학습된 체크포인트) 640×640 — 중간발표 예비 측정용. E01 학습 모델은 별도다.
 # 체크포인트 · 보정 · 대조 이미지 경로와 sha 는 명령 인수로만 준다(저장소에 경로를 남기지 않는다).
 # 실데이터 경로는 configs/local/realdata.yaml(미추적) 의 approved_roots 아래만 허용된다.
 config_version: 1
@@ -15,12 +15,12 @@ imgsz: [640, 640]         # [H, W] — M 학습 imgsz 640, 레터박스
 opset: 17
 precisions: [fp32, fp16, int8]
 quant_type: per-channel
-calibration: {source: image_dir, n: 128, seed: 0}   # 평가 계약 v1 §4 D12: train 128장 시드 0
+calibration: {source: image_dir, n: 128, seed: 0}   # 학습 이미지 128장을 시드 0으로 고른다.
 compare: {kinds: [image_dir], n: 8, seed: 0}         # val 이미지 대조(학습 · 선택 · 보정에 쓰지 않음)
 output:
   kind: raw
   box_format: cxcywh
-  coords: normalized      # INT8 점수 보존(스펙 §2-7 3, 구현 규약)
+  coords: normalized      # 좌표를 입력 크기로 나눠 INT8에서 좌표와 점수의 범위 차이를 줄인다.
   score: sigmoid
 preprocess: {color: RGB, range: [0.0, 1.0], letterbox_pad: 114, resize: bilinear, frame: stored_no_exif_rotation}
-thresholds: {score: 0.25, iou: 0.7, max_det: 300, status: e01_contract_v1}  # 평가 계약 v1 §1
+thresholds: {score: 0.25, iou: 0.7, max_det: 300, status: e01_contract_v1}  # 변환물에 기록할 검출 조건

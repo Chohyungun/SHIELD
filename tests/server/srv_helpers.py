@@ -1,4 +1,4 @@
-"""tests/server 시험 도우미(이름 충돌을 피하려고 conftest 와 분리 — 다른 모듈에도 conftest 가 있다)."""
+"""서버 시험의 공용 요청 도우미."""
 
 from __future__ import annotations
 

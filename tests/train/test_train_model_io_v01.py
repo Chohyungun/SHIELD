@@ -1,8 +1,8 @@
-"""model_io v0.1 · 기하 골든 v0.1 시험(미니스펙 구현 규약 §4 T1~T13, 검증 규칙 · 4).
+"""model_io v0.1의 좌표 변환과 기하 골든 v0.1을 대조한다.
 
 골든 기대값은 training.geometry_golden 의 독립 오라클이 만들었다. 여기서는 그 파일을 현재 구현
 (training.preprocess · training.postprocess · training.data.decode_rgb)과 대조하고, 일부러 틀린 변형을
-넣었을 때 골든이 잡는지(T13) 확인한다. 기하 통과는 변환 · 양자화 정확도 통과도, 실폰 동작도 아니다.
+넣었을 때 골든이 잡는지 확인한다. 기하 통과는 변환 · 양자화 정확도 통과도, 실폰 동작도 아니다.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ CASES = {c["id"]: c for c in GOLDEN["cases"]}
 ATOL = GOLDEN["tolerance"]["coords_abs_px"]
 EXIF_ORIENTATION = 0x0112
 
-# 정합안 제안 JSON(sha256 0a5d99de…2a22, 미추적) 의 사례 이름. 파일 자체에는 기대지 않는다(게이트 조건 5).
+# 기준으로 정한 사례 ID. 시험은 원본 제안 파일 없이 실행한다.
 APPROVED9 = [
     "wide_axis_scale",
     "tall",
@@ -60,7 +60,7 @@ def _boxes(rows) -> np.ndarray:
     return np.asarray(rows, dtype=np.float64).reshape(-1, 4)
 
 
-# ---------------------------------------------------------------- 골든 검사기(구현 함수를 인자로 받는다)
+# 골든 검사기(구현 함수를 인자로 받는다)
 
 REAL = {
     "letterbox": letterbox_params,  # (w, h, W, H) → Letterbox
@@ -173,7 +173,7 @@ def frame_failures(decode, files: dict) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------- T1 · T2 · 조건 4
+# 생성기 독립성과 기준 사례
 
 
 def test_t1_golden_reproducible_and_hash_recorded():
@@ -204,7 +204,7 @@ def test_t2_oracle_is_independent_of_implementation():
 
 
 def test_existing_modules_do_not_import_oracle():
-    """게이트 조건 4: training/ · fl/ 의 다른 모듈은 geometry_golden 을 import 하지 않는다."""
+    """training과 fl의 실행 모듈은 geometry_golden을 import하지 않는다."""
     offenders = []
     for path in sorted([*(ROOT / "training").rglob("*.py"), *(ROOT / "fl").rglob("*.py")]):
         if path.name == "geometry_golden.py":
@@ -214,7 +214,7 @@ def test_existing_modules_do_not_import_oracle():
     assert not offenders, offenders
 
 
-# ---------------------------------------------------------------- T3 · T4 · T5 · T9(실제 구현)
+# 실제 좌표 변환 대조
 
 
 def test_t3_t4_t5_implementation_matches_golden():
@@ -258,7 +258,7 @@ def test_t9_exif_frames_match_golden(frame_files):
     assert frame_failures(decode_rgb, frame_files) == []
 
 
-# ---------------------------------------------------------------- T6 레코드
+# 검출 레코드
 
 
 def test_t6_detection_record_bbox_matches_golden():
@@ -285,7 +285,7 @@ def test_t6_detection_record_bbox_matches_golden():
         assert [d["aihub_id"] for d in rec["detections"]] == [302] * sum(inv["retain"])
 
 
-# ---------------------------------------------------------------- T7 · T8 골든 내부 정합
+# 골든 내부 정합
 
 
 def test_t7_golden_structure_and_internal_consistency():
@@ -339,7 +339,7 @@ def _boundary_distance_px(v: Fraction) -> Fraction:
 
 
 def test_t8_record_values_clear_boundary_by_twice_coord_tolerance():
-    """검증 규칙: 폭 · 높이 = 두 좌표의 차라 구현 오차가 2·coords_abs_px 까지 합쳐진다. 모든 레코드 값은
+    """폭과 높이는 두 좌표의 차라 최대 2·coords_abs_px의 오차가 생긴다. 모든 레코드 값은
     반올림 경계에서 그보다 멀어야 좌표 허용오차 안의 구현이 같은 소수 3자리를 낸다."""
     margin = 2 * Fraction(1, 10**6)
     assert (
@@ -378,7 +378,7 @@ def _identity_case(box) -> dict:
 @pytest.mark.parametrize(
     "box",
     [
-        (10.00050001, 20, 30, 40),  # 경계 10.0005 에서 약 1e-8 px(검증 규칙 예)
+        (10.00050001, 20, 30, 40),  # 경계 10.0005와 약 1e-8 px 차이다.
         (Fraction(10000502, 10**6), 20, 30, 40),  # 정확히 2e-6 px — 이하이므로 거부(옛 규칙은 통과)
         (10, 20, Fraction(30000501, 10**6), 40),  # x2 쪽: 폭 20.000501 이 경계에서 1e-6 px
     ],
@@ -401,7 +401,7 @@ def test_golden_has_at_most_one_retained_box_per_case():
     assert "다중 검출 정렬 · 점수 동점 · NMS" in DOC_PATH.read_text(encoding="utf-8")
 
 
-# ---------------------------------------------------------------- T10 · T11 · T12
+# 고정 입력과 규격 참조
 
 
 def test_t10_profiles_follow_configs():
@@ -476,7 +476,7 @@ def test_doc_states_status_and_claim_limits():
     assert "레코드 반올림 방식" in doc  # 골든이 잡지 못하는 것
 
 
-# ---------------------------------------------------------------- T13 변이 감지
+# 잘못된 변환 감지
 
 
 def _lb(w, h, W, H, r, nw, nh, px, py) -> Letterbox:

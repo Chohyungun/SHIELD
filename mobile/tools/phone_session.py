@@ -1,9 +1,9 @@
-"""adb 로 폰 · 에뮬레이터 세션 실행: 모델 · 입력 넣기 → 시작 → footer 대기 → 로그 · logcat 회수 → 요약.
+"""adb로 폰이나 에뮬레이터에서 세션을 실행하고, footer가 생기면 로그를 가져와 요약한다.
 
     python -m mobile.tools.phone_session run --apk <apk> --model <x.tflite> --input <synth.mp4> \
         --extra mode=measure --extra input=file_video --extra input_path=synth.mp4 --extra accel=cpu --out <dir>
 
-네트워크를 쓰지 않는다(adb 는 로컬 USB · 에뮬레이터). 실 모델 · test 이미지 반입은 승인 조건 조건
+네트워크를 쓰지 않는다(adb 는 로컬 USB · 에뮬레이터). 실 모델 · test 이미지 반입은 승인 조건
 (앱 전용 저장소만, 측정 뒤 삭제 · 삭제 기록) 을 따른다 — `cleanup` 이 지우고 기록한다.
 """
 
@@ -91,8 +91,8 @@ def push_images(adb: Adb, files: list[Path]) -> list[str]:
 
 
 def start(adb: Adb, **extras) -> None:
-    # -S: 앱이 떠 있으면 extras 가 onNewIntent 로만 가고 세션이 시작되지 않는다(1102a 에뮬레이터 예행,
-    # START_DELIVERED_TO_TOP). 세션마다 앱을 내리고 새로 띄운다 — 직전 세션은 footer 회수 뒤라 끊기지 않는다.
+    # 앱이 떠 있으면 extras가 onNewIntent로만 가서 세션을 시작하지 않는다.
+    # 직전 세션의 footer를 받은 뒤 -S로 프로세스를 다시 띄운다.
     cmd = ["shell", "am", "start", "-S", "-n", f"{PKG}/.MainActivity", "--es", "autostart", "true"]
     for k, v in extras.items():
         if k not in ALLOWED_EXTRAS:
@@ -125,8 +125,14 @@ def pull_session(adb: Adb, session_id: str, dest: Path) -> Path:
     return dest / session_id
 
 
-def logcat(adb: Adb, dest: Path) -> Path:
-    r = adb.run("logcat", "-d", "-v", "threadtime", check=False)
+def logcat(adb: Adb, dest: Path, *, since: str | None = None) -> Path:
+    filters = []
+    if since is not None:
+        pid = adb.run("shell", "pidof", "-s", PKG).stdout.strip()
+        if not pid.isdecimal():
+            raise ValueError("cannot attribute logcat to the measurement process")
+        filters = ["-T", since, "--pid", pid]
+    r = adb.run("logcat", "-d", "-v", "threadtime", *filters, check=since is not None)
     keep = [x for x in r.stdout.splitlines() if re.search(r"litert|tflite|nova508|delegat|accelerat", x, re.IGNORECASE)]
     dest.write_text("\n".join(keep) + "\n", encoding="utf-8")
     return dest
@@ -173,9 +179,16 @@ def cleanup(adb: Adb, names: list[str], record: Path) -> None:
         f.write(json.dumps({"deleted": names, "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
 
 
-def run_session(adb: Adb, out: Path, extras: dict, timeout_s: float = 900) -> Path:
+def run_session(adb: Adb, out: Path, extras: dict, timeout_s: float = 900, *, preserve_logcat=False) -> Path:
     before = latest_session(adb)
-    adb.run("logcat", "-c", check=False)
+    since = None
+    if preserve_logcat:
+        seconds = adb.run("shell", "date", "+%s").stdout.strip()
+        if not seconds.isdecimal():
+            raise ValueError("cannot read device clock for logcat")
+        since = seconds + ".000"
+    else:
+        adb.run("logcat", "-c", check=False)
     start(adb, **extras)
     sid = before
     end = time.monotonic() + 60
@@ -187,7 +200,7 @@ def run_session(adb: Adb, out: Path, extras: dict, timeout_s: float = 900) -> Pa
     if not wait_footer(adb, sid, timeout_s=timeout_s):
         raise TimeoutError(f"session {sid} did not finish")
     d = pull_session(adb, sid, out)
-    lc = logcat(adb, d / "logcat_filtered.txt")
+    lc = logcat(adb, d / "logcat_filtered.txt", since=since)
     deleg = parse_delegation(lc.read_text(encoding="utf-8"))
     (d / "delegation.json").write_text(json.dumps(deleg, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return d
@@ -202,6 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--input", action="append", default=[])
     ap.add_argument("--extra", action="append", default=[], help="key=value (앱 extras)")
     ap.add_argument("--grant-camera", action="store_true")
+    ap.add_argument("--preserve-logcat", action="store_true", help="read only this run's process and time window")
     ap.add_argument("--out", required=True)
     ap.add_argument("--timeout", type=float, default=900)
     a = ap.parse_args(argv)
@@ -217,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     for i in a.input:
         push_input(adb, Path(i))
     extras = dict(kv.split("=", 1) for kv in a.extra)
-    d = run_session(adb, Path(a.out), extras, timeout_s=a.timeout)
+    d = run_session(adb, Path(a.out), extras, timeout_s=a.timeout, preserve_logcat=a.preserve_logcat)
     footer = json.loads((d / "footer.json").read_text(encoding="utf-8"))
     if footer["end_reason"] == "error" or not (d / "header.json").exists():
         print(json.dumps(footer, ensure_ascii=False))

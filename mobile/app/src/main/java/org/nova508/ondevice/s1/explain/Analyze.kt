@@ -16,7 +16,7 @@ import java.math.BigInteger
 
 /**
  * `analyze` 결과. [attempt] 는 ATTEMPT v2 객체, [validationBytes] 는 strict 를 시작했을 때만 있다.
- * [diagnostic] 은 L 코드가 아닌 C 진단(예상 밖 구현 예외 · `S1C_*`)이며 정상 거부로 세지 않는다(미니스펙 §8-2).
+ * [diagnostic] 은 앱의 예기치 않은 구현 오류를 가리키는 진단(예상 밖 구현 예외 · `S1C_*`)이며 정상 거부로 세지 않는다(미니스펙 §8-2).
  */
 class AnalyzeResult(val attempt: JObj, val attemptBytes: ByteArray, val validationBytes: ByteArray?, val diagnostic: String?)
 

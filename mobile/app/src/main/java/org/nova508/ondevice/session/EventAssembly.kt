@@ -7,12 +7,12 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * 프레임 하나의 사건 조립(검토 M-3, 검증 규칙). `SessionRunner` 의 조립부를 동작 그대로 떼어 Android 타입
+ * 프레임 하나의 사건을 조립한다. `SessionRunner`의 조립부를 Android 타입
  * (Bitmap · SQLite · Context) 없이 JVM 시험이 닿게 했다. JPEG 압축 · 프레임 저장 · 큐 쓰기 · 기기 오프셋 조회는
  * 호출자(`SessionRunner`)에 남는다.
  *
- * - [decide]: 맵이 없으면(sidecar 판 1 · 미등록 맵) 사건을 만들지 않는다(검증 규칙). 맵이 있으면 검출 ·
- *   보류 프레임과, 검출 · 보류가 없는 프레임은 시간창이 찼을 때만 만든다.
+ * - [decide]: 등록 맵이 있는 sidecar 판 2에서만 사건을 만든다. 검출 또는 보류 프레임은 바로 기록하고,
+ *   그 밖의 프레임은 기록 간격을 채웠을 때만 사건으로 남긴다.
  * - [build]: `captured_at` = 프레임 시각(수신 · 읽기 순간의 벽시계), `source_ref` = 128자 규칙(넘으면 `name-sha256:`),
  *   `media_ref` = 세션 ID. builder 거부는 [Outcome.Rejected] 로 돌려준다(세션은 계속한다).
  */
@@ -67,7 +67,7 @@ object EventAssembly {
         Outcome.Rejected((e as? InspectionEvent.EventRejected)?.rule ?: "other", e.message ?: "")
     }
 
-    /** builder 거부 계수: 합계 · 첫 사유 · 규칙별 수(검토 m-8 — footer 에 규칙별로 남긴다). */
+    /** footer에 사건 생성 거부의 합계, 첫 사유, 규칙별 건수를 남긴다. */
     class RejectCounter {
         var total = 0L
             private set

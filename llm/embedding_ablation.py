@@ -1,4 +1,4 @@
-"""1111a 후속 게이트용 고정 ablation. 준비만 허가됨; 실행은 별도 승인 필수."""
+"""토큰과 pooling 조건을 한 가지씩 바꿔 비교한다. 실행에는 별도 승인이 필요하다."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def validate_gate(gate: dict, *, code: Path, plan_sha256: str, assets_sha256: st
             or gate.get("isolated_new_cpu_vm") is not True
             or gate.get("plan_sha256") != plan_sha256
             or gate.get("assets_sha256") != assets_sha256):
-        raise GateError("1111a 준비 허가와 별개인 실행 게이트가 필요함")
+        raise GateError("격리된 CPU 런타임에서 실행할 승인 JSON이 필요합니다. 승인 여부, E01 분리, 계획과 자산의 SHA-256을 확인하세요.")
     expires = datetime.fromisoformat(gate["expires_at"])
     if expires.tzinfo is None or datetime.now(UTC) >= expires:
         raise GateError("실행 게이트 만료")
@@ -104,7 +104,7 @@ def run(args) -> None:
     root = require_colab_root(args.inputs)
     # E01 경로를 인수로 받을 수 없게 독립 VM의 고정 반입 위치만 받는다.
     if root != Path("/content/nova508_llm/embedding-1111a-input"):
-        raise GateError("독립 VM 전용 고정 입력 위치가 필요함")
+        raise GateError("준비한 자산은 격리된 Colab CPU 런타임의 embedding-1111a-input 폴더에 두세요.")
     fixed = pinned_json(args.plan.parent, args.plan.name, args.plan_sha256)
     if fixed != plan():
         raise GateError("고정 ablation 계획 변경")
@@ -129,7 +129,7 @@ def run(args) -> None:
     reference = pinned_json(root, "EMBEDDING_REFERENCE.json", REFERENCE_SHA)
     out = require_colab_root(args.out)
     if out.parent != Path("/content/nova508_llm") or not out.name.startswith("embedding-1111a-run-"):
-        raise GateError("새 ablation 출력 폴더 필요")
+        raise GateError("임베딩 비교 결과에는 같은 Colab 작업 루트 아래 새 embedding-1111a-run- 폴더를 지정하세요.")
     out.mkdir(exist_ok=False)
     write_new_json(out / "GATE.json", gate)
     write_new_json(out / "PLAN.json", fixed)

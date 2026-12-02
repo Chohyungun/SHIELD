@@ -1,4 +1,4 @@
-"""mobile/.gitignore 의 build · captures 고정(검증 규칙): 빌드 산출물은 무시하고 소스 트리 안의 같은 이름 폴더는 가리지 않는다."""
+"""모바일 .gitignore가 빌드 산출물만 제외하고 같은 이름의 소스 폴더는 추적하는지 확인한다."""
 from __future__ import annotations
 
 import subprocess

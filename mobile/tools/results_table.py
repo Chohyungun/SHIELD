@@ -1,11 +1,13 @@
-"""측정 결과 표 생성(1102a): 세션 디렉터리들 → 정밀도 × 가속기 표 + 배터리 추세 표(Markdown) + 집계 JSON.
+"""측정 세션에서 정밀도·가속기별 결과와 배터리 추세를 표와 JSON으로 정리한다.
 
     python -m mobile.tools.results_table --dir <measure_matrix 출력> [--battery-dir <배터리 출력>] --out <results.md>
 
 - 조건별로 반복 세션의 p50 · p95 를 따로 낸 뒤 반복 간 중앙값과 [최소–최대] 를 적는다(세션 안 프레임을 합치지 않는다).
 - "실제 가속기" 는 delegation.json(logcat 위임 근거) 의 effective 만 쓴다. 요청 가속기와 다를 수 있다.
-- 배터리 추세는 % · 온도 · thermal 을 분 단위로 적는다. J/frame 은 summary.energy 가 유효할 때만 적는다(불변조건 4).
-- 표 제목에 "중간발표 예비 측정(M 모델, E01 아님)" 을 붙인다. 정확도 수치는 이 표에 없다.
+- 배터리 추세는 % · 온도 · thermal 을 분 단위로 적는다. J/frame 은 summary.energy 가 유효할 때만 적는다.
+- 기존 표 제목의 M 모델은 중간발표 때 측정한 단일 클래스 YOLO11n을 가리킨다. 변환 설정은
+  `export/configs/m507_yolo11n_640.yaml`이고 측정 도구에서 지정한 파일 접두어는 `m507_yolo11n640`였다.
+  표에는 속도·메모리·배터리 정보를 담는다. 실제 산출물은 각 세션의 `header.json`에서 모델 식별값과 지문을 확인한다.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+# 이전 측정 기록과 같은 제목을 Markdown과 JSON에 쓴다. 제목으로 입력 모델을 추정하지 않는다.
 LABEL = "중간발표 예비 측정(M 모델, E01 아님)"
 
 
@@ -154,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def frame_desc(headers) -> str:
-    """앱 판본으로 입력 프레임 규약을 적는다: 0.2.0(검증 규칙) 부터 EXIF 적용 프레임(D19), 그 전은 저장 프레임."""
+    """앱 0.2.0부터 EXIF 적용 좌표계를 쓰고, 이전 버전은 저장된 프레임 좌표계를 쓴다."""
     def applied(h) -> bool | None:
         try:
             return tuple(int(p) for p in str(h["app"]["version"]).split(".")[:3]) >= (0, 2, 0)
@@ -162,6 +165,7 @@ def frame_desc(headers) -> str:
             return None
     kinds = {applied(h) for h in headers}
     if kinds == {True}:
+        # D19는 기존 결과 표에서 EXIF 적용 좌표계를 가리키는 표지다.
         return "EXIF 적용 프레임(D19)"
     if kinds == {False}:
         return "저장 프레임(EXIF 미적용, 0.1.x 앱)"

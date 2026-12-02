@@ -1,11 +1,10 @@
-"""Kotlin 단위시험이 읽는 공용 fixture 생성기(두 구현 일치 확인용).
+"""Kotlin 단위시험의 Python 참조 fixture를 만든다.
 
     python -m mobile.tools.fixtures --write
 
-- percentile_cases.json: numpy.percentile(linear) 기대값 — 앱의 화면 표시용 Stats 가 같은 값을 내는지.
-- sidecar_identity_cases.json: export/manifest.py 의 sidecar v2(sidecar_doc — export 와 같은 경로, E 합성 맵
-  synth-cmap-0 category 9000+i) → header → 사건 model 블록 사상(게이트 X1).
-- nms_cases.json 은 export/nms.py 가 만든다.
+percentile_cases.json은 numpy.percentile(linear) 기대값이다.
+sidecar_identity_cases.json은 export/manifest.py로 sidecar 판 2, 측정 header와 사건의 모델 필드를 만든다.
+합성 맵은 synth-cmap-0(category 9000+i)이다. nms_cases.json은 export/nms.py가 만든다.
 """
 
 from __future__ import annotations

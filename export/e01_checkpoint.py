@@ -98,7 +98,7 @@ def load_checkpoint(path: Path, config_path: Path, target: Target):
     }
 
 
-def export_copy(model):
+def export_copy(model, *, imgsz=(640, 640)):
     from export.standin import export_form
 
-    return export_form(copy.deepcopy(model), normalize_coords=True, imgsz=(640, 640))
+    return export_form(copy.deepcopy(model), normalize_coords=True, imgsz=imgsz)

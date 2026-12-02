@@ -1,15 +1,15 @@
 package org.nova508.ondevice.inference
 
 /**
- * 입력 프레임 = EXIF 적용 프레임(model_io v0.1 §2, D19). 순수 함수만 둔다(JVM 시험 대상).
+ * configs/train/model_io_v01.md의 EXIF 적용 프레임으로 좌표를 변환한다.
  *
- * - 화소 대응 (x_s, y_s) → (x_a, y_a) 는 model_io v0.1 §2 표, 기하 골든 `orientation_map` 과 같다.
- * - 1~8 밖(0 · 9 · 없음)은 항등이다(B 문서 §2 의 현재 동작 기술. 거부 규칙으로 바꾸려면 별도 게이트).
+ * - 화소 대응 (x_s, y_s) → (x_a, y_a) 는 모델 입출력 안내의 EXIF 방향표, 기하 골든 `orientation_map` 과 같다.
+ * - 1~8 밖(0, 9, 없음)은 변환하지 않는다.
  * - Android 쪽은 [matrixValues] 를 `android.graphics.Matrix.setValues` 에 넣고
  *   `Bitmap.createBitmap(src, 0, 0, w, h, m, false)` 로 **한 번만** 적용한다(직각 변환이라 보간 없음).
  *   사진 해독은 BitmapFactory(EXIF 미적용)를 유지한다 — ImageDecoder 는 EXIF 를 자동 적용하므로 그 위에
  *   이 회전을 하면 두 번 돈다.
- * - 영상 컨테이너 회전(C 규칙, 검증 규칙): 시계 방향 0 · 90 · 180 · 270 → EXIF 1 · 6 · 3 · 8 과 같은
+ * - 영상 컨테이너의 시계 방향 0, 90, 180, 270도는 각각 EXIF 1, 6, 3, 8과 같은
  *   방향으로 한 번 적용한다. 그 밖의 값은 세션을 거부한다(fail-closed).
  */
 object Orientation {

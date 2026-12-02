@@ -1,4 +1,4 @@
-"""1109a 진단 전용 신규 Colab 노트북. 실행은 사용자가 담당한다."""
+"""언어모델 진단용 Colab 노트북을 만든다. 실행은 사용자가 시작한다."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ owns_run = False
 def remaining():
     value = PARAMS["diagnostic_started_unix"] + 3540 - time.time()
     if value <= 0:
-        raise TimeoutError("1109a wall budget exhausted")
+        raise TimeoutError("Diagnostic setup and execution time budget exhausted")
     return value
 if platform.system() != "Linux" or not os.environ.get("COLAB_RELEASE_TAG"):
     raise RuntimeError("신규 독립 Colab T4 VM에서만 실행하세요")
@@ -42,7 +42,7 @@ owns_run = True
 with (mirror/"CLAIM.json").open("x") as stream:
     json.dump({"run_id":PARAMS["diagnostic_run_id"],"code_commit":PARAMS["code_commit"],
                "started_unix":PARAMS["diagnostic_started_unix"],"gpu_preflight":names,
-               "basis":"1109a: E01 별도 VM, 새 T4 진단 전용 슬롯"},stream,indent=2)
+               "basis":"E01 학습과 분리한 새 T4 VM을 진단에만 사용"},stream,indent=2)
 work = Path("/content/nova508_llm") / ("diagnostic-code-"+uuid.uuid4().hex)
 work.mkdir(parents=True,exist_ok=False)
 for name,encoded in PAYLOAD.items():
@@ -132,6 +132,7 @@ def create(repo: Path, drive_relative: str, cache_record: dict, cache_manifest: 
         raise ValueError("원래 실행 식별자 오류")
     if file_sha256(cache_manifest) != cache_record["manifest_sha256"]:
         raise ValueError("사전 확인 캐시 manifest 불일치")
+    # vl2b is the approval and artifact tag for Qwen3-VL-2B-Instruct.
     params["approval_sha256"] = {"vl2b": params["approval_sha256"]["vl2b"]}
     params["model_revisions"] = {"vl2b": params["model_revisions"]["vl2b"]}
     params["source_approvals"] = {"vl2b": params["source_approvals"]["vl2b"]}
@@ -148,7 +149,7 @@ def create(repo: Path, drive_relative: str, cache_record: dict, cache_manifest: 
                   diagnostic_cache_manifest_sha256=cache_record["manifest_sha256"],
                   diagnostic_original_run=original_run,
                   diagnostic_run_id=datetime.now(UTC).strftime("vl2b-diagnostic-%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8],
-                  clearance_basis="1109a 승인: E01은 별도 VM, 새 T4 진단 전용 슬롯",
+                  clearance_basis="E01 학습과 분리한 새 T4 VM을 진단에만 사용하도록 사용자 승인",
                   diagnostic_gpu_seconds=900, diagnostic_wall_seconds=3600,
                   diagnostic_generations=16, drive_weights_saved=False, mac_model_download=False)
 
@@ -162,7 +163,7 @@ def create(repo: Path, drive_relative: str, cache_record: dict, cache_manifest: 
              "import base64,hashlib,json,time\n"
              "DIAGNOSTIC_STARTED_UNIX=time.time()\nPARAMS=json.loads(" + repr(json.dumps(params, ensure_ascii=False, sort_keys=True)) + ")\n"
              "PARAMS['diagnostic_started_unix']=DIAGNOSTIC_STARTED_UNIX\nPAYLOAD=json.loads(" + repr(json.dumps(payload, sort_keys=True)) + ")\n"
-             "print('1109a: T4 1대, GPU≤900초, 전체≤3600초, 고정 생성16회, 재시도0, E01별도VM')\n"
+             "print('진단 조건: 새 T4 VM 1대, GPU 최대 900초, 전체 최대 3600초, 고정 생성 16회, 재시도 없음, E01 학습과 분리')\n"
              "print('승인 SHA256:',PARAMS['diagnostic_approval_sha256'],'코드:',PARAMS['code_commit'])\n")
     setup = ("try:\n" + textwrap.indent(SETUP.lstrip(), "    ")
              + "\nexcept Exception as exc:\n"
@@ -174,14 +175,14 @@ def create(repo: Path, drive_relative: str, cache_record: dict, cache_manifest: 
     return {"nbformat": 4, "nbformat_minor": 5,
             "metadata": {"accelerator": "GPU", "colab": {"gpuType": "T4", "provenance": []},
                          "kernelspec": {"name": "python3", "display_name": "Python 3"}},
-            "cells": [cell("markdown", "# vl2b 중복 키 경계 진단 1109a\n\n"
+            "cells": [cell("markdown", "# Qwen3-VL-2B-Instruct의 중복 JSON 키 진단\n\n"
                       "1. **E01과 별도인 새 T4 런타임**을 선택합니다. 기존 E01 탭/VM을 사용하지 않습니다.\n"
                       "2. **모두 실행**을 한 번 누르고 새 Drive 인증 창을 허용합니다.\n"
-                      "3. 새 run의 `COMPLETED.json`·`SUMMARY.json` 또는 첫 오류 `FAILED.json`을 확인합니다.\n\n"
-                      "설치·다운로드·변환을 포함한 벽시계60분, GPU 가능 프로세스 합계15분 한도입니다. "
-                      "원래 체크포인트를 해시로 찾거나 기존 합성2-step을 새 run에서 한 번만 재현합니다. "
-                      "재현은 기존 합성 train0·1을 사용하고 probe를 학습하지 않습니다. 진단 생성 입력은 고정 probe4개입니다. "
-                      "A adapter/B 병합/C F16/D Q4 각4회=16회이며 추가 baseline·재시도는 없습니다. "
+                      "3. 새 실행 폴더에서 `COMPLETED.json`과 `SUMMARY.json` 또는 첫 오류를 기록한 `FAILED.json`을 확인합니다.\n\n"
+                      "설치·다운로드·변환을 포함해 전체 60분, GPU를 사용할 수 있는 프로세스의 합계 15분이 한도입니다. "
+                      "원래 체크포인트를 지문으로 확인합니다. 없으면 기존 합성 학습 자료 train0·1로 2-step 학습을 새 실행에서 한 번 재현합니다. "
+                      "검사용 합성 입력 4개는 학습에 쓰지 않습니다. 어댑터, 병합본, F16, Q4에서 입력 4개를 각각 한 번씩 검사해 총 16회 생성합니다. "
+                      "기준선 생성이나 재시도는 추가하지 않습니다.\n\n"
                       "호환 캐시가 없으면 재빌드하지 않습니다. 가중치는 VM 안에만, Drive에는 작은 새 로그만 저장합니다. "
                       "Mac 전송·결제·모델 채택·프롬프트/채점 변경은 없습니다. 동일 run 폴더 재사용은 거부합니다. "
                       "native 실제 생성 token ID는 CLI 미지원 항목으로 남깁니다.\n"),

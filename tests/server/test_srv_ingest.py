@@ -1,4 +1,4 @@
-"""수집 · 동기화 API — idempotency(201/200/409), fail-closed, 묶음, 원장, 조회."""
+"""검사 이벤트 수집과 중복 판정, 묶음 처리, 요청 기록 및 조회 시험."""
 
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def test_event_too_large_413(make_client):
 
 
 def test_event_and_report_pending_in_one_transaction(client, monkeypatch):
-    """D1: 보고서 pending 행 삽입이 실패하면 이벤트 행도 남지 않는다."""
+    """pending 보고서를 쓰지 못하면 이벤트 행도 롤백한다."""
     ev = make_event(seed=21, policy="metadata", n_det=1).event
     import server.ingest as ingest_mod
 
@@ -216,7 +216,7 @@ def test_batch_limits(make_client):
 
 
 def test_request_ledger_counts_every_request(client):
-    """D2: 요청마다 원장 1행(거부 포함), 논리 payload 바이트 = 실제 본문 길이."""
+    """거부한 요청도 한 행을 남기며 논리 payload 바이트는 본문 길이와 같다."""
     ev = make_event(seed=32, policy="metadata", n_det=1).event
     raw = body(ev)
     post_event(client, ev)
@@ -237,7 +237,7 @@ def test_request_ledger_counts_every_request(client):
 
 
 def test_delivery_mode_recorded_and_not_hashed(client):
-    """1024b: 실시간(셀룰러) 전송과 착륙 뒤 동기화를 원장에 남기고, 중복 판정에는 쓰지 않는다."""
+    """셀룰러 전송과 착륙 뒤 동기화를 요청 기록에 남긴다. 전송 방식은 중복 판정에서 뺀다."""
     ev = copy.deepcopy(make_event(seed=35, policy="metadata", n_det=1).event)
     ev["delivery"]["mode"] = "realtime"
     assert post_event(client, ev).status_code == 201
@@ -327,7 +327,7 @@ def _asgi_call(app, method, path, headers, chunks):
     ("PUT", "/api/v1/blobs/" + "b" * 64),
 ])
 def test_over_limit_stream_records_consumed_bytes(make_config, method, path):
-    """1024d I3: 본문을 읽다가 상한을 넘겨 413 이면 원장에 읽은 바이트를 남긴다(0 아님)."""
+    """본문을 읽다가 413으로 거부한 경우에도 읽은 바이트를 기록한다."""
     from server.app import create_app
 
     app = create_app(make_config(max_event_bytes=4, max_blob_bytes=4, max_batch_events=1))
@@ -353,7 +353,7 @@ def test_declared_over_limit_rejected_before_read_records_zero(make_client):
 
 
 def test_batch_item_over_single_limit_is_413(client):
-    """1024d I4: 묶음 항목도 단건 상한(256 KiB) 을 지킨다 — 넘는 항목만 413, 나머지는 처리."""
+    """묶음에서 단건 상한(256 KiB)을 넘는 항목만 413으로 거부한다."""
     big = copy.deepcopy(make_event(seed=37, policy="metadata", n_det=1).event)
     big["detections"] *= 3000
     big["postprocess"]["max_det"] = 3000

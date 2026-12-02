@@ -9,8 +9,8 @@ import org.nova508.ondevice.s1.json.JStr
 import org.nova508.ondevice.s1.json.PyText
 
 /**
- * D `knowledge_v1_adapter.py` 의 `evidence_reference`(:16) · `render_evidence_refs`(:80) 이식.
- * 범위 미확인 항목은 조건 이름과 감사 ID 만 내고 후보 본문을 내지 않는다(D 동작 그대로).
+ * 근거 표기는 `knowledge_v1_adapter.py`의 `evidence_reference`와 `render_evidence_refs`에 맞춘다.
+ * 범위 미확인 항목은 조건 이름과 감사 ID 만 내고 후보 본문을 내지 않는다.
  */
 object EvidenceReference {
     private val TITLES = mapOf(
@@ -69,7 +69,7 @@ object EvidenceReference {
         return lines.joinToString("\n")
     }
 
-    /** D 조회 대조 기대와 같은 모양의 결과(`s1_syn_bundle.run_oracle` query 분기). */
+    /** `s1_syn_bundle.run_oracle`의 query 분기와 같은 형식으로 결과를 만든다. */
     fun queryResult(selection: Selection): JObj {
         fun pairs(list: List<SelectedEntry>) = JArr(list.map { J.obj("entry_id" to JStr(it.entryId), "entry_sha256" to JStr(it.entrySha256)) })
         return J.obj(

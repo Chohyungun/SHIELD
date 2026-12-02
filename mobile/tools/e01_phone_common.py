@@ -117,7 +117,10 @@ def approved_images(bundle, approval_file, images):
         raise ValueError("exactly 50 sealed phone candidates required")
     rows = {r["alias"]: r for r in selection["rows"]}
     if images is None:
-        raise ValueError("Stage A did not publish images; provide the approved val50 folder")
+        raise ValueError(
+            "The E01 conversion publication contains no image bytes. Pass the approved local "
+            "folder of 50 validation images with --images (see mobile/tools/README-e01-phone.md)."
+        )
     folder = Path(images)
     if folder.is_symlink() or not folder.is_dir():
         raise ValueError("real input folder must be a local regular directory")

@@ -1,4 +1,4 @@
-"""보고서 조회 · 수정 판 · 검토 행위 · 다시 생성 API. 쓰기는 Bearer 토큰 필요."""
+"""보고서 조회와 판 관리 API. 쓰기 요청에는 Bearer 토큰이 필요하다."""
 
 from __future__ import annotations
 

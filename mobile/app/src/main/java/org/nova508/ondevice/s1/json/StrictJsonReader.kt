@@ -24,19 +24,19 @@ class JsonReadFailure(val kind: JsonFailKind, val detail: String, val offset: In
  * 수는 lexeme 그대로 [JNum] 에 담고 범위는 보지 않는다(소비하는 층이 본다).
  *
  * 명시적 profile([Profile]):
- *  - [Profile.GUARDED](D namespace · L 채택 코어 b23d8dc 의 raw parse): 정본이 결과를 고정하지 않은 경계를 [S1CFailure] 로
+ *  - [Profile.GUARDED](지식 로더 네임스페이스 · 채택된 언어모델 코어 b23d8dc 의 raw parse): 정본이 결과를 고정하지 않은 경계를 [S1CFailure] 로
  *    거부한다(게이트 수정 3) — 읽기 한도([checkLimits]), 외톨이 서로게이트 escape.
  *  - [Profile.L_READER_V1](언어모델 계약 v0.2 가 소유한 입력 — 봉투 · 사건 · 요청 · 레코드 · stub 목록): 한도 위반은
  *    [JsonFailKind.LIMIT](호출 층이 `INVALID_JSON`/parse 로), 외톨이 서로게이트 escape 는 Python `json.loads` 처럼 값에 그대로
- *    담는다 — 정규 직렬화의 엄격 인코딩에서 실패한다(L 설계 §2.3, `INVALID_JSON`/canonical).
+ *    담는다 — 정규 직렬화의 엄격 인코딩에서 실패한다(설명 설계 §2.3, `INVALID_JSON`/canonical).
  *  - [Profile.D_LOADER_V2]: 같은 한도와 파싱을 끝낸 뒤 키·값 스칼라를 검사한다. 지식 호출 층이 K_JSON으로 연결한다.
  * 재귀를 쓰지 않으므로 스택은 넘치지 않는다.
  */
 object StrictJsonReader {
     /**
      * 읽기 한도(검증 규칙): L 읽기 profile `nova508.s1.json-reader.v1`(500dc20 `구현 규약`
-     * §2.2, 검증 규칙 승인)과 같은 값 · 같은 세는 법 · 같은 우선순위. [Profile.GUARDED] 에서는 C 진단(`S1C_*`) · 보류
-     * (D namespace, 검증 규칙 §3 D2), [Profile.L_READER_V1] 에서는 계약 코드 `INVALID_JSON`/parse(검증 규칙). 실제 S1 산출물의 최대값은 깊이 10 · 수 토큰 24자 · 지수 3자리다(L 미니스펙 §2.2).
+     * §2.2, 검증 규칙 승인)과 같은 값 · 같은 세는 법 · 같은 우선순위. [Profile.GUARDED] 에서는 앱 진단(`S1C_*`) · 보류
+     * (지식 로더 네임스페이스, 검증 규칙 §3 D2), [Profile.L_READER_V1] 에서는 계약 코드 `INVALID_JSON`/parse(검증 규칙). 실제 S1 산출물의 최대값은 깊이 10 · 수 토큰 24자 · 지수 3자리다(L 미니스펙 §2.2).
      * 정수 자릿수 가드(CPython 4300자리)는 수 토큰 가드에 포함된다(64자 < 4300).
      */
     const val MAX_DEPTH = 64
@@ -82,7 +82,7 @@ object StrictJsonReader {
         limitViolation(s)?.let { (code, detail) -> throw S1CFailure(code, detail) }
     }
 
-    /** 첫 한도 위반(C 진단 코드, 설명) 또는 null. 세는 법은 [checkLimits] 설명 그대로. */
+    /** 첫 한도 위반(앱 진단 코드, 설명) 또는 null. 세는 법은 [checkLimits] 설명 그대로. */
     fun limitViolation(s: String): Pair<String, String>? {
         var depth = 0
         var i = 0
@@ -295,7 +295,7 @@ object StrictJsonReader {
             return v
         }
 
-        /** CPython scanstring(strict=True): 제어문자 거부, 서로게이트 쌍 escape 결합. 외톨이는 C 진단. */
+        /** CPython scanstring(strict=True): 제어문자 거부, 서로게이트 쌍 escape 결합. 외톨이는 앱 진단. */
         fun parseString(): String {
             pos++ // 여는 따옴표
             val out = StringBuilder()

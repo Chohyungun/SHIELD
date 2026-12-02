@@ -1,4 +1,4 @@
-"""[합성] Record edition isolation; same rules in exactly the same order."""
+"""Check record editions, validation rules and error order with synthetic data."""
 
 import ast
 import copy

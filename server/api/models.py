@@ -1,4 +1,4 @@
-"""모델 등록 · 현재 배포 모델 API. 쓰기는 Bearer 토큰 필요. 폰도 GET current 로 조회할 수 있다."""
+"""모델 등록과 배포 API. 현재 배포 모델은 토큰 없이 조회할 수 있다."""
 
 from __future__ import annotations
 

@@ -256,6 +256,6 @@ def test_parse_filename():
     assert (f.prefix, f.token2, f.uuid, f.ok) == ("303", "12", UUID, True)
     bad = parse_filename("bad-name.jpg")
     assert not bad.ok and bad.prefix is None
-    # 실데이터(1024e 감사): 확장자가 대문자 .JPG 인 파일이 42 % — 같은 패턴으로 본다.
+    # 감사에서 파일의 42%가 .JPG였다. 대문자 확장자에도 같은 규칙을 적용한다.
     upper = parse_filename(f"101_13_{UUID}.JPG")
     assert upper.ok and (upper.prefix, upper.token2) == ("101", "13")

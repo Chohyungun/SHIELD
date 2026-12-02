@@ -23,7 +23,7 @@ def test_exact_750_families_seed_zero_and_input_order_independent():
     assert result["counts"] == QUOTAS
     assert len(result["families"]) == 150
     assert Counter(r["qa_split"] for r in result["rows"]) == QUOTAS
-    # 다른 구현: 식별자별 결과 집합을 검사한다(DSU/DP 미사용).
+    # DSU와 DP를 쓰지 않고 식별자별 결과 집합을 직접 센다.
     destinations = {r["qa_id"]: r["qa_split"] for r in result["rows"]}
     seen = defaultdict(set)
     for r in rows:
@@ -38,7 +38,7 @@ def test_exact_750_families_seed_zero_and_input_order_independent():
                               "response_raw_sha256"):
                     seen[(field, source[field])].add(destinations[r["qa_id"]])
     assert all(len(splits) == 1 for splits in seen.values())
-    # 같은 K 사실을 공유해도 독립 사건 120가족은 합쳐지지 않는다.
+    # 같은 지식을 인용한 독립 사건 120가족은 각각 남아야 한다.
     assert sum(f["origins"] == ["knowledge_k"] for f in result["families"]) == 120
     assert all("qa_split" in r and "source_splits" in r for r in result["rows"])
     assert any(r["source_splits"] == ["val"] and r["qa_split"] == "train" for r in result["rows"])
@@ -46,7 +46,7 @@ def test_exact_750_families_seed_zero_and_input_order_independent():
 
 def test_transitive_event_image_capture_and_description_variant_links():
     rows = synthetic_fixture()
-    # 6*5행을 사건→이미지 키→이미지 해시→촬영 묶음→설명 변형으로 이어 붙인다.
+    # 6*5행을 연결한다. 연결 키는 사건, 이미지 키와 해시, 촬영 묶음, 설명 변형이다.
     rows[5]["event_ids"] = rows[0]["event_ids"]
     rows[10]["sources"][0]["image_key"] = rows[5]["sources"][0]["image_key"].upper()
     rows[15]["sources"][0]["image_sha256"] = rows[10]["sources"][0]["image_sha256"]
@@ -105,7 +105,7 @@ def test_infeasible_size_and_insufficient_non_v_eval_never_split_families():
 
 
 def test_joint_allocation_matches_exhaustive_independent_oracle():
-    # DP와 별개인 모든 3^4 배정 열거로 가능한 해의 누락/불가능 입력 수용을 검사.
+    # 3^4개 배정을 직접 세어 DP가 가능한 해를 놓치거나 불가능한 입력을 받는지 확인한다.
     for sizes in product((1, 2, 3), repeat=4):
         families = [{"family_id": str(i), "size": n,
                      "eligible_splits": ["train", "val"] + ([] if i == 0 else ["eval"])}

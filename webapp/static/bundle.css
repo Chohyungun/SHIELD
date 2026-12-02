@@ -1,0 +1,17 @@
+.bundle-frame + .bundle-frame { border-top: 1px solid var(--line, #d7dce3); margin-top: 1.5rem; padding-top: 1rem; }
+.bundle-photo { position: relative; width: fit-content; max-width: 100%; }
+.bundle-photo img, .bundle-cam { display: block; max-width: 100%; height: auto; }
+.bundle-photo canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bundle-cams details { padding: .3rem 0; }
+.bundle-cams summary { cursor: pointer; }
+.bundle-cam { max-width: min(100%, 32rem); background: #000; }
+.bundle-digest { overflow-wrap: anywhere; }
+.bundle-original { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bundle-form { display: grid; gap: .75rem; max-width: 42rem; }
+.bundle-form label { display: grid; gap: .25rem; }
+.bundle-form :is(input, select, textarea) { padding: .5rem; font: inherit; }
+.bundle-evidence-status { padding: .65rem .8rem; border-left: 3px solid #64748b; background: #f1f5f9; color: #1e293b; }
+.bundle-evidence-original summary { cursor: pointer; }
+.bundle-evidence-sources { padding-left: 1.25rem; }
+.bundle-evidence-sources li + li { margin-top: .65rem; }
+.bundle-evidence-badge { display: inline-block; margin-left: .4rem; padding: .05rem .45rem; border-radius: .25rem; background: #fef3c7; color: #78350f; font-size: .875rem; }

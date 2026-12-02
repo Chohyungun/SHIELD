@@ -1,7 +1,7 @@
 # [대체됨 2026-11-02 → e01_v1.yaml + e01_{local,pooled,fedavg}.yaml] E01 배포 파일럿 — YOLO11n(주 후보, 구현 규약). base.yaml 뒤에 합친다.
-# 레시피(optim · augment · loss · eval)는 base.yaml 그대로다(게이트 Important 1 — 차이표는 구현 규약).
-# 예산 · 장치 값은 [제안]이고 검토 책임자이 E01 지시에서 확정한다. 사일로 val 만 쓴다(test · 공통 보류 접근 0 —
-# evaluate.open_eval_set 이 experiment E01 을 거부).
+# optim, augment, loss, eval은 base.yaml 값을 그대로 쓴다.
+# 예산과 장치는 승인 전 제안값이다. 사일로 val만 사용한다.
+# evaluate.open_eval_set은 E01의 test와 공통 보류셋 접근을 막는다.
 experiment: E01
 arm: pooled
 seed: 0

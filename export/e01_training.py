@@ -1,4 +1,4 @@
-"""9e24178 학습 코드의 바이트를 검증한 뒤 그대로 import한다."""
+"""E01 변환에 쓰는 고정 학습 스냅샷을 검증한 뒤 불러온다."""
 
 from __future__ import annotations
 

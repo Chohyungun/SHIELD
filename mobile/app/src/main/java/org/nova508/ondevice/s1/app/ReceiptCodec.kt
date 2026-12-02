@@ -10,9 +10,9 @@ import org.nova508.ondevice.s1.json.JStr
 import org.nova508.ondevice.s1.pipeline.Receipt
 
 /**
- * 영수증 행의 `receipt` BLOB(C 정의, 언어모델 계약 밖): 영수증 필드의 정규 JSON 바이트. 스키마 이름 `nova508.c.s1-receipt.v1`.
- * fallback 영수증은 그 행의 artifact 가 L 꼴 서식 영수증 본문(`{request_id, mode, valid, validation_sha256}`)이고 본문 · 서식 ·
- * 서식 VALIDATION · 조회 바이트는 blob 이다.
+ * 영수증 행의 `receipt` BLOB(앱 저장 형식): 영수증 필드의 정규 JSON 바이트. 스키마 이름 `nova508.c.s1-receipt.v1`.
+ * fallback 행의 artifact는 `{request_id, mode, valid, validation_sha256}` 형식의 서식 영수증 본문이다.
+ * 영수증 본문, 서식, 서식 VALIDATION과 조회 바이트는 blob으로 둔다.
  */
 object ReceiptCodec {
     const val SCHEMA = "nova508.c.s1-receipt.v1"

@@ -6,6 +6,7 @@
 <title>{% block title %}검사 이벤트{% endblock %} · NOVA508 현장 서버</title>
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/app.js" defer></script>
+{% block extra_head %}{% endblock %}
 </head>
 <body class="app-workspace {% block body_class %}{% endblock %}">
 {% from '_icons.html' import icon %}
@@ -15,7 +16,11 @@
   <span class="app-product">도장 검사 관리</span>
   <span class="app-environment">{% if synthetic_only %}시험 환경{% else %}검사 서버{% endif %}</span>
 </header>
-{% include '_report_sidebar.html' %}
+{% if bundle_workspace %}
+<aside class="app-sidebar" aria-label="작업 공간">
+  <nav class="app-nav" aria-label="주 메뉴"><a href="/bundles">{{ icon('records') }}<span>촬영 묶음 보고서</span></a></nav>
+</aside>
+{% else %}{% include '_report_sidebar.html' %}{% endif %}
 <main id="main" class="workspace-main" data-state="{{ page_state }}">
 {% block main %}{% endblock %}
 </main>

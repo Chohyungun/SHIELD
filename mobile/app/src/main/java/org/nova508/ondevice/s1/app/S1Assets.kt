@@ -6,9 +6,8 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * 앱 assets 읽기(검증 규칙, 미니스펙 §3-1 · §3-6). Android `AssetManager` 는 `s1.android` 의 구현이 감싸고, JVM 시험은
- * 폴더 구현을 쓴다. 상한은 읽기 **전** 가드다: 상한 + 1 바이트까지만 읽고 넘으면 멈춘다(`S1C_ASSET_TOO_LARGE`).
- * 정확한 바이트는 pin(묶음 manifest · L 표 · 맵 · schema sha)이 고정한다. 상한은 잘못 포장된 큰 파일을 막는 용도다.
+ * Android에서는 `AssetManager`를, JVM 시험에서는 폴더를 읽는다. 큰 파일을 전부 메모리에 올리지 않도록 상한 + 1바이트까지만
+ * 읽고 초과하면 `S1C_ASSET_TOO_LARGE`로 멈춘다. 묶음 목록, 앱 상수, 맵과 스키마의 해시는 따로 대조한다.
  */
 interface AssetSource {
     /** [dir] 바로 아래 이름(파일 · 폴더). 없으면 빈 목록. */
@@ -24,22 +23,22 @@ class AssetGroup(val dir: String, val perFileLimit: Int, val totalLimit: Int)
 object S1Assets {
     const val ROOT = "s1"
 
-    /** 지식 모듈 앱 묶음 6파일(검증 규칙: 파일당 32 KiB · 합계 64 KiB). */
+    /** 앱 지식 묶음 6파일의 상한은 파일당 32 KiB, 합계 64 KiB다. */
     val KNOWLEDGE = AssetGroup("s1/knowledge/e01-phone", 32 * 1024, 64 * 1024)
 
     /** 언어모델 앱 stub 목록 · 상수 · 정책 · 지지표 · raw 27개(지시 B1: 파일당 128 KiB · 합계 256 KiB, S1 한정 제안값 — 측정에서 나온 수가 아니다). */
     val LLM = AssetGroup("s1/llm/e01", 128 * 1024, 256 * 1024)
 
-    /** 언어모델 계약 schema 4개(봉투 · 레코드 v0.2 · 레코드 v0.3 · stub 목록). 상한은 C 제안값(파일당 32 KiB · 합계 64 KiB)이고 올리지 않는다. */
+    /** 계약 스키마 4개(봉투, 레코드 v0.2, 레코드 v0.3, stub 목록). 상한은 파일당 32 KiB, 합계 64 KiB다. */
     val CONTRACTS = AssetGroup("s1/contracts", 32 * 1024, 64 * 1024)
 
-    /** E 등록 맵 파일 1개. 상한은 C 제안값(4 KiB). */
+    /** 등록 맵 파일 1개. 상한은 4 KiB다. */
     val CLASS_MAP = AssetGroup("s1/class_map", 4 * 1024, 4 * 1024)
 
-    /** C 재생 목록(입력, B5). 상한은 C 제안값(64 KiB). */
+    /** 재생 입력 목록. 상한은 64 KiB다. */
     val REPLAY = AssetGroup("s1/replay", 64 * 1024, 64 * 1024)
 
-    /** D 로더 profile pin 1개(로더 · reader · 시각 profile 이름과 원천 파일 해시). 상한은 C 제안값(4 KiB). */
+    /** 로더 pin에는 로더, reader, 시각 규칙 이름과 원천 파일 해시가 든다. 상한은 4 KiB다. */
     val PROFILES = AssetGroup("s1/profiles", 4 * 1024, 4 * 1024)
 
     val GROUPS = listOf(KNOWLEDGE, LLM, CONTRACTS, CLASS_MAP, REPLAY, PROFILES)
@@ -112,8 +111,7 @@ object S1Assets {
 }
 
 /**
- * 앱 층 C 진단(검증 규칙 B 부). 판정 코드(D `K_*` · 언어모델 계약 코드)로 꾸미지 않는다. [org.nova508.ondevice.s1.S1C] 와 따로 둔 것은
- * 그 파일이 `validator_artifact_sha256` 소스 집합에 들어 있어서다(앱 층 코드는 검증기 정의가 아니다).
+ * 앱 자산 오류에는 앱 진단 코드를 쓴다. [org.nova508.ondevice.s1.S1C]는 검증기 지문에 들어가므로 이 상수들은 여기에 둔다.
  */
 object S1CApp {
     const val ASSET_TOO_LARGE = "S1C_ASSET_TOO_LARGE"

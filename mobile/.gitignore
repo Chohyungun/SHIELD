@@ -1,5 +1,5 @@
 # Android · Gradle 빌드 산출물.
-# build · captures 는 mobile/ 바로 아래만 — 소스 트리 안의 같은 이름 폴더를 가리지 않는다(검증 규칙).
+# /build/와 /captures/는 mobile 바로 아래에서만 제외한다. 소스 트리의 같은 이름은 추적한다.
 .gradle/
 /build/
 app/build/

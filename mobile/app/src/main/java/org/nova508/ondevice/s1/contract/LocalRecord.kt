@@ -18,11 +18,10 @@ import org.nova508.ondevice.s1.json.JsonValue
 import java.math.BigInteger
 
 /**
- * 로컬 레코드 `nova508.llm.analysis-local-record.v0.2`(R7): 생산([build] · [attemptRefs] · [buildBlocked]) 과 언어모델 5a4f1ae
- * `validate_local_record` v0.2 이식([validate], L 설계 §3.4). schema 사본은 sha 를 먼저 대조한 [ContractSchema] 로만 쓴다.
- * blocked 레코드는 L 규칙표(설계 §2.5, `build_blocked_record`)대로 만든다: 신원 · 설정은 C 신뢰 상태, Ref 는 admission 에
- * 실제로 건넨 바이트, 봉투 신원 거부(admission 4 · 5 · 6단계)는 레코드 없이 C 진단. 저장 뒤 손상 · 변조는 snapshot 투영
- * 필드 검사까지만 잡는다(게이트 Q7).
+ * `nova508.llm.analysis-local-record.v0.2` 레코드를 만들고 검사한다. [ContractSchema]가 해시를 확인한
+ * 스키마 사본을 쓴다. blocked 레코드의 신원과 설정은 앱의 신뢰 상태에서, Ref는 실제로 받은 바이트에서 가져온다.
+ * 요청 ID나 부모 ID 조건이 맞지 않거나 요청 ID가 재사용되면 앱 진단만 남긴다. 저장 후 재검사는 봉인 바이트와
+ * 참조의 해시·크기, [validate]에 명시한 신원 연결을 확인한다. snapshot에 투영하지 않은 사건 필드는 재대조 범위 밖이다.
  */
 object LocalRecord {
     const val STAGE = "local_record"
@@ -410,7 +409,7 @@ object LocalRecord {
     }
 }
 
-/** blocked 레코드의 C 신뢰 상태(L `c_state`): 신원 · 시각 · 실행 위치 · 검증기 묶음 hash. 봉투에서 읽지 않는다. */
+/** blocked 레코드의 신원, 시각, 실행 위치, 검증기 해시는 앱의 신뢰 상태에서 가져온다. */
 class CState(
     val requestId: String,
     val parentRequestId: String?,
@@ -422,12 +421,12 @@ class CState(
 )
 
 /**
- * blocked 레코드 생산(L 설계 §2.5 규칙표, 065bee9 `build_blocked_record`).
- * - 봉투가 있으면 admission v0.2 를 돌린다. 봉투 신원 단계(4 · 5 · 6) 거부면 레코드를 만들지 않는다([Outcome.NoRecord]: 앱은 C 진단으로 남긴다).
+ * admission에서 막힌 사건의 레코드를 만든다.
+ * - 봉투가 있으면 admission v0.2 를 돌린다. 봉투 신원 단계(4 · 5 · 6) 거부면 레코드를 만들지 않는다([Outcome.NoRecord]: 앱은 앱 진단으로 남긴다).
  *   그 밖의 거부는 저장 사건의 신원을 확인한 뒤 레코드를 만든다. request · snapshot은 필수 역할 ID 인자로
  *   실제 제공한 artifact를 찾는다. ID가 null이거나 바이트가 없으면 null + `not_provided`.
  * - 저장 사건을 읽을 수 없거나 신원·판본이 다르면 후보를 만들지 않는다. 내부 call/event ID는 제공된 ID와 충돌하지 않게 고른다.
- * - 봉투가 없으면(C 파이프라인이 봉투 전에 저장 사건의 snapshot 파생에 실패) 세 Ref 를 null + `not_built` 로 둔다.
+ * - 봉투가 없으면(저장 사건에서 snapshot을 만들지 못한 경우) 세 Ref 를 null + `not_built` 로 둔다.
  * - 실행 Ref 여섯은 null + `not_run_admission_rejected`, `admission_error` = {admit 의 stage, code, reason}.
  * 받은 입력이 blocked 사례가 아니면(통과했거나 파생이 성공) [IllegalArgumentException].
  */

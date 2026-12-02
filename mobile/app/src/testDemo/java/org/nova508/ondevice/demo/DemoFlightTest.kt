@@ -10,7 +10,7 @@ import org.nova508.ondevice.model.ClassMaps
 import java.io.File
 import java.security.MessageDigest
 
-/** 단계 E: 직접 촬영 운용의 모델 선택과 세션 설정. 실제 가중치는 쓰지 않는다(바이트는 시험용 더미). */
+/** 시험용 모델 바이트로 직접 촬영의 모델 선택과 세션 설정을 확인한다. */
 class DemoFlightTest {
     @get:Rule val tmp = TemporaryFolder()
     private val bundle get() = File(requireNotNull(System.getProperty("nova508.demoBundle")))
@@ -44,6 +44,19 @@ class DemoFlightTest {
         return (r as DemoFlight.Unavailable).reason
     }
 
+    private fun apk(
+        sidecar: String = realLike("packaged.tflite"),
+        modelBytes: ByteArray = weights,
+        names: Array<String> = arrayOf("packaged.tflite", "packaged.json"),
+        onOpenModel: () -> Unit = {},
+    ) = DemoFlight.EmbeddedAssets({ names }) { name ->
+        when (name) {
+            "packaged.tflite" -> modelBytes.inputStream().also { onOpenModel() }
+            "packaged.json" -> sidecar.byteInputStream()
+            else -> error("unexpected asset: $name")
+        }
+    }
+
     @Test fun exactlyOneVerifiedRealModelPairIsReady() {
         val root = tmp.newFolder()
         pair(root)
@@ -52,7 +65,44 @@ class DemoFlightTest {
         r as DemoFlight.Ready
         assertEquals("m_fp16.tflite", r.file)
         assertEquals("unit-test-real-like-fp16", r.sidecar.modelId)
-        assertEquals("${DemoFlight.MODEL_DIR}/m_fp16.tflite", DemoFlight.config(r.file, gpu = true, airborne = true, overlay = false).model)
+        assertFalse(r.embedded)
+        assertEquals("${DemoFlight.MODEL_DIR}/m_fp16.tflite", DemoFlight.config(r.path, gpu = true, airborne = true, overlay = false).model)
+    }
+
+    @Test fun embeddedPairIsInstalledOnceAndTakesPrecedenceOverFlightFiles() {
+        val root = tmp.newFolder()
+        pair(root)
+        var reads = 0
+        val assets = apk { reads++ }
+        val r = DemoFlight.pick(root, assets) as DemoFlight.Ready
+        assertTrue(r.embedded)
+        assertEquals("packaged.tflite", r.file)
+        assertEquals("unit-test-real-like-fp16", r.sidecar.modelId)
+        assertEquals(sha256(weights), r.sidecar.artifactSha256)
+        assertArrayEquals(weights, File(root, "models/${r.path}").readBytes())
+        assertEquals(r.path, DemoFlight.config(r.path, gpu = true, airborne = false, overlay = true).model)
+        assertEquals(r.path, (DemoFlight.pick(root, assets) as DemoFlight.Ready).path)
+        assertEquals(1, reads)
+    }
+
+    @Test fun corruptEmbeddedAssetFailsClosedAndLeavesNoPartialInstall() {
+        val root = tmp.newFolder()
+        pair(root)
+        val badAssets = apk(modelBytes = weights + 1)
+        assertTrue((DemoFlight.pick(root, badAssets) as DemoFlight.Unavailable).reason.contains("sha256"))
+        assertTrue(File(root, "models/embedded").listFiles().orEmpty().isEmpty())
+        assertTrue(DemoFlight.pick(root, apk()) is DemoFlight.Ready)
+    }
+
+    @Test fun missingEmbeddedPairAndTamperedInstalledPairBothFailClosed() {
+        val root = tmp.newFolder()
+        pair(root)
+        val missing = apk(names = emptyArray())
+        assertTrue(DemoFlight.pick(root, missing) is DemoFlight.Unavailable)
+        val assets = apk()
+        val r = DemoFlight.pick(root, assets) as DemoFlight.Ready
+        File(root, "models/${r.path}").writeBytes(weights + 1)
+        assertTrue((DemoFlight.pick(root, assets) as DemoFlight.Unavailable).reason.contains("sha256"))
     }
 
     @Test fun missingEmptyOrAmbiguousFolderIsUnavailable() {
@@ -96,7 +146,7 @@ class DemoFlightTest {
     }
 
     @Test fun sessionIsOwnCaptureCameraFlightWithChosenOptions() {
-        val air = DemoFlight.config("m.tflite", gpu = true, airborne = true, overlay = false)
+        val air = DemoFlight.config("flight/m.tflite", gpu = true, airborne = true, overlay = false)
         assertEquals("flight", air.mode)
         assertEquals("camera", air.input)
         assertEquals("own_capture", air.origin)
@@ -106,7 +156,7 @@ class DemoFlightTest {
         assertFalse(air.s1Analysis)
         assertTrue(air.saveEventFrames)
         assertFalse(air.overlay)
-        val hand = DemoFlight.config("m.tflite", gpu = false, airborne = false, overlay = true)
+        val hand = DemoFlight.config("flight/m.tflite", gpu = false, airborne = false, overlay = true)
         assertEquals("handheld", hand.capture)
         assertEquals("cpu", hand.accel)
         assertTrue(hand.overlay)

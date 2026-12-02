@@ -1,4 +1,4 @@
-"""1109a 수동 진단 조정: VM 가중치, 캐시 재사용, 고정 16회, 작은 Drive 기록."""
+"""VM 가중치와 캐시를 사용해 16회 진단하고 작은 기록만 Drive에 저장한다."""
 
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ def run(params: dict, code: Path, gpu_python: Path, cpu_python: Path) -> None:
         write_new_json(slot, {"e01_clearance": True, "smoke_only": True, "gpu_budget_seconds": 900,
                              "expires_at": (datetime.fromtimestamp(params["diagnostic_started_unix"], UTC)
                                             + timedelta(hours=1)).isoformat(),
-                             "basis": "1109a 승인: E01 별도 VM, T4 진단 전용 슬롯"})
+                             "basis": "E01 학습과 분리한 T4 VM을 진단에만 사용하도록 사용자 승인"})
         runner.publish(slot)
         # Torch/CUDA 컨텍스트를 만들기 전에 기존 GPU 사용자가 있으면 중단한다.
         active, _ = runner.command("gpu-idle", ["nvidia-smi", "--query-compute-apps=pid",

@@ -1,0 +1,10 @@
+class_map_version: e02-scratch-flaking-v1
+classes:
+- aihub_id: 302
+  det_index: 0
+  name_en: scratch
+  name_ko: 스크래치
+- aihub_id: 303
+  det_index: 1
+  name_en: flaking
+  name_ko: 도막떨어짐

@@ -1,5 +1,5 @@
 # 합성 클래스 맵 — 1단계 시험 · 데모 전용. AI Hub 71447 의 category_id 나 결함 이름과 대응하지 않는다.
-# 실제 맵은 A 소유 data/class_map_v0.yaml(공통 결정 X1) 이다.
+# 실제 맵은 data/class_map_v0.yaml 이다.
 class_map_version: synth-cmap-0
 synthetic: true
 classes:

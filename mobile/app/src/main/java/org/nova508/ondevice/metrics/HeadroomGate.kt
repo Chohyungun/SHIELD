@@ -20,7 +20,7 @@ data class HeadroomReading(val value: Double?, val sampled: Boolean, val state: 
 }
 
 /**
- * getThermalHeadroom 호출 간격 제한(Android 안내: 10초에 한 번 이하, 더 잦으면 NaN 이 올 수 있다 — 검증 규칙).
+ * Android의 getThermalHeadroom은 10초보다 자주 호출하면 NaN을 반환할 수 있다.
  * 간격 안의 샘플은 호출하지 않고 null 로 둔다. 이전 값을 복제해 표본 수를 부풀리지 않는다.
  * NaN 은 null 이지만 state "nan" 으로 미지원(API 30 미만) · 미호출과 구분한다. NaN 의 사유(첫 호출 직후 · 잦은 호출 ·
  * 기기 미구현)는 이 기록만으로 가르지 않는다.

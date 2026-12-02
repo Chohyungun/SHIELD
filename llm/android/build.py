@@ -14,12 +14,13 @@ from pathlib import Path
 from llm.approval import GATE_SHA256, GateError, file_sha256, write_new_json
 
 
-def checked_runtime(approval: Path, digest: str, source: Path) -> dict:
+def checked_runtime(approval: Path, digest: str, source: Path, *,
+                    gate_sha256: str = GATE_SHA256) -> dict:
     if file_sha256(approval) != digest:
         raise GateError("runtime 승인 기록 해시 불일치")
     doc = json.loads(approval.read_text())
     if (doc.get("schema_version") != "nova508.llm.runtime-approval.v1"
-            or doc.get("gate_sha256") != GATE_SHA256
+            or doc.get("gate_sha256") != gate_sha256
             or doc.get("repository") != "https://github.com/ggml-org/llama.cpp.git"):
         raise GateError("승인된 runtime이 아님")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()

@@ -52,7 +52,7 @@ def _approved_root(tmp_path):
 
 
 def test_yolo26n_real_data_needs_export_confirmation(tmp_path, imported_subset):
-    """게이트 Important 3: 승인 경로에서는 거부, 합성 smoke 는 허용."""
+    """변환 확인 전에는 YOLO26n 실데이터를 거부하고 합성 시험은 허용한다."""
     over = [f"model.init_file_sha256={FAKE_SHA}"]
     cfg = load_config([BASE, E01["yolo26n"]], over)
     root, approval = _approved_root(tmp_path)
@@ -63,7 +63,7 @@ def test_yolo26n_real_data_needs_export_confirmation(tmp_path, imported_subset):
     assert kind == "synthetic" and set(val_sets) == {"s1", "s2", "s3"}
 
 
-# ---- E01 v1(평가 계약 v1 · 실행 조건) ------------------------------------------------
+# E01 v1 평가 설정
 
 V1 = str(ROOT / "configs/train/e01_v1.yaml")
 ARMS = {a: str(ROOT / f"configs/train/e01_{a}.yaml") for a in ("local", "pooled", "fedavg")}
@@ -166,7 +166,7 @@ def test_e01_v1_local_smoke_with_approved_weights(tmp_path, no_network):
     assert "contract" in res["evaluation"]["val_per_round"][0]["per_silo"]["s1"]
 
 
-# ---- E01-lite(실행 조건, Mac MPS) ---------------------------------------------------------
+# Mac MPS용 E01-lite 설정
 
 LITE, LITE_FED = (str(ROOT / f"configs/train/{n}.yaml") for n in ("e01_lite", "e01_lite_fedavg"))
 
@@ -188,7 +188,7 @@ def test_e01_lite_grid_keeps_v1_contract_and_equal_exposure():
     assert (cfgs[-1].budget.local_epochs, cfgs[-1].budget.rounds) == (5, 10)
 
 
-# 데이터 모듈 구현 규약 의 lite train 칸(정상, 스크래치) — 조립 전 수, 조립 meta counts 가 정본
+# 조립 전 lite train의 (정상, 스크래치) 장수다. 조립 후 장수는 meta 파일에 기록한다.
 LITE_TRAIN = {"s1": (135, 292), "s2": (127, 231), "s3": (38, 60)}
 
 
@@ -200,7 +200,7 @@ def _items(n_normal, n_scratch):
 
 
 def test_e01_lite_silo_normal_fractions_fit_cap():
-    """s1 0.316 · s2 0.355 · s3 0.388 ≤ 상한 0.40(실행 조건) — 모든 lite 설정에서 같은 상한."""
+    """정상 비율은 s1 0.316, s2 0.355, s3 0.388이다. 모든 lite 설정의 상한은 0.40이다."""
     caps = {
         c.data.max_normal_fraction for c in [_lite("local", "s1"), _lite("pooled"), _lite("fedavg")]
     }

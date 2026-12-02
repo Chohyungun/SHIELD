@@ -1,4 +1,4 @@
-"""수집(단건 · 묶음) 과 이벤트 조회 API."""
+"""검사 이벤트 수집과 조회 API. 단건과 묶음 요청을 받는다."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ async def post_event(request: Request):
     try:
         outcome = await run_in_threadpool(svc.ingest.ingest_bytes, raw, request_id=rid)
     except Exception:
-        # 5xx 로 끝나는 요청도 원장에 남긴다(재시도 포함 세션 바이트, D2). 처리된 항목은 없다
+        # 재시도까지 바이트 합계에 포함하므로 5xx 요청도 기록한다.
         await record(request, LedgerEntry(rid, "events", len(raw), 500, "server_error"))
         raise
     await record(request, LedgerEntry(rid, "events", len(raw), outcome.http_status, outcome.status,
@@ -85,7 +85,7 @@ async def post_batch(request: Request):
         try:
             outcome = await run_in_threadpool(svc.ingest.ingest_batch_item, obj, request_id=rid)
         except Exception:
-            # 앞 항목은 이미 각자 커밋됐다. 원장에는 처리된 항목까지 남기고 500 으로 끝낸다
+            # 앞 항목은 각각 커밋됐다. 처리한 항목까지 기록하고 500을 반환한다.
             await record(request, LedgerEntry(rid, route, len(raw), 500, "server_error",
                                               items=ledger_items))
             raise

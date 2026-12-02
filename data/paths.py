@@ -1,12 +1,19 @@
-"""실데이터 경로 fail-closed 검사 — docs/REPRODUCIBILITY.md 불변조건 1 · 구현 규약
+"""실데이터 경로와 접근 승인 검사. 자세한 조건은 `docs/REPRODUCIBILITY.md`를 참고한다.
 
-- 실데이터 경로는 미추적 configs/local/data_paths.yaml 에서만 읽는다. 파일이 없으면 합성 전용.
-- 실데이터 모드는 mode=real · 승인(by · at · ref) · runtime=colab · 실제 Colab 판정이 모두 참일 때만.
-  예외(입력 접근 승인, 사용자 결정 D16): runtime=mac 은 Colab 이 아닌 곳에서 승인 · image_root(Drive 마운트의
-  194 데이터셋 폴더) · work_root(~/nova508_data) 가 모두 맞을 때만 — 조립(data.assemble_e01)용.
-- Colab 이 아닌 곳(이 Mac)에서는 Drive 데스크톱 마운트 · 데이터셋 폴더 경로를 읽기부터 거부한다
-  (Drive 데스크톱은 읽기만 해도 파일 전체를 로컬 캐시로 내려받는다).
-- 쓰기는 work_root 아래 subsets/ · runs/ 의 새 디렉터리에만.
+일반 실데이터 작업은 Git에서 추적하지 않는 `configs/local/data_paths.yaml`을 쓴다.
+`mode: real`, `runtime: colab`, 승인 필드 `by`, `at`, `ref`를 명시하고 실제 Colab에서
+실행해야 한다. 기본 설정 파일이 없으면 합성 데이터만 쓴다. 일반 출력 폴더는
+`work_root` 아래 `subsets/`나 `runs/`에 새로 만든다.
+
+Mac의 E01 조립 명령(`data.assemble_e01`)은 별도 `configs/local/data.yaml`에서
+`mode: real`, `runtime: mac`과 승인 필드 `by`, `at`, `ref`를 읽는다.
+`work_root`는 `~/nova508_data`여야 한다. 조립에 쓰는 선별본, 정상·원천
+이미지 ZIP, 라벨 ZIP의 폴더는 승인된 194 데이터셋 `image_root` 안에 있어야 한다.
+임시 작업과 학습용 폴더는 `~/nova508_data/subsets/` 아래에 둔다. 최종 ZIP과 해시
+파일은 그 폴더 아래나 원천 데이터셋 밖의 `nova508_work/subsets/` 아래에 게시할 수 있다.
+
+일반 로컬 읽기는 Drive 데스크톱과 데이터셋 경로를 거부한다. 읽기만 해도 Drive가
+전체 파일을 캐시에 내려받을 수 있다. 라벨 감사용 ZIP 읽기에는 별도 승인 조건을 적용한다.
 """
 
 from __future__ import annotations
@@ -73,8 +80,8 @@ def require_real_access(paths: DataPaths, *, env=None, content_dir: Path | None 
 
 def require_mac_paths(paths: DataPaths, *, data_root: str | Path | None = None, env=None,
                       content_dir: Path | None = None) -> None:
-    """runtime=mac(1102d): Colab 밖이고 image_root 가 194 데이터셋 폴더, work_root 가 ~/nova508_data 일 때만.
-    출력은 check_new_output_dir 로 work_root/{subsets,runs} 아래 새 폴더에만 간다."""
+    """Colab 밖에서 194 데이터셋과 ~/nova508_data 작업 경로를 확인한다.
+    임시 작업과 학습 폴더, 최종 ZIP의 허용 위치는 조립 명령에서 각각 검사한다."""
     if is_colab(env, content_dir):
         raise RealDataAccessDenied("runtime 'mac' declared on Colab")
     root = Path(data_root if data_root is not None else NOVA_DATA_ROOT).expanduser().resolve()
@@ -123,18 +130,16 @@ def check_new_output_dir(path: str | Path, work_root: str | Path) -> Path:
     return p
 
 
-# --------------------------------------------------------------------------- 1024c 라벨 ZIP 예외
-# 사용자 결정(2026-10-24 13:34, data_access_policy): 이 Mac 에서 Drive 데스크톱 마운트의 라벨 ZIP(TL · VL)
-# 만 읽어 라벨 단계 감사 · 잠정 분할을 할 수 있다. 원천 이미지 ZIP(TS · VS)은 여전히 Colab 에서만.
-# 미추적 configs/local/data.yaml 에 approved: true · approved_label_root(s) · approval_ref 가 모두
-# 있어야 열린다. 위의 check_read_path 는 그대로 Drive 경로를 거부한다 — 이 예외는 아래 함수로만 쓴다.
+# 라벨 ZIP 읽기 예외
+# 2026-10-24 13:34 승인(data_access_policy)은 Mac의 라벨 감사와 잠정 분할에
+# 쓰는 TL·VL ZIP에 한정된다. configs/local/data.yaml에 approved: true,
+# approved_label_root 또는 approved_label_roots, approval_ref가 필요하다.
 
 LOCAL_LABEL_APPROVAL = Path(__file__).resolve().parent.parent / "configs" / "local" / "data.yaml"
 NOVA_DATA_ROOT = Path.home() / "nova508_data"
 NOVA_DATA_CAP = 5 * 1024**3
-# 검토 책임자 결정(후속 승인 용량, 사용자 E01-lite 허가의 연장 · 승인 기록): 2026-11-10 까지 임시 45 GiB(삭제 없이 Mac 조립),
-# 그 뒤 5 GB 로 돌아간다. 앞선 임시 상한은 15 GB(초기 승인) → 30 GiB(용량 승인) → 45 GiB(후속 승인)
-# → 65 GiB(검토 책임자 실행 조건1-03, 이전 검토 v1.1 조립, 만료 2026-11-10, 삭제 0)
+# 기본 상한은 5 GiB다. Mac 조립의 65 GiB 예외는 2026-11-10까지 적용됐으며
+# 이후에는 기본 상한을 쓴다.
 NOVA_DATA_CAP_TEMP = (65 * 1024**3, "2026-11-10")
 
 

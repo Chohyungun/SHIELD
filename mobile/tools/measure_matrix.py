@@ -1,16 +1,16 @@
-"""폰 측정 순서표 실행(1102a 중간발표 예비 측정 — M 모델, E01 아님).
+"""중간발표 단일 클래스 YOLO11n의 휴대폰 측정 순서표를 실행한다.
 
     python -m mobile.tools.measure_matrix --serial <기기> --models <변환 디렉터리> --stem m507_yolo11n640 \
         --images <val 이미지 폴더> --out <출력 디렉터리> [--apk <app-release.apk>]
 
-- 조건 = 정밀도(fp16 · int8) × 가속기(cpu · gpu · npu) × 반복 3. 순서는 seed 고정으로 섞는다(구현 규약).
+- 조건 = 정밀도(fp16 · int8) × 가속기(cpu · gpu · npu) × 반복 3. 순서는 seed 고정으로 섞는다.
   NNAPI 는 LiteRT 2.3.0 CompiledModel 에 없다 — npu 요청의 실제 가속기는 delegation.json 으로만 적는다.
 - 입력: val 이미지 seed 고정 n 장을 앱 inputs/ 에 평면으로 넣고(input=file_images, input_path=.) 반복 재생.
   이미지는 폰에만 넣고 Mac 에 사본을 만들지 않는다. 끝나면 폰에서 지운다(cleanup 기록).
 - 조건 사이 쉼: 배터리 온도 ≤ cool_c 가 될 때까지(상한 cool_max_s). 앱 중단 규칙(safety · budget) 은 앱이 건다.
-  기본값은 폰 연결 뒤 30분 절차(좌표 규칙)에 맞춘 예산이다: 18 세션 × (준비 ~3 s + 20 s + 회수) + 쉼 상한 20 s.
+  기본값은 폰 연결 뒤 30분 절차에 맞춘 예산이다. 18 세션 × (준비 ~3 s + 20 s + 회수) + 쉼 상한 20 s.
 - --battery: 한 조건을 600 s 돌리는 배터리 추세 세션. 세션 ID 를 확인한 뒤에만 USB 분리를 안내하고, 다시 꽂으면
-  같은 ID 를 회수한다(USB 연결 중에는 충전이라 추세가 의미 없다).
+  같은 세션 ID의 로그를 내려받는다. USB가 연결돼 충전되는 구간은 배터리 방전 추세로 해석하지 않는다.
 """
 
 from __future__ import annotations
@@ -114,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     for p in precisions:
         phone.push_model(adb, Path(a.models) / f"{a.stem}_{p}.tflite")
     pushed = phone.push_images(adb, sel["files"])
+    # 제목은 과거 중간발표 결과와 비교하기 위한 값이다. 실제 입력 파일은 --stem과 정밀도로 정한다.
     record = {"label": "중간발표 예비 측정(M 모델, E01 아님)",
               "images": {"n": len(pushed), "seed": a.image_seed, "candidates": sel["candidates"],
                          "ids_sha256": sel["ids_sha256"]},

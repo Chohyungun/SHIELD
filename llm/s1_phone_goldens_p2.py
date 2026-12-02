@@ -128,7 +128,7 @@ LAYERS = {
         "inputs_required": ["stub_set", "request"],
         "inputs_optional": [],
         "expected_fields": ["case_id", "diagnostic"],
-        "compare": "case_id · diagnostic 동등. 진단(none · ambiguous)은 레코드 없이 C 진단으로 둔다",
+        "compare": "case_id · diagnostic 동등. 진단(none · ambiguous)은 레코드 없이 앱 진단으로 둔다",
     },
     "knowledge_session": {
         "execute": "지식 모듈 adea206 로더로 6파일을 읽고 L KnowledgeAdapter.from_validated(mode · pin) 를 부른다",

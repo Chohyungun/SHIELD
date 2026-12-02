@@ -1,7 +1,8 @@
-"""FedAvg 참조 구현과 통신량 계산(구현 규약).
+"""FedAvg 참조 구현과 통신량 계산.
 
-w = Σ_k (n_k / Σ_j n_j) · w_k, n_k = 사일로 k 의 원 학습 이미지 수. 입력 순서대로 float64 로 누적하고
-float32 로 돌려준다 — 호출자가 partition-id 순으로 넘기면 합산 순서가 고정된다.
+w = Σ_k (n_k / Σ_j n_j) · w_k에서 n_k는 사일로 k의 원 학습 이미지 수다.
+입력 순서대로 float64로 누적해 float32로 돌려준다. 합산 순서를 고정하려면
+partition-id 순으로 넘긴다.
 """
 
 from __future__ import annotations

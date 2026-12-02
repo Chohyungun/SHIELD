@@ -1,4 +1,4 @@
-"""출력 대조 지표와 판정. 허용오차 값은 configs/tolerances_v0.yaml(제안값, 평가 계약에서 고정)."""
+"""변환 전후 출력 대조. 허용오차 초안은 `export/configs/tolerances_v0.yaml`에 있다."""
 
 from __future__ import annotations
 
@@ -125,9 +125,7 @@ def phone_tolerance_key(precision: str, input_dtype: str, delegate: str,
     """
     if precision == "int8":
         return "int8_float_io" if input_dtype == "float32" else "int8_int_io"
-    if delegate == "gpu" and precision_loss_allowed:
-        return "gpu_precision_loss_allowed"
-    if precision == "fp16" and delegate == "gpu":
+    if delegate == "gpu" and (precision_loss_allowed or precision == "fp16"):
         return "gpu_precision_loss_allowed"
     return f"cpu_{precision}"
 

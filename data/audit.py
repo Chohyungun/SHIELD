@@ -66,7 +66,7 @@ CODES = {
     "A16.archive_unexpected": "W", "A16.crc_error": "E", "A16.zero_byte_member": "W",
     "A16.non_json_member": "W",
 }
-# 문서의 categories 표 자체가 계약과 다르면 그 문서의 이미지를 모두 격리한다(§6).
+# categories 표에 미등록 ID, 중복 ID, 이름 불일치가 있으면 그 라벨 문서의 이미지를 모두 격리한다. 기준은 data/class_map_v0.yaml이다.
 DOC_QUARANTINE_CODES = ("A02.cat_unknown_id", "A02.cat_duplicate_id", "A02.cat_name_mismatch")
 PARSE_FAILURE_CODES = ("A01.json_decode", "A01.not_object", "A01.missing_key", "A16.crc_error",
                        "A16.zero_byte_member")
@@ -122,13 +122,20 @@ class ImageAudit:
 IMAGE_COLUMNS = [f.name for f in fields(ImageAudit)]
 
 
-# --------------------------------------------------------------------------- 기하 검사
+# 기하 검사
 
 
 def shoelace(flat: tuple[float, ...]) -> float:
     xs, ys = flat[0::2], flat[1::2]
     n = len(xs)
     return 0.5 * sum(xs[i] * ys[(i + 1) % n] - xs[(i + 1) % n] * ys[i] for i in range(n))
+
+
+def _annotation_value(values: set[str | None]) -> str | None:
+    present = values - {None}
+    if len(present) > 1:
+        return "MIXED"
+    return next(iter(present), None)
 
 
 def _clean_polygon(poly: tuple[float, ...], cfg: AuditConfig, codes: list[str]):
@@ -224,7 +231,7 @@ def polygon_signature(polys, w, h) -> str:
     return hashlib.sha256(f"{w}x{h}|{canon}".encode()).hexdigest()[:16]
 
 
-# --------------------------------------------------------------------------- 이미지 목록(A06)
+# 이미지 목록
 
 
 def list_image_keys(image_archives) -> dict[str, tuple[str, str]]:
@@ -241,7 +248,7 @@ def list_image_keys(image_archives) -> dict[str, tuple[str, str]]:
     return out
 
 
-# --------------------------------------------------------------------------- 감사
+# 감사
 
 
 @dataclass
@@ -298,7 +305,7 @@ class _Auditor:
         if key not in self.issues:
             self.issues[key] = Issue(code, CODES[code], scope, ref, detail)
 
-    # ---- ZIP 순회
+    # ZIP 순회
     def run(self, label_archives, image_keys) -> AuditResult:
         paths = sorted((Path(p) for p in label_archives),
                        key=lambda p: unicodedata.normalize("NFC", p.name))
@@ -361,7 +368,7 @@ class _Auditor:
         return parse_label_doc(data, archive=arc.name, member=entry.name,
                                official_split=arc.official_split)
 
-    # ---- 문서 단위
+    # 문서 단위
     def audit_doc(self, doc: ParsedDoc, arc) -> None:
         for i in doc.issues:
             self.add(i.code, i.scope, i.ref, i.detail)
@@ -413,7 +420,7 @@ class _Auditor:
                 self.add("A04.dup_annotation_id", "image", img.image_key)
             self.audit_image(doc, img, anns, arc, doc_cat_ids, lic_ids, doc_q, ambiguous)
 
-    # ---- 이미지 단위
+    # 이미지 단위
     def audit_image(self, doc, img, anns, arc, doc_cat_ids, lic_ids, doc_q, ambiguous):
         cmap, cfg, key = self.cmap, self.cfg, img.image_key
         if not anns and not ambiguous:
@@ -466,12 +473,10 @@ class _Auditor:
         if len(cats & set(cmap.detection_ids)) > 1:
             self.add("A07.multi_class", "image", key)
 
-        real_parts = {p for p in parts if p is not None}
-        part = "MIXED" if len(real_parts) > 1 else (next(iter(real_parts)) if real_parts else None)
+        part = _annotation_value(parts)
         if part == "MIXED":
             self.add("A08.part_mixed", "image", key)
-        real_q = {q for q in qualities if q is not None}
-        quality = "MIXED" if len(real_q) > 1 else (next(iter(real_q)) if real_q else None)
+        quality = _annotation_value(qualities)
         if arc.parsed and cats:
             if arc.expected_class not in cats:
                 self.add("A12.archive_class_mismatch", "image", key)
@@ -499,7 +504,7 @@ class _Auditor:
             poly_sig=polygon_signature(valid_polys, img.width, img.height) if valid_polys else "",
         ))
 
-    # ---- 전역 검사 · 판정
+    # 전체 감사 판정
     def global_checks(self, image_keys) -> None:
         occurrences = defaultdict(list)
         for r in self.images:
@@ -676,7 +681,7 @@ def render_summary_md(s: dict) -> str:
 def run_label_audit(label_archives, *, cmap: ClassMap | None = None,
                     rules: ArchiveRules | None = None, config: AuditConfig | None = None,
                     image_keys=None) -> AuditResult:
-    """라벨 ZIP 경로 목록을 감사한다. image_keys(list_image_keys 결과)를 주면 A06 도 검사."""
+    """라벨 ZIP을 감사한다. image_keys를 주면 이미지나 라벨 한쪽이 빠진 항목(A06)도 찾는다."""
     return _Auditor(cmap or load_class_map(), rules or load_archive_rules(),
                     config or load_audit_config()).run(label_archives, image_keys)
 

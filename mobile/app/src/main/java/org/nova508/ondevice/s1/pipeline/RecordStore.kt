@@ -14,7 +14,7 @@ import org.nova508.ondevice.s1.json.JObj
 import org.nova508.ondevice.s1.json.JStr
 
 /**
- * 영수증 한 줄(미니스펙 §9-3 `receipts` 열). 추가만 한다. [operation] 은 persist · readback · fallback, [result] 는 pass · fail.
+ * `receipts`에 추가만 하는 행이다. [operation]은 persist, readback, fallback 중 하나이고 [result]는 pass 또는 fail이다.
  */
 data class Receipt(
     val requestId: String,
@@ -27,15 +27,15 @@ data class Receipt(
     val missingReason: String?,
     val errorCode: String?,
     val recordedAt: String,
-    /** 사건 검출 원천 표지(검증 규칙: 재생 검출기 사건이면 "[합성] 재생 검출기"). 레코드 바이트(L schema)에는 들어가지 않는다. */
+    /** 재생 검출기 사건에는 "[합성] 재생 검출기" 표지를 쓴다. 레코드 바이트에는 포함하지 않는다. */
     val eventSource: String? = null,
-    /** C 영수증 부가정보: fallback 연결의 기대 크기. L 영수증 본문/레코드에는 넣지 않는다. */
+    /** 앱에서 fallback 연결을 대조할 때 쓰는 기대 크기. 영수증 본문과 레코드에는 들어가지 않는다. */
     val linkedSizes: Map<String, Long> = emptyMap(),
 )
 
 /**
- * 로컬 레코드 저장소(미니스펙 §9-2 (B), §9-3). Android 구현은 `s1_analysis.db` 판 1 + 앱 전용 폴더 blob 이고(⑩),
- * JVM 시험은 메모리 가짜를 쓴다. 이 인터페이스는 **순서 규칙을 갖지 않는다** — 순서는 [RecordSealer] 가 정한다.
+ * 로컬 레코드 저장소. Android 구현은 `s1_analysis.db` 판 1과 앱 전용 폴더의 blob을 쓴다.
+ * JVM 시험은 메모리 구현을 쓴다. 기록 순서는 [RecordSealer]에서 정한다.
  */
 interface RecordStore {
     /** 이 request_id 가 예약 · 봉인된 적이 있는가(admission 6단계 재사용 검사의 입력). */
@@ -60,9 +60,9 @@ interface RecordStore {
 }
 
 /**
- * 봉인 순서(§9-3): 예약 → blob → 레코드 검사(판별 읽기 [RecordVersions.validate] + 지금 조합의 판 · 검증기 식별값) → 한 트랜잭션 봉인 → 재조회 영수증.
+ * 요청 ID를 예약하고 blob을 쓴 뒤 레코드 판과 검증기 식별값을 확인한다. 한 트랜잭션에서 봉인한 뒤 재조회 영수증을 남긴다.
  * "저장 완료" 는 readback 통과 영수증이 있을 때만 참이다([isSaved]). 중간 실패는 고아 blob · `reserved` 예약을 남길 수 있고
- * 그것은 허용한다(봉인 없는 완료 표시는 금지). 저장 계열 실패는 C 진단 `S1C_STORE_*` 다(L 코드로 꾸미지 않는다, §8-2).
+ * 그것은 허용한다(봉인 없는 완료 표시는 금지). 저장 오류에는 앱 진단 `S1C_STORE_*`를 쓴다.
  */
 class RecordSealer(
     private val store: RecordStore,

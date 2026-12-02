@@ -1,7 +1,7 @@
 """Error details for progress records.
 
 Before a provider key exists in the process, the full class, message prefix and the
-failing frame are safe to record (072b hid them and made diagnosis impossible).
+failing frame are safe to record.
 After key entry only the class and a category are recorded; the message is dropped
 because transport libraries may echo request headers.
 """
@@ -42,7 +42,7 @@ def error_details(error: BaseException, *, key_present: bool, category: str | No
 
 
 def full_traceback(error: BaseException, *, key_present: bool) -> str | None:
-    """Full traceback text only when no key is in the process (C4 diagnostic notebook)."""
+    """Return a full traceback only before the process receives a key."""
     if key_present:
         return None
     return "".join(traceback.format_exception(type(error), error, error.__traceback__))

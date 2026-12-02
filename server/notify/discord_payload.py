@@ -1,9 +1,11 @@
-"""Discord webhook 메시지 꼴 — 이미지 · 파일명 · 원본 경로 · 검출 좌표를 싣지 않는다.
+"""Discord webhook 메시지에서 이미지, 파일명, 원본 경로, 검출 좌표를 제외한다.
 
-길이 제한은 Discord 공식 문서(docs.discord.com/developers/resources/message, 2026-10-24 확인):
-content 2000, embed title 256, field name 256, field value 1024, field 25개, 한 메시지의 embed
-글자 합 6000(title · description · field name/value · footer · author). 앞뒤 공백은 잘라서 잰다.
-allowed_mentions {"parse": []} 는 @everyone · @here · 사용자 · 역할 멘션을 모두 막는다.
+Discord 공식 문서(docs.discord.com/developers/resources/message, 2026-10-24 확인)에
+따라 content는 2000자, embed title과 field name은 각각 256자, field value는
+1024자로 제한한다. field는 최대 25개다. 한 메시지의 embed는 title, description,
+field name과 value, footer, author를 합해 6000자까지 쓸 수 있다. 글자 수는 양끝
+공백을 빼고 센다. allowed_mentions {"parse": []}로 @everyone, @here, 사용자,
+역할 멘션을 모두 막는다.
 """
 
 from __future__ import annotations
@@ -96,3 +98,23 @@ def build(rule_id: str, s: dict, *, public_base_url: str, suppressed_before: int
         embed["fields"].pop()
     return {"content": clip(content, LIMITS["content"]), "embeds": [embed],
             "allowed_mentions": {"parse": []}}
+
+
+def own_camera(rule_id: str, event, counts, base_url: str) -> dict:
+    """직접 촬영 요약에는 DB의 수치·고정 문구만 쓴다. 기기가 붙인 이름은 싣지 않는다."""
+    title = RULE_TITLE[rule_id]
+    fields = [_field("검출 수", str(event.n_det)),
+              _field("판독 보류", "있음" if event.hold_flag else "없음")]
+    if counts:
+        fields.append(_field("결함 종류", "\n".join(f"{name} {n}건" for name, n in counts[:MAX_CLASS_LINES])))
+    if event.max_score is not None:
+        fields.append(_field("최대 신뢰도", f"{event.max_score:.3f}"))
+    fields.append(_field("자료", "직접 촬영"))
+    return {
+        "content": f"[NOVA508 · 직접 촬영 · 임시 기준] {title}",
+        "embeds": [{"title": f"{title} — 이벤트 #{event.server_seq}",
+                    "url": f"{base_url.rstrip('/')}/events/{event.event_id}/report",
+                    "fields": fields, "timestamp": event.captured_at_utc,
+                    "footer": {"text": "검출 결과이며 판정은 아닙니다. 보고서에서 검토해 주세요."}}],
+        "allowed_mentions": {"parse": []},
+    }

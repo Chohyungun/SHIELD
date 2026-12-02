@@ -19,9 +19,9 @@ object PyText {
 
     /**
      * 공백 표 둘(검증 규칙 §3 D4, 검증 규칙). 둘 다 고정 표이고 JDK `Character` 판정에 기대지 않는다.
-     * - [PY_SPACE]: Python `str.isspace()`(29개) — 질의 context 의 `strip()` 판정(D `knowledge_v1.py:68-72`), L 채택 코어의 context 값 검사.
+     * - [PY_SPACE]: Python `str.isspace()`(29개) — 질의 context 의 `strip()` 판정(D `knowledge_v1.py:68-72`), 채택된 언어모델 코어의 context 값 검사.
      * - [WHITE_SPACE]: Unicode White_Space(25개) — 묶음 `Text` 의 `\S`(pydantic 기본 엔진 rust-regex, D `knowledge_v1_schema.py:7`).
-     * 차이는 U+001C~001F 넷(질의에서는 공백, 묶음 `Text` 에서는 글자). D 2판 `QUERY-context-*` · `SCHEMA-text-*` 가 대조한다.
+     * 차이는 U+001C~001F 넷(질의에서는 공백, 묶음 `Text` 에서는 글자). 지식 로더 2판 `QUERY-context-*` · `SCHEMA-text-*` 가 대조한다.
      */
     val PY_SPACE: Set<Int> = expand(PY_SPACE_RANGES)
 

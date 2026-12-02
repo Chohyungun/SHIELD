@@ -4,14 +4,15 @@ import org.nova508.ondevice.s1.S1C
 import org.nova508.ondevice.s1.S1CFailure
 
 /**
- * D `checked_time`(:132) — Python 3.11 `datetime.fromisoformat(value)` + 시간대 필수 → 실패는 `K_SCHEMA`.
- * Python 3.11 은 구분자 아무 글자, 시만 있는 시각, `YYYYMMDD`, 주차 날짜, 쉼표 소수 등 넓게 받는다. C 는 그 전부를
- * 옮기지 않고 RFC 3339 부분집합만 판정한다(미니스펙 §3-3, 질문 D9, 검증 규칙 §3 · 검증 규칙):
- *   `YYYY-MM-DDTHH:MM:SS[.소수][Z|±HH:MM]` (ASCII 숫자, 소수 자릿수 제한 없음 — Python 도 6자리 뒤는 버리고 받는다)
- * 부분집합 안에서는 Python 과 같은 범위 규칙(연 ≥ 1, 달력 일, 시 0~23, 분 · 초 0~59, 시간대 |offset| < 24h)으로
- * 판정한다. 시간대가 없는 시각(D 가 거부)은 지금처럼 `K_SCHEMA` 다. 부분집합 밖의 문자열과 시간대 분 ≥ 60(Python 은
- * 받는다) 은 C 진단 `S1C_TIME_FORMAT` 으로 거부한다 — 정본이 받는 꼴(D 2판 `TIME-*` 8건)은 대조에서 "의도된 차이",
- * 정본도 거부하는 꼴은 "보류" 로 센다(통과로 세지 않는다). 앱 묶음의 시각은 모두 `2026-11-16T00:00:00+00:00` 형식이다.
+ * Python 3.11 `datetime.fromisoformat`에서 아래 형식만 옮겼다.
+ *
+ * `YYYY-MM-DDTHH:MM:SS[.소수][Z|±HH:MM]`
+ *
+ * ASCII 숫자를 쓴다. 소수 자릿수에 상한은 없다. Python도 6자리 뒤는 버리고 읽는다.
+ * 날짜와 시각은 Python과 같은 범위(연 ≥ 1, 달력 일, 시 0~23, 분과 초 0~59, |offset| < 24h)를 적용한다.
+ * 시간대가 없으면 `K_SCHEMA`다. 다른 형식이나 시간대의 분이 60 이상인 값은 `S1C_TIME_FORMAT`으로 거부한다.
+ * Python 기준이 받는 값은 대조 시험에서 의도된 차이로, 기준도 거부하는 값은 보류로 센다.
+ * 앱 묶음에는 `2026-11-16T00:00:00+00:00` 형식을 쓴다.
  */
 object PyIsoTime {
     private val SUBSET = Regex(
@@ -27,7 +28,7 @@ object PyIsoTime {
         if (year < 1 || month !in 1..12 || day !in 1..daysIn(year, month)) bad()
         if (g[4].toInt() > 23 || g[5].toInt() > 59 || g[6].toInt() > 59) bad()
         val tz = g[8]
-        if (tz.isEmpty()) bad() // 시간대 없는 시각: Python 은 읽지만 D 가 거부한다
+        if (tz.isEmpty()) bad()
         if (tz != "Z") {
             val hh = g[9].toInt()
             val mm = g[10].toInt()

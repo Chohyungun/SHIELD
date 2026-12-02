@@ -25,7 +25,7 @@ data class SessionConfig(
     val idleS: Double = 0.0,
     val siteId: String = "silo-1",
     val zoneId: String = "Z0",
-    /** 주지 않으면 null — 실제 값은 [origin](카메라 입력이 synthetic 으로 나가지 않게, 검토 m-12). */
+    /** [origin]이 입력 종류에 맞춰 출처를 정한다. 카메라 입력은 synthetic으로 기록하지 않는다. */
     val dataOrigin: String? = null,
     /** 검출 원천. replay는 파일 프레임 + 봉인한 합성 검출 목록이다. */
     val detector: String = "model",

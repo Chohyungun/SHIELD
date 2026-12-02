@@ -1,20 +1,25 @@
-"""E01 서브셋 v1 · E01-lite 선택 목록(이미지 0) — 실행 조건 · 검토 책임자 실행 조건 · 1102c.
+"""메타데이터로 E01 서브셋 v1과 E01-lite의 이미지 선택 목록을 만든다.
 
-입력은 메타데이터뿐이다: 라벨 감사 이미지 표(묶음), pool v1(스크래치 상자 · 정상), 수집 원장(데이터 계획 ·
-체크포인트, Collector v1 · v2 원장), 정상 원천 ZIP 의 중앙 목록. 이미지 조립은 Colab(data.assemble_e01).
+라벨 감사 표, pool v1, 수집 계획과 체크포인트, 두 수집 이력의 원장,
+정상 원천 ZIP의 중앙 디렉터리를 읽는다. 실제 이미지 조립은 `data.assemble_e01`에서 한다.
 
-규칙(고정값은 E01Config):
-- 묶음 = 전체 모집단의 R2 30 분 연쇄 + R4(평가 계약 §3, data.split 기본 설정).
-- 스크래치 후보 = 수집본 ∩ pool v1(302 · 파이프 제외 · 면적비 ≥ 2 %) · 다른 결함 없음 · 같은 바이트는 하나.
-  묶음 안 순위 = sha256(f"{seed}|{image_key}") 오름차순, 상한 group_cap(v1 60 · lite 30 — 같은 순위라 중첩).
-- 공통 holdout = 부류(선실 / 그 밖)마다 묶음의 10 %(시드 순서, 이미지 수가 목표의 1.5 배를 넘는 묶음은 건너뜀).
-- 사일로: s3 = 선실 밖 전부, s1 · s2 = 선실 묶음을 첫 촬영 시각 순으로 이미지 수 반씩. 사일로 안
-  train/val/test 70/15/15 는 data.split._greedy(묶음 단위).
-- 정상 = 외판 · 선실 정상 중 결함 이미지와 같은 묶음이 아닌 것. 칸별 수 = split 목표를 사일로의 스크래치 수에
-  비례 배분. 칸 안 부위 = 스크래치 부위의 정상 짝(normal_pair: 선실 → 선실, 엔진커버 · 기관실 → 엔진커버, 그 밖 →
-  외판, 짝 정상이 없으면 외판으로 대신하고 normal_pair_fallback 에 센다) 비율, 외판은 최소 normal_min_hull.
-  묶음은 한 칸에만 간다.
-- lite = v1 에서 holdout 묶음을 뺀 칸만, 스크래치 묶음 상한 lite_cap, 정상은 v1 칸 · 부위 안 순위 앞쪽.
+스크래치는 수집본과 pool v1에 모두 있는 클래스 302 이미지를 고른다.
+파이프 부위나 다른 결함이 있는 이미지는 제외한다. 가장 큰 스크래치 상자의 면적비가 2% 이상이어야 하며,
+바이트가 같으면 한 장만 고른다.
+묶음 안에서는 `sha256(f"{seed}|{image_key}")` 오름차순으로 v1은 60장, lite는 30장까지 남긴다.
+
+전체 모집단에서 30분 촬영 연쇄(R2)와 같은 폴리곤 서명(R4)으로 묶음을 만든다.
+선실과 그 밖에서 각각 묶음의 10%를 시드 순서로 공통 holdout에 넣는다. 추가했을 때 이미지 수가
+목표의 1.5배를 넘는 묶음은 건너뛴다. 남은 선실 묶음은 첫 촬영 시각순으로 이미지 수가
+반씩 되도록 s1과 s2에 나누고 나머지 부위는 s3에 둔다. 각 사일로의 train/val/test
+목표는 70/15/15이며 `data.split._greedy`가 묶음 단위로 배정한다.
+
+결함 이미지와 같은 묶음의 정상은 제외한다. 분할별 정상 목표를 사일로의 스크래치 수에 비례해
+배분한다. 정상은 선실에는 선실, 엔진커버와 기관실에는 엔진커버, 그 밖에는 외판을 짝으로 쓴다.
+해당 부위의 정상이 없으면 외판으로 대신하고 `normal_pair_fallback`에 센다.
+외판 몫은 최소 `normal_min_hull`을 적용하며 정상 묶음은 한 칸에만 배정한다.
+lite는 v1에서 holdout을 제외하고 같은 순서로 스크래치를 줄인다. 정상은 v1에서
+같은 칸과 부위의 순위가 앞선 이미지부터 고른다. 기본값은 `E01Config`에 있다.
 """
 
 from __future__ import annotations
@@ -61,7 +66,7 @@ class E01Config:
     # 스크래치 부위 → 정상 짝 부위(나머지 = 외판). 기관실은 엔진커버 쪽으로 둔다(잠정)
     normal_pair: dict = field(default_factory=lambda: {"선실": "선실", "엔진커버": "엔진커버",
                                                        "기관실": "엔진커버"})
-    normal_group_cap: int = 10**6  # 정상 묶음 상한 없음(실행 조건 의 상한 60 은 스크래치) — 묶음은 어차피 한 칸에만 간다
+    normal_group_cap: int = 10**6  # 기본 상한 60장은 스크래치에 적용한다. 정상 묶음도 한 칸에만 배정한다.
     lite_cap: int = 30
     lite_normal: dict = field(default_factory=lambda: {"train": 300, "val": 75, "test": 75})
     statement: str = "예비결과(묶음 65): 공통 holdout 묶음 수가 평가 계약 §3 의 60 묶음에 못 미친다."
@@ -87,7 +92,7 @@ def _apportion(total: int, weights: dict) -> dict:
     return out
 
 
-# --------------------------------------------------------------------------- 입력(Mac, 메타데이터)
+# 입력(Mac, 메타데이터)
 
 
 def load_collected(sel_dir: str | Path) -> tuple[list[dict], dict]:
@@ -152,7 +157,7 @@ def normal_listing(zip_paths) -> dict:
     return out
 
 
-# --------------------------------------------------------------------------- 계획
+# 계획
 
 
 @dataclass
@@ -281,7 +286,7 @@ def plan_e01(images, scratch_pool, normal_pool, collected, normals_listed,
     supply = {pt for pt, _ in ngroups}
     fallback = Counter()
 
-    def paired(part):  # 양성 부위의 정상 짝(실행 조건 정정). 짝 정상이 아직 없으면 외판으로 대신하고 센다
+    def paired(part):  # 짝 부위의 정상 이미지가 없으면 외판으로 대신한다.
         want = cfg.normal_pair.get(part, HULL)
         if want not in supply:
             fallback[f"{part}->{HULL}"] += 1
@@ -371,7 +376,7 @@ def plan_e01(images, scratch_pool, normal_pool, collected, normals_listed,
                 group_of)
 
 
-# --------------------------------------------------------------------------- 검사 · 표
+# 검사와 표
 
 
 def table(rows) -> dict:
@@ -408,7 +413,7 @@ def check(rows, *, holdout: bool) -> list[str]:
     return bad
 
 
-# --------------------------------------------------------------------------- 수집 대상(1102b)
+# 수집 대상
 
 PRIORITY = {"엔진커버": 1, "외판": 2, "갑판": 2, "선수": 2, "선미": 2, "기관실": 2, "해치커버": 2,
             CABIN: 3}
@@ -527,7 +532,7 @@ def targets_csv(rows) -> bytes:
     return buf.getvalue().encode("utf-8")
 
 
-# --------------------------------------------------------------------------- 쓰기
+# 쓰기
 
 
 def _csv(rows) -> bytes:
@@ -617,13 +622,13 @@ def main(argv=None) -> int:
     from data.audit import read_images_csv
     from data.paths import RealDataAccessDenied
 
-    ap = argparse.ArgumentParser(description="E01 v1 · lite 선택 목록 + 1102b 수집 대상(메타데이터만)")
+    ap = argparse.ArgumentParser(description="메타데이터로 E01 v1과 lite의 선택 목록 및 추가 수집 대상을 정한다")
     ap.add_argument("--audit-dir", required=True, type=Path)
     ap.add_argument("--pool-dir", required=True, type=Path)
     ap.add_argument("--sel-dir", required=True, type=Path, help="수집 원장 사본(계획 · 체크포인트 · 원장 ZIP)")
     ap.add_argument("--index-dir", required=True, type=Path, help="색인 segment ZIP 사본")
     ap.add_argument("--normal-zip", action="append", default=[], type=Path,
-                    help="정상 원천 ZIP — 중앙 목록만 읽는다(실행 조건 허용)")
+                    help="정상 이미지의 원천 ZIP. 중앙 디렉터리만 읽는다")
     ap.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
     try:
@@ -666,7 +671,7 @@ def main(argv=None) -> int:
 
 
 
-# --------------------------------------------------------------------------- 증분 묶음(1103a-2, 구현 규약)
+# 증분 묶음
 
 INCREMENT_VERSION = "a-e01-increment-v1"
 
@@ -770,7 +775,7 @@ def plan_increment(v1_rows, v1_groups, images, scratch_pool, add_listing, normal
                      category_ids="302", n_boxes=len(s["scratch_boxes"]), image_sha256="",
                      _boxes=s["scratch_boxes"]) for s in capped]
 
-    # 정상(D2): 새 스크래치 칸 × 짝 부위마다 floor(n × ρ / (1 − ρ))
+    # 새 스크래치가 n장인 칸과 짝 부위마다 정상 목표는 floor(n × ρ / (1 − ρ))다.
     need = defaultdict(Counter)
     for r in new_rows:
         need[(r["bucket"], r["split"])][cfg.normal_pair.get(r["part"], HULL)] += 1

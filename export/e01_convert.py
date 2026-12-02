@@ -12,15 +12,15 @@ from export.e01_common import check_deadline, digest, new_json, sha256_file
 from export.e01_evaluate import PytorchRunner, checked_raw, evaluate, input_stream
 
 
-def compare_runner(ref, other, inputs, tolerance, deadline):
+def compare_runner(ref, other, inputs, tolerance, deadline, *, hw=(640, 640), nc=1):
     from export import compare
 
     refs, tests = [], []
     for x in inputs:
         check_deadline(deadline)
-        refs.append(checked_raw(ref.run(x)[0]))
-        tests.append(checked_raw(other.run(x)[0]))
-    metrics = compare.compare_arrays(np.concatenate(refs), np.concatenate(tests), "raw", 1)
+        refs.append(checked_raw(ref.run(x)[0], hw, nc))
+        tests.append(checked_raw(other.run(x)[0], hw, nc))
+    metrics = compare.compare_arrays(np.concatenate(refs), np.concatenate(tests), "raw", nc)
     return {"metrics": metrics, "verdict": compare.judge(metrics, tolerance)}
 
 

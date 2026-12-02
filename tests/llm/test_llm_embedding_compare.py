@@ -132,10 +132,10 @@ def test_notebook_is_unexecuted_and_gate_none_stops_before_any_write(monkeypatch
     monkeypatch.setattr(platform, "system", lambda: "Linux")
     monkeypatch.setenv("COLAB_RELEASE_TAG", "SYNTHETIC")
     def forbidden_write(*args, **kwargs):
-        pytest.fail("게이트 대기 상태에서 쓰기 금지")
+        pytest.fail("실행 승인이 없는 상태에서 쓰기를 시도했습니다")
     monkeypatch.setattr(Path, "mkdir", forbidden_write)
     with pytest.raises(RuntimeError, match="실행 승인 전"):
-        exec("".join(notebook["cells"][2]["source"]), namespace)  # noqa: S102 — 자체 생성 셀의 중단 가드만 시험
+        exec("".join(notebook["cells"][2]["source"]), namespace)  # noqa: S102 - 생성한 셀이 쓰기 전에 멈추는지 확인
 
 
 def test_real_native_parser_accepts_eos_override_for_all_ablation_variants(tmp_path):

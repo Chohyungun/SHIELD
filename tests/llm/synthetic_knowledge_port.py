@@ -1,4 +1,4 @@
-"""단위시험용 Selection port 모사. 실제 D 로더 검증은 별도 통합시험에서 한다."""
+"""단위시험용 Selection 포트다. 실제 지식 로더는 통합시험에서 확인한다."""
 
 from types import SimpleNamespace
 

@@ -1,4 +1,4 @@
-"""학습 9e24178 전·후처리/채점기를 공유하는 val-only 실행기."""
+"""고정 학습 스냅샷의 전처리, 후처리, 채점기로 val을 평가한다."""
 
 from __future__ import annotations
 

@@ -27,6 +27,17 @@ class DeliveryRuntime private constructor(private val context: Context) {
     }
     fun endSession() { session.set(false) }
 
+    /** Report indexing, model inference and USB transfers share the camera/send exclusion. */
+    @Synchronized fun reportWork(done: () -> Unit, job: () -> Unit): Boolean {
+        if (sessionBusy || !submitted.compareAndSet(false, true)) return false
+        try {
+            io.execute {
+                try { job() } finally { submitted.set(false); done() }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) { submitted.set(false); return false }
+        return true
+    }
+
     fun record(id: String) = sender.inspect(id)
     fun snapshot(session: String? = null): DemoSnapshot {
         val sid = session ?: context.getExternalFilesDir(null)?.let { File(it, "sessions/last_session.txt") }

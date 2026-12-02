@@ -151,7 +151,7 @@ def test_notebook_cells_parse_and_carry_no_ids():
 
 
 def test_mac_real_mode_paths_cap_and_layout(world, tmp_path, monkeypatch):
-    """1102d: runtime=mac 승인 · image_root 아래 입력 · ~/nova508_data/subsets 아래 출력 · 용량 상한(합성)."""
+    """합성 입력으로 Mac 조립 승인, image_root, 로컬 출력 폴더와 용량 상한을 확인한다."""
     import shutil
 
     from data.paths import DataPaths, RealDataAccessDenied
@@ -283,7 +283,7 @@ def test_normal_ratio_trim_removes_only_unprotected_from_rank_tail(world, tmp_pa
 
 
 def test_normal_ratio_trim_default_spares_holdout_and_test(world):
-    """1103a-6: 기본 적용 칸은 train · val — 공통 보류 · 사일로 test 정상은 빼지 않는다."""
+    """기본값은 train과 val에서만 정상 비율을 줄인다. holdout과 사일로 test는 유지한다."""
     from data.assemble_e01 import trim_normals
 
     sel_rows = list(csv.DictReader((world["root"] / "sel" / "e01_v1" / "selection.csv")

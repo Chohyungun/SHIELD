@@ -1,4 +1,4 @@
-"""1111a 합성 메타데이터 전용 QA 가족 분할. 원문·실제 QA 파일은 받지 않는다."""
+"""합성 메타데이터로 QA 가족을 나눈다. 원문과 실제 QA 파일은 받지 않는다."""
 
 from __future__ import annotations
 
@@ -13,8 +13,9 @@ from pathlib import Path
 from llm.approval import GateError, write_new_json
 
 QUOTAS = {"train": 525, "val": 75, "eval": 150}
+# 시험용 승인 열이다. 실제 승인표의 형식을 정하지 않는다.
 K_COLUMNS = ("entry_id", "approval_status", "sft_allowed", "rag_allowed", "review_status",
-             "rights_basis", "approval_ref")  # 아직 없는 K 승인표의 가정. 상위 계약이 아님.
+             "rights_basis", "approval_ref")
 
 
 def canonical(value) -> bytes:
@@ -39,7 +40,7 @@ def _sha(value) -> str:
 
 
 def v_source(rec: dict, *, jsonl_sha256: str, row_number: int) -> dict:
-    """V의 공개 코드상 필드만 읽어 텍스트 없는 출처로 투영한다. 파일 I/O 없음."""
+    """시각 선별 코드의 공개 필드만 읽어 텍스트 없는 출처로 투영한다. 파일 I/O 없음."""
     if (rec.get("schema") != "nova508-diag-label-v1"
             or rec.get("split") not in ("train", "val", "unselected")
             or rec.get("review", {}).get("status") not in ("accepted", "edited")
@@ -58,7 +59,7 @@ def v_source(rec: dict, *, jsonl_sha256: str, row_number: int) -> dict:
 
 
 def k_source(row: dict, *, table_sha256: str) -> dict:
-    """K 열 이름은 자리표시다. 누락·미승인은 거부하며 실제 승인표로 간주하지 않는다."""
+    """시험용 승인 열에서 합성 출처 정보를 만든다. 실제 승인표로 사용하지 않는다."""
     if (not set(K_COLUMNS) <= row.keys() or row["approval_status"] != "approved"
             or row["sft_allowed"] is not True
             or type(row["rag_allowed"]) is not bool
@@ -73,7 +74,7 @@ def k_source(row: dict, *, table_sha256: str) -> dict:
 
 def _links(row: dict) -> set[tuple[str, str]]:
     if row.get("synthetic") is not True:
-        raise GateError("1111a는 합성 메타데이터만 허용; 실제 자료 수신 경로 없음")
+        raise GateError("QA 묶음 생성에는 합성 메타데이터만 사용할 수 있습니다.")
     _id(row["qa_id"])
     result = set()
     for field in ("event_ids", "description_variant_ids"):
@@ -86,7 +87,7 @@ def _links(row: dict) -> set[tuple[str, str]]:
         _id(source["source_record_id"])
         _sha(source["source_file_sha256"])
         if source["origin"] == "vlm_077":
-            # adapter를 우회한 메타데이터도 다시 검사한다.
+            # 어댑터를 거치지 않고 받은 메타데이터에도 같은 검사를 적용한다.
             if (source.get("source_split") not in ("train", "val", "unselected")
                     or source.get("human_review_status") not in ("accepted", "edited")
                     or source.get("schema_ok") is not True or source.get("forbidden_hits") != []
@@ -105,7 +106,7 @@ def _links(row: dict) -> set[tuple[str, str]]:
                 raise GateError("K 학습 허가/검수 메타데이터 오류")
             _id(source["approval_ref"])
             _id(source["rights_basis"])
-            # 같은 지식 사실의 공유는 사건 가족 중복이 아니다.
+            # 같은 지식을 인용해도 서로 다른 사건은 따로 둔다.
         elif source["origin"] != "synthetic" or source.get("source_split") != "synthetic":
             raise GateError("미확인 유래/원천 분할 (test·holdout 포함)")
     return result
@@ -143,7 +144,7 @@ def _allocate(families: list[dict], quotas: dict[str, int]) -> dict[str, str]:
 
 def split_synthetic(rows: list[dict], *, seed: int = 0) -> dict:
     if type(seed) is not int or seed != 0:
-        raise GateError("1111a 분할 seed는 0으로 고정")
+        raise GateError("QA 분할에는 고정 시드 0을 사용합니다.")
     rows = sorted(rows, key=lambda row: _id(row["qa_id"]))
     ids = [_id(row["qa_id"]) for row in rows]
     if len(ids) != len(set(ids)):

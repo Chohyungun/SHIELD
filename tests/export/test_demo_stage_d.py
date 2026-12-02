@@ -1,4 +1,4 @@
-"""데모 단계 D 호스트 도구 — 가짜 전송기 · 가짜 서버 묶음 · 손으로 만든 DB 로만 시험한다(네트워크 0)."""
+"""Discord 알림 도구의 승인과 건수 제한을 가짜 전송기, 서버 묶음, 시험용 DB로 확인한다."""
 from __future__ import annotations
 
 import datetime as dt
@@ -54,7 +54,7 @@ def settings_file(tmp_path, text=None, mode=0o600):
     return path
 
 
-# ---- 승인 파일 -----------------------------------------------------------------------------
+# 승인 파일
 
 def test_approval_gives_the_approved_counts(tmp_path):
     path, sha = approval_file(tmp_path, event_messages=1, report_messages=2)
@@ -91,7 +91,7 @@ def test_approval_must_match_the_given_hash(tmp_path):
         stage.load_approval(path, hashlib.sha256(b"not json").hexdigest(), today=TODAY)
 
 
-# ---- live 설정 파일 --------------------------------------------------------------------------
+# live 설정 파일
 
 def test_live_settings_reads_only_the_three_names(tmp_path):
     assert stage.read_live_settings(settings_file(tmp_path)) == {
@@ -120,7 +120,7 @@ def test_output_guard_refuses_a_leaked_value():
             stage.assert_no_secret(f"oops {leaked}", values)
 
 
-# ---- 건수 상한 전송기 -------------------------------------------------------------------------
+# 건수 상한 전송기
 
 class Inner:
     def __init__(self, status=204, error=None):
@@ -194,7 +194,7 @@ def test_a_damaged_send_record_stops_the_launcher(tmp_path, text):
         stage.BudgetSender(Inner(), {"event": 1, "report": 0}, log)
 
 
-# ---- 서버 기동 검사(가짜 서버 묶음) -------------------------------------------------------------
+# 서버 기동 검사(가짜 서버 묶음)
 
 FAKE_CONFIG = '''
 from dataclasses import dataclass, field
@@ -209,6 +209,7 @@ class Config:
     notify_allowed_origins: tuple = ("synthetic",)
     notify_allow_attachments: bool = False
     real_data_approved_root: object = None
+    class_map_paths: tuple = ()
     state_dir: object = None
     @property
     def notify_warnings(self):
@@ -392,7 +393,7 @@ def test_settings_report_fails_closed_with_the_servers_fixed_warnings(world, cap
     assert "only by its owner" in json.loads(again.read_text(encoding="utf-8"))["error"]
 
 
-# ---- 상태 확인 --------------------------------------------------------------------------------
+# 상태 확인
 
 COLUMNS = ("notif_id INTEGER PRIMARY KEY, event_id TEXT, {label} TEXT, status TEXT, delivery_mode TEXT, "
            "attempt_count INTEGER, last_status_code INTEGER, sent_at TEXT, last_error TEXT, "
@@ -491,3 +492,81 @@ def test_tool_opens_no_outside_connection_of_its_own():
     source = Path(stage.__file__).read_text(encoding="utf-8")
     for word in ("HTTPSConnection", "urlopen", "requests", "socket.", "subprocess"):
         assert word not in source
+
+
+@pytest.mark.parametrize("counts", [(0, 1), (1, 0), (1, 1), (5, 5)])
+def test_own_approval_counts_and_date(tmp_path, counts):
+    path, sha = approval_file(tmp_path, scope=stage.OWN_SCOPE, event_messages=counts[0], report_messages=counts[1])
+    assert stage.load_approval(path, sha, today=TODAY) == dict(zip(stage.KINDS, counts, strict=True))
+
+
+@pytest.mark.parametrize("change", [{"approved_at": "yesterday"}, {"approved_at": "2026-11-26T12:30:00+09:00"},
+                                    {"approved_at": "2026-11-27"}, {"note": ...}, {"valid_date": "2026-11-26"},
+                                    {"report_messages": 6}, {"event_messages": -1}, {"event_messages": False}])
+def test_own_approval_denied(tmp_path, change):
+    path, sha = approval_file(tmp_path, scope=stage.OWN_SCOPE, **change)
+    with pytest.raises(ValueError):
+        stage.load_approval(path, sha, today=TODAY)
+
+
+def test_own_requires_specific_state_directory_and_patched_map(world, monkeypatch):
+    approved = world.tmp / "own_capture"
+    approved.mkdir()
+    monkeypatch.setattr(stage, "OWN_CAPTURE_ROOT", approved)
+    world.approval, world.sha = approval_file(world.tmp, scope=stage.OWN_SCOPE, report_messages=1)
+    with pytest.raises(ValueError, match="inside"):
+        start(world)
+    world.state = approved / "run" / "state"
+    with pytest.raises(ValueError, match="class map"):
+        start(world)
+    maps = world.root / "server/class_maps"
+    maps.mkdir()
+    (maps / stage.OWN_CLASS_MAP).write_text("fixture")
+    report = stage.settings_report(world.root, world.live, approval=world.approval,
+                                   approval_sha256=world.sha, state_dir=world.state, today=TODAY)
+    assert report["scope"] == stage.OWN_SCOPE and report["ok"] and not report["synthetic_webhook_only"]
+    app = start(world)[0][0]
+    sender = app.state.services.notify_sink.sender
+    cfg = sender.inner.config
+    assert cfg.notify_allowed_origins == ("own_capture",) and cfg.real_data_approved_root == approved
+    assert cfg.class_map_paths == (maps / stage.OWN_CLASS_MAP,) and not cfg.notify_allow_attachments
+    assert sender.own_approval_date == TODAY and sender.budget == {"event": 1, "report": 1}
+    assert json.loads((world.state / stage.MARK).read_text())["scope"] == stage.OWN_SCOPE
+    start(world)
+    world.state = approved / "another-state"
+    with pytest.raises(ValueError, match="bound to a different state"):
+        start(world)
+
+
+def test_own_approval_lock_exclusive_and_released(tmp_path):
+    with (stage.own_approval_lock(tmp_path, "d" * 64, tmp_path / "state"),
+          pytest.raises(ValueError, match="already using"),
+          stage.own_approval_lock(tmp_path, "d" * 64, tmp_path / "state")):
+        pytest.fail()
+    with stage.own_approval_lock(tmp_path, "d" * 64, tmp_path / "state"):
+        pass
+
+
+def test_own_no_repeat_even_with_spare_budget_or_next_day(tmp_path):
+    inner, log = Inner(), tmp_path / stage.SENDS
+    now = dt.datetime.now().astimezone()
+    def sender(when):
+        return stage.BudgetSender(inner, {"event": 5, "report": 5}, log, own_approval_date=now.date(), clock=lambda: when)
+    assert sender(now).send(message("event", 1)).status_code == 204
+    assert sender(now).send(message("event", 1)) == stage.Blocked()
+    assert sender(now + dt.timedelta(days=1)).send(message("report", 1)) == stage.Blocked()
+    assert len(inner.seen) == 1
+
+
+def test_own_check_requires_approved_origin_same_event_and_review(tmp_path):
+    state = make_state(tmp_path, events=[SENT], sends=OK_SENDS)
+    facts = {**stage.live_facts(state), "scope": stage.OWN_SCOPE}
+    item = {"data_origin": "own_capture", "event_id": EVENT, "attempt_count": 1, "conflict_count": 0,
+            "report": {"status": "draft"}}
+    def check(**overrides):
+        server = {**SERVER, "non_synthetic_events": 1, "items": [{**item, **overrides}]}
+        return stage.expectations(facts, server, event_sent=1, report_sent=0, events=1)
+    assert check() == []
+    for bad in ({"data_origin": "synthetic"}, {"data_origin": "aihub_71447"}, {"event_id": "different"},
+                {"attempt_count": 2}, {"report": {"status": "approved"}}):
+        assert check(**bad)

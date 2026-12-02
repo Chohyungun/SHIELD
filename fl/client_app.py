@@ -1,9 +1,9 @@
-"""Flower ClientApp — 사일로 k 의 지역 학습 · 평가(구현 규약 §3-1 · §3-2).
+"""Flower ClientApp의 사일로별 학습과 평가.
 
 partition-id k → cfg.data.silos[k]. 앱은 팩토리로 만들고 클로저에는 경로 문자열만 담는다(데이터 객체를
 Ray 로 피클하지 않는다). 지역 학습은 Local · Pooled 와 같은 엔진 · 같은 난수 흐름(stream = 사일로 이름,
 epoch = 전역 epoch)이라 Local_k 와 FedAvg 클라이언트 k 가 같은 순서 · 같은 증강을 본다.
-optimizer 는 라운드마다 새로 만든다(표준 FedAvg, §3-2).
+optimizer는 라운드마다 새로 만든다.
 """
 
 from __future__ import annotations

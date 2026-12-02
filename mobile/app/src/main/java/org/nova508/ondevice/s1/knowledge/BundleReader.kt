@@ -15,11 +15,11 @@ import org.nova508.ondevice.s1.json.UnicodeScalars
 import java.math.BigInteger
 
 /**
- * 묶음 6파일의 읽기 원천(미니스펙 §1-2). 순수 패키지는 파일 · assets 를 직접 열지 않는다 —
- * JVM 시험은 디렉터리 구현, 앱은 assets 구현(⑩)을 넘긴다.
+ * 묶음 6파일의 바이트를 제공한다. 지식 로더는 이 인터페이스로 읽는다.
+ * JVM 시험은 폴더를, 앱은 APK 자산을 읽는 구현을 넘긴다.
  */
 interface BundleSource {
-    /** 묶음 경로나 그 상위에 심볼릭 링크가 있는가(D `read_bundle` 1단계). */
+    /** 묶음 경로나 그 상위에 심볼릭 링크가 있는가. */
     fun hasSymlinkInPath(): Boolean
 
     fun isDirectory(): Boolean
@@ -32,7 +32,7 @@ interface BundleSource {
     fun read(name: String): ByteArray
 }
 
-/** 묶음을 쓰는 쪽이 알고 있는 외부 pin(D `load_knowledge_v1` 인자). */
+/** 묶음을 쓰는 쪽이 알고 있는 외부 pin. */
 data class BundlePins(
     val expectedManifestSha256: String?,
     val approvalPolicyRef: String?,
@@ -42,12 +42,12 @@ data class BundlePins(
 
 class BundleDocuments(val docs: Map<String, JObj>, val raw: Map<String, ByteArray>, val profile: KnowledgeProfile = KnowledgeProfile.LEGACY)
 
-/** D `strict_json` · `canonical` · `parse_document` · `read_bundle`(knowledge_v1_validation.py :35~:193) 이식. */
+/** 묶음 읽기와 JSON 검증은 `knowledge_v1_validation.py`의 규칙을 따른다. */
 object BundleReader {
     private val MANIFEST_PIN = Regex("[0-9a-f]{64}")
     val EXPECTED_NAMES: Set<String> = (KnowledgeSchema.FILES + "manifest.json").toSet()
 
-    /** `strict_json`: 실패는 모두 `K_JSON`. C 자원 가드(S1C)는 그대로 통과한다. */
+    /** `strict_json`: 실패는 모두 `K_JSON`. 자원 제한 오류(S1C)는 호출부에 그대로 전파한다. */
     fun strictJson(raw: ByteArray, profile: KnowledgeProfile = KnowledgeProfile.LEGACY): JsonValue = try {
         StrictJsonReader.read(raw, if (profile == KnowledgeProfile.LOADER_V2) StrictJsonReader.Profile.D_LOADER_V2 else StrictJsonReader.Profile.GUARDED)
     } catch (e: JsonReadFailure) {
@@ -55,7 +55,7 @@ object BundleReader {
         kfail("K_JSON", if (profile == KnowledgeProfile.LOADER_V2) UnicodeScalars.safeDetail(detail) else detail)
     }
 
-    /** D `canonical`: 정수 ±(2^53−1) 밖이면 `K_SCHEMA`, 그다음 Python `json.dumps(sort_keys, ensure_ascii=False, compact)`. */
+    /** 정수 범위 ±(2^53−1)을 벗어나면 `K_SCHEMA`다. 나머지는 Python과 같이 키를 정렬하고 UTF-8 JSON으로 직렬화한다. */
     fun canonical(v: JsonValue, profile: KnowledgeProfile = KnowledgeProfile.LEGACY): ByteArray {
         if (profile == KnowledgeProfile.LOADER_V2) {
             UnicodeScalars.violation(v, StrictJsonReader.MAX_DEPTH)?.let { kfail("K_JSON", it) }

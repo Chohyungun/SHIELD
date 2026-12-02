@@ -1,7 +1,7 @@
 """승인된 공개 사전학습 체크포인트(가벼운 모듈 — torch · ultralytics 를 import 하지 않는다).
 
-근거: docs/REPRODUCIBILITY.md(표의 URL · sha256 · bytes, 실행 조건 의
-"Colab VM 1회 직접 다운로드" 조항). 이 해시 · 바이트와 같은 파일만 신뢰 로드한다.
+docs/REPRODUCIBILITY.md는 Colab VM에서 한 번 받는 가중치의 URL과 지문을 기록한다.
+파일의 SHA-256과 바이트 수가 맞을 때만 불러온다.
 """
 
 from __future__ import annotations

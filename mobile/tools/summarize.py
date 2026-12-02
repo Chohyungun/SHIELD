@@ -148,7 +148,7 @@ def _windows(meas: list[dict], resources: list[dict], window_s: float) -> list[d
 
 
 def headroom_summary(resources: list[dict]) -> dict:
-    """thermal headroom(1111a): 값은 headroom_state == "ok" 인 실제 호출 샘플에서만 집계한다.
+    """thermal headroom은 headroom_state == "ok"인 실제 호출 표본만 집계한다.
 
     nan · unsupported_api · not_sampled 와 상태 칸이 없는 예전 로그("unrecorded") 는 개수만 센다 — 0 이나 직전 값으로
     채워 정상 온도로 읽지 않는다. headroom 은 기기 열 여유 예측(1.0 = SEVERE 도달)이며 칩 · 배터리 온도가 아니다.

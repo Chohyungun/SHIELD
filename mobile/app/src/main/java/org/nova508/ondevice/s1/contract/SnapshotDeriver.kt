@@ -16,7 +16,7 @@ import org.nova508.ondevice.s1.json.JsonValue
 import java.math.BigInteger
 
 /**
- * snapshot 파생(`l-snapshot-token-preserving-v0.1`) — 언어모델 06302aa `derive_snapshot` :255(채택 전) 이식, 미니스펙 §5-2.
+ * 저장 사건에서 `l-snapshot-token-preserving-v0.1` snapshot을 만든다. Python 쪽은 `derive_snapshot`을 쓴다.
  * 입력은 큐에 저장된 사건 본문의 바이트다(메모리의 검출 객체를 다시 직렬화하지 않는다). 사건 v0.2 전체 검증을
  * 대신하지 않는다 — 소비하는 투영 필드만 다시 본다. 출력은 원래 lexeme 을 보존한 compact UTF-8, 끝 LF 없음.
  */

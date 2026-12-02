@@ -1,4 +1,4 @@
-"""설정 fail-closed · 클래스 맵 로더 · 설정 파일 읽기."""
+"""서버 설정 읽기, 잘못된 값의 거부, 클래스 맵 로딩 시험."""
 
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ def test_invalid_values_refused(tmp_path, field, value):
 
 
 def test_state_dir_on_cloud_storage_refused(tmp_path):
-    """공통 결정 C3: Drive(CloudStorage) 마운트 위에 SQLite 를 두지 않는다."""
     bad = tmp_path / "Library" / "CloudStorage" / "GoogleDrive-x" / "state"
     with pytest.raises(ConfigError, match="CloudStorage"):
         validate_config(default_config(state_dir=bad, ingest_token=TOKEN))

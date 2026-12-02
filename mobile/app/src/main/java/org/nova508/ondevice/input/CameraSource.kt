@@ -24,10 +24,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
- * CameraX 실시간 캡처(1024b — 비행 탑재 · 지상 수동 공용). ImageAnalysis + STRATEGY_KEEP_ONLY_LATEST:
+ * 비행과 지상 촬영 모두 CameraX의 ImageAnalysis를 STRATEGY_KEEP_ONLY_LATEST로 연다.
  * 분석이 늦으면 카메라가 프레임을 버린다. 버린 수는 센서 timestamp 간격을 기대 간격과 비교해 센다.
  * 수신(센서 → 콜백) 은 timestamp 기준이 REALTIME 일 때만 잰다(다른 시계를 빼지 않는다).
- * decode = ImageProxy.toBitmap() + 회전. 회전은 앱이 rotationDegrees 만큼 한 번만 한다(model_io v0.1 §2 "카메라 경로는
+ * decode = ImageProxy.toBitmap() + 회전. 회전은 앱이 rotationDegrees 만큼 한 번만 한다(configs/train/model_io_v01.md의 카메라 입력 규칙: "카메라 경로는
  * 회전이 끝난 bitmap"). setOutputImageRotationEnabled 는 켜지 않는다(켜면 두 번 돈다). 직각 회전이라 filter=false.
  */
 class CameraSource(
@@ -47,6 +47,7 @@ class CameraSource(
     @Volatile private var resolution = "unknown"
     @Volatile private var replacedInQueue = 0L
     @Volatile private var implausibleTimestamps = 0L
+    @Volatile private var closed = false
     @Volatile var bindError: String? = null
 
     /** 메인 스레드에서 부른다. */
@@ -55,6 +56,7 @@ class CameraSource(
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             try {
+                if (closed) { onBound(); return@addListener }
                 val p = future.get()
                 provider = p
                 val analysis = ImageAnalysis.Builder()
@@ -101,7 +103,7 @@ class CameraSource(
         val tDec = SystemClock.elapsedRealtimeNanos()
         image.close()
         // REALTIME 이라고 해도 센서 시각이 도착보다 늦거나 1 s 넘게 앞서면 다른 시계로 보고 수신 구간을 버린다
-        // (에뮬레이터 카메라에서 센서 시각 > 도착 시각을 관측 — 02_C_report §9)
+        // (에뮬레이터에서 센서 시각이 도착 시각보다 늦은 사례가 있었다).
         val plausible = sensorTs in (tArrive - 1_000_000_000L)..tArrive
         if (timestampSource == "realtime" && !plausible) implausibleTimestamps++
         val realtime = timestampSource == "realtime" && plausible
@@ -126,6 +128,7 @@ class CameraSource(
     override fun next(timeoutMs: Long): Frame? = queue.poll(timeoutMs, TimeUnit.MILLISECONDS)
 
     override fun close() {
+        closed = true
         ContextCompat.getMainExecutor(context).execute { provider?.unbindAll() }
         executor.shutdown()
     }

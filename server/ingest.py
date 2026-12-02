@@ -1,8 +1,9 @@
-"""검사 이벤트 수집 — event_id 기반 idempotency(서버 쪽, 구현 규약 §3).
+"""같은 검사 이벤트를 여러 번 받아도 한 번만 저장한다.
 
-판정: 새 event_id → created(201). 같은 event_id · 같은 body_sha256 → duplicate(200, attempt_count+1).
-같은 event_id · 다른 body_sha256 → conflict(409, 저장 안 함, sync_conflicts 기록).
-이벤트 · 검출 · blob 참조 · 보고서 pending 행은 한 트랜잭션에 쓴다(게이트 조건 D1).
+새 event_id는 created(201)로 처리한다. event_id와 body_sha256이 같으면
+duplicate(200)로 기록하고 attempt_count를 올린다. 해시가 다르면 저장본을
+유지하고 sync_conflicts에 기록한 뒤 conflict(409)를 돌려준다.
+이벤트, 검출, blob 참조, 보고서 pending 행은 한 트랜잭션에 쓴다.
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ def _err(status: str, code: str, message: str, detail: Any = None, **kw) -> Inge
 
 
 def _schema_detail(exc: ValidationError) -> list[dict]:
-    # 입력값은 되돌려 보내지 않는다(loc · msg · type 만)
+    # 검증 오류에서 요청 원문을 제외한다.
     return [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
 
 
@@ -93,16 +94,21 @@ class IngestService:
         self.engine = engine
         self.config = config
         self.class_maps = class_maps
-        # 저장(created) 직후, 그리고 duplicate 인데 보고서가 아직 pending 일 때 부른다(D-2: 보고서 생성)
+        # 새 이벤트나 보고서가 pending인 재전송에서 초안을 만든다.
         self.on_stored = on_stored
-        # 수집 트랜잭션 안에서 알림 outbox 행을 만든다(D-3). None 이면 알림 없음
+        # 알림 outbox는 수집 트랜잭션에 함께 쓴다.
         self.notifier = notifier
-        # 커밋 뒤 outbox 를 비운다(dry-run 싱크). 매 수집마다 부른다
+        # outbox는 수집 커밋 뒤에 처리한다.
         self.after_commit = after_commit
 
-    # ---- 검증 ----------------------------------------------------------------
     def _context_error(self, ev: Event) -> IngestOutcome | None:
         eid = ev.event_id
+        if self.config.own_camera_live and (
+            ev.data_origin != "own_capture" or ev.capture.source not in {"phone_camera_handheld", "phone_camera_airborne"}
+            or ev.transfer.policy != "metadata" or ev.transfer.uploads
+        ):
+            return _err("forbidden", "outside_camera_scope", "이 세션은 직접 촬영 카메라 메타데이터만 받는다",
+                        event_id=eid)
         if ev.data_origin != "synthetic" and not self.config.real_data_allowed:
             return _err("forbidden", "real_data_not_approved",
                         "실데이터 이벤트는 승인 설정(real_data.approved_root) 없이 받지 않는다",
@@ -147,7 +153,6 @@ class IngestService:
             return None, _err("invalid", "schema", "스키마 위반", _schema_detail(exc), event_id=eid)
         return ev, self._context_error(ev)
 
-    # ---- 수집 ----------------------------------------------------------------
     def ingest_bytes(self, raw: bytes, *, request_id: str) -> IngestOutcome:
         ev, error = self.parse(raw)
         if error is not None:
@@ -157,10 +162,10 @@ class IngestService:
         return self.store(ev, request_id=request_id)
 
     def ingest_obj(self, obj: Any, *, request_id: str) -> IngestOutcome:
-        """묶음 항목(이미 파싱된 JSON 값). strict 검증을 위해 JSON 으로 다시 써서 같은 경로로 보낸다.
+        """묶음 항목을 JSON으로 다시 써서 단건과 같은 strict 검증을 거친다.
 
-        항목마다 단건 상한(max_event_bytes) 을 검사한다(1024d I4). 항목 크기는 기본 JSON 직렬화
-        (구분자 ', ' · ': ', UTF-8) 바이트다 — 폰이 압축 직렬화로 보냈다면 원문보다 조금 클 수 있다.
+        max_event_bytes는 UTF-8로 다시 직렬화한 크기에 적용한다. 구분자 뒤
+        공백 때문에 공백 없이 직렬화한 원문보다 조금 클 수 있다.
         """
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         if len(raw) > self.config.max_event_bytes:
@@ -183,7 +188,7 @@ class IngestService:
         try:
             norm, sha = body_digest(ev)
         except (ArithmeticError, ValueError, TypeError) as exc:
-            # 같은 입력은 재시도해도 회복되지 않으므로 500 이 아니라 종결 422(1024d M6)
+            # 다시 보내도 처리할 수 없는 값이므로 422를 반환한다.
             return _err("invalid", "unnormalizable", f"본문을 정규화할 수 없다: {type(exc).__name__}",
                         event_id=ev.event_id)
         try:

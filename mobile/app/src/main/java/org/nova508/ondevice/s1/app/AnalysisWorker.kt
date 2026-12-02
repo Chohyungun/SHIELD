@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 분석 작업 스레드 하나 · 유한 대기열(미니스펙 §10, 용량 16 은 제안값). 검출 스레드는 [offer] 만 부르고 기다리지 않는다.
+ * 분석 스레드 하나가 고정 크기 대기열을 읽는다. 기본 용량은 16이다. 검출 스레드는 [offer] 뒤 기다리지 않는다.
  * - 대기열이 차면 false — 호출자가 `skipped_backlog` 로 남긴다(조용히 버리지 않는다).
  * - 작업 하나의 예외(OutOfMemoryError 포함)는 [onFailure] 로 넘기고 스레드는 계속 돈다(분석 결함이 검출 · 큐로 번지지 않는다).
  * - [stop]: 새 작업을 받지 않고, 진행 중 작업을 [graceMillis] 기다린 뒤 [cancel] 을 켠다. 남은 대기 작업은 `skipped_session_end` 로 돌려준다.

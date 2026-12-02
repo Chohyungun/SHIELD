@@ -1,7 +1,7 @@
-"""클래스 맵 로더 — class_index(데이터 의 det_index) ↔ category_id(AI Hub id) ↔ 이름.
+"""모델 출력 인덱스와 AI Hub category_id, 이름을 클래스 맵에서 연결한다.
 
-계약 소유는 A(공통 결정 X1: class_map_version 은 문자열, data/class_map_v0.yaml + digest).
-서버는 소비만 한다. 위치 라벨이 없는 클래스(det_index 가 null) 는 검출 맵에서 뺀다.
+파일에 적힌 class_map_version과 원문 바이트의 SHA-256으로 맵을 구분한다.
+위치 라벨이 없는 클래스(det_index가 null)는 검출 맵에서 뺀다.
 """
 
 from __future__ import annotations

@@ -1,10 +1,12 @@
-"""Scope gate (port of 072b ``evaluate_scope``) plus a metadata-only dry run for C4.
+"""Build the candidate lists for the image review while keeping evaluation images separate.
 
-``evaluate_scope`` is pure: no image reads, no API calls. The fixed v1.1c counts are
-the default expectation; tests pass a small synthetic expectation instead.
-``build_scope_dry`` runs in Colab against the pinned legacy modules and reads only
-Drive metadata, manifests and the engine ZIP central directory. It never opens an
-image member, so the 647 engine SHA values remain unknown in C4.
+``evaluate_scope`` works on records supplied by the caller, with no API calls or
+image reads. Its defaults come from the fixed selection and holdout manifests.
+Priority rows that share a protected key or group invalidate the manifests. Known
+content duplicates are excluded from both suitability review and diagnostic labelling.
+``build_scope_dry`` checks the collection in Colab using Drive metadata, manifests
+and the engine ZIP central directory. It opens no image members, so the preview
+cannot compute SHA-256 for the 647 engine images in the candidate list.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from pathlib import PurePosixPath
 
 from vlm.ledger import check
 
+# Counts from the fixed selection and holdout manifests.
 V11C = {
     "selection_rows": 4071,
     "splits": {"scratch:train": 1478, "scratch:val": 372, "scratch:test": 362,
@@ -137,7 +140,7 @@ def evaluate_scope(selection, holdout, population, collected, engine, expect=V11
 
 
 class ExactRange(io.RawIOBase):
-    """Range reader without prefetch (same contract as 072b). Session must be read-only."""
+    """Range reader without prefetch. Pass a read-only session."""
 
     def __init__(self, session, metadata, max_read=33 * 1024**2):
         self.session, self.meta, self.max_read = session, metadata, max_read
@@ -180,7 +183,9 @@ class ExactRange(io.RawIOBase):
 
 def build_scope_dry(*, read_session, runtime, modules, selection, holdout, population, params,
                     return_context=False):
-    """Colab-only metadata dry run of 072b ``build_scope`` (no image member opened)."""
+    """Combine the archived scratch pool, later collections and engine ZIP metadata."""
+    # The pinned old607_launcher restores the archived 607-image scratch pool:
+    # 156 initial images and two indexed collections of 235 and 216 images.
     old, inv, cfi = modules["old607_launcher"], modules["prepare_visual_inventory"], runtime["cfi"]
     drive = cfi.HttpDrive(read_session)
     oldplan = __import__("json").loads(old._control(read_session, drive, old.OLD_PLAN))
@@ -201,6 +206,8 @@ def build_scope_dry(*, read_session, runtime, modules, selection, holdout, popul
         check(part["status"] == "created_and_readback_sha256_verified", "Old receipt incomplete")
         oldrows.extend(inv._row(row, part) for row in part["records"])
     check(len(oldrows) == 607, "Old pool size differs")
+    # The fixed provenance label identifies the earlier checkpoint for 20 candidate ZIP parts.
+    # The loader checks the checkpoint's size and SHA-256 before reading the receipts.
     a = inv.build_visual_inventory(
         drive, backend=cfi, folder_id=old.FOLDER,
         verified_receipt_loader=inv.a_checkpoint_receipt_loader(

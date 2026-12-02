@@ -1,4 +1,4 @@
-"""Core revision acceptance tests; explicit baseline mode demonstrates the old defects."""
+"""Test the current core and use baseline mode to reproduce earlier failures."""
 
 from __future__ import annotations
 

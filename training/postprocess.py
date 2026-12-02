@@ -1,4 +1,4 @@
-"""후처리와 경계 어댑터(nova508.model_io/v0 §7-3 · §7-4, 조건 X1 · C4).
+"""점수와 클래스별 NMS로 검출을 거르고 원본 프레임 픽셀 좌표로 되돌린다.
 
 내부 계산은 레터박스 입력 좌표 xyxy 로 하고, 경계 밖으로 나가는 탐지 레코드만 이 모듈의
 `detection_record` 한 곳에서 원본 픽셀 COCO xywh 로 바꾼다.
@@ -12,7 +12,7 @@ from typing import Literal
 
 import numpy as np
 import torch
-from torchvision.ops import batched_nms
+from torchvision.ops import batched_nms as _batched_nms
 
 from training.config import EvalCfg
 from training.preprocess import Letterbox, boxes_to_original
@@ -60,9 +60,9 @@ def postprocess_raw(
     raw: torch.Tensor, cfg: PostCfg
 ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """원출력 [B, 4+nc, A] → 이미지별 (입력 좌표 xyxy [N,4], score [N], det_index [N]).
-
     앵커마다 최고 점수 클래스 하나(argmax 단일 라벨), score ≥ conf, 클래스별 NMS, 점수 상위 max_det.
     """
+    batched_nms = _agnostic_nms if isinstance(cfg, AgnosticNmsDiagnostic) else _batched_nms
     raw = raw.detach().float().cpu()
     out = []
     for r in raw:
@@ -136,3 +136,11 @@ def detection_record(
         "postprocess": post.as_dict(),
         "detections": dets,
     }
+
+
+class AgnosticNmsDiagnostic(PostCfg):
+    """Validation-only suppression across classes while retaining original class IDs."""
+
+
+def _agnostic_nms(boxes, scores, classes, iou):
+    return _batched_nms(boxes, scores, torch.zeros_like(classes), iou)

@@ -1,4 +1,4 @@
-"""sidecar 판 2 · 등록 클래스 맵 소비(검증 규칙 · 조건 4 · 9, 미니스펙 §8)."""
+"""sidecar v2가 등록된 클래스 맵을 읽고 좌표 단위를 검사하는지 확인한다."""
 from __future__ import annotations
 
 import argparse
@@ -66,7 +66,7 @@ def test_v2_sidecar_blocks():
     assert manifest.output_coords({"box_units": "input_px"}, 2) == "input_pixels"
     assert manifest.output_coords({"coords": "normalized"}, 1) == "normalized"  # v1
     with pytest.raises(ValueError):
-        manifest.output_coords({}, 1)  # v1 기본값 없음(앱과 같음, 검증 규칙)
+        manifest.output_coords({}, 1)  # 앱과 마찬가지로 v1의 좌표 단위 기본값은 없다.
 
 
 @pytest.mark.parametrize("over", [
@@ -153,7 +153,7 @@ SIDECAR_COORDS_CASES = Path("mobile/app/src/test/resources/sidecar_coords_cases.
 
 
 def test_sidecar_coords_cases_match_kotlin():
-    """Kotlin SidecarReaderAlignmentTest 와 같은 사례 파일(검증 규칙): 두 언어가 같은 결과(값 또는 거부)를 낸다."""
+    """Kotlin SidecarReaderAlignmentTest와 같은 사례로 좌표 단위와 거부 조건을 대조한다."""
     doc = json.loads(SIDECAR_COORDS_CASES.read_text(encoding="utf-8"))
     assert doc["schema"] == "c1116c-sidecar-coords-cases-v1" and len(doc["cases"]) >= 14
     for c in doc["cases"]:

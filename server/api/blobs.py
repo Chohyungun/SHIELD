@@ -38,6 +38,9 @@ async def put_blob(sha256: str, request: Request):
 
     if (resp := token_error(request)) is not None:
         return await done(resp)
+    if svc.config.own_camera_live:
+        return await done(error_response(403, "forbidden", "outside_camera_scope",
+                                         "직접 촬영 알림 세션은 사진을 업로드하지 않는다"))
     try:
         BlobStore.check_sha(sha256)
     except BlobError as exc:

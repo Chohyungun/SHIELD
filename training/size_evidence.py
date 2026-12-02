@@ -1,4 +1,4 @@
-"""부록 A v1.1 A1 증거 · 기본 계약 §3 주 지표 CI(검증 규칙, 미니스펙 구현 규약).
+"""최종 평가에서 상자 크기 분석용 기록과 주 지표 신뢰구간을 만든다.
 
 첫 승인 최종 평가(`final_eval._score_and_publish`) 안에서 이미 메모리에 있는 `items` · 배포 모드 탐지로
 만든다. 모델 호출 0 · 평가 자산 재접근 0. 매칭은 `training.scoring` 의 `iou_matrix` · `greedy_match` ·
@@ -158,7 +158,7 @@ def image_evidence(item, det, eval_det=None, input_wh: tuple[int, int] = INPUT_W
 
     lb = letterbox_params(
         item.width, item.height, *input_wh
-    )  # 실행이 실제로 쓴 입력 크기(검증 규칙)
+    )  # 모델의 실제 입력 크기로 레터박스 배율을 계산한다.
     return {
         "image_key": item.image_key,
         "group_id": item.group_id,
@@ -266,7 +266,7 @@ def build_ci(
     provenance: dict,
     bootstrap_fn,
 ) -> dict:
-    """기본 계약 §3 주 지표 CI. records = evaluate.contract_records(같은 메모리), bootstrap_fn = scoring.bootstrap."""
+    """같은 평가에서 얻은 records를 묶음 단위로 재표집해 주 지표의 신뢰구간을 계산한다."""
     sites = {}
     for site, records in records_by_site.items():
         ident, _, _ = bundle_identity(pairs_by_site[site])

@@ -1,4 +1,4 @@
-"""서브셋 선정 — 구현 규약 manifest 의 필터일 뿐 다시 나누지 않는다.
+"""기존 manifest에서 행을 골라 서브셋을 만든다.
 
 E01 파일럿용 기본값: 한 방식(scheme)의 사일로 train + val 만. test · holdout 은 요청 자체를 거부한다
 (평가 자산 격리, 승인 조건). 묶음 일부만 뽑아도 칸이 같으므로 누수는 생기지 않는다.
@@ -135,7 +135,7 @@ def select_subset(manifest_dir: str | Path, cfg: SubsetConfig) -> Selection:
         picker = _Picker(rows, cfg.max_per_group)
         in_split = sorted(k for k in eligible if cell[k][1] == split)
         det_all = [k for k in in_split if cats[k] & det_ids and cmap.background_id not in cats[k]]
-        # 과제 밖 결함이 하나라도 있는 이미지는 뺀다(구현 규약 — 보류 · 제외)
+        # 과제 밖 결함이 하나라도 있는 이미지는 제외한다.
         det = [k for k in det_all if (cats[k] & det_ids) <= set(task)]
         report["excluded_other_classes"][split] = len(det_all) - len(det)
         normal = [k for k in in_split if cats[k] == {cmap.background_id}]

@@ -8,7 +8,7 @@ model:
   seed: 0
   run_id: synth0          # 원천 학습 run 자리(대역은 합성 표기)
   model_version: 0.0.0-synth
-  class_map_version: synth-cmap-0   # 서버 합성 맵과 같은 이름(게이트 X1: 문자열)
+  class_map_version: synth-cmap-0   # 서버에 등록된 합성 클래스 맵 이름
 contract_version: nova508.model_io/v0
 imgsz: [288, 640]          # [H, W] — 원본 4032×1816 비율(가로 640)
 opset: 17
@@ -22,4 +22,4 @@ output:
   coords: input_pixels    # 입력·출력 계약이 정규화 좌표를 쓰면 normalized
   score: sigmoid
 preprocess: {color: RGB, range: [0.0, 1.0], letterbox_pad: 114, resize: bilinear}
-thresholds: {score: 0.25, iou: 0.7, max_det: 100, status: provisional}  # B 7-3 배포 모드 제안값
+thresholds: {score: 0.25, iou: 0.7, max_det: 100, status: provisional}  # 합성 대역의 배포 모드 예시값

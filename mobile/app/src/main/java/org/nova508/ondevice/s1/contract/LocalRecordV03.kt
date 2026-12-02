@@ -5,7 +5,7 @@ import org.nova508.ondevice.s1.explain.ClassMapArg
 import org.nova508.ondevice.s1.json.JObj
 
 /**
- * 로컬 레코드 `nova508.llm.analysis-local-record.v0.3`(언어모델 a5b1146 `s1_phone_contract_v04`): 고정 v0.3 schema 검사와
+ * 로컬 레코드 `nova508.llm.analysis-local-record.v0.3`에 대해 고정 v0.3 schema 검사와
  * 정상 · 차단 레코드 생성. v0.2 와 다른 것은 schema 의 상수 둘(판 문자열 · 검증기 계약 표지)과 admission 13단계의
  * 요청 검사 본문(코어 r2)뿐이라, 검사 · 생성 본문은 [LocalRecord] · [BlockedRecord] 것을 판을 고정해 부른다.
  * 이 입구는 v0.2 로 물러서지 않는다 — v0.2 레코드는 v0.3 schema 의 `schema_version` 상수에서 거부된다.

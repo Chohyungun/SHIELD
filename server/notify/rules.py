@@ -1,12 +1,12 @@
 """알림 규칙 평가 — 수집 트랜잭션 안에서 outbox 행을 만든다(이벤트와 같은 트랜잭션).
 
-규칙(기본값 provisional — 임계값 · 보류 구간 · 억제 창은 평가 계약 C5 가 정하면 바꾼다):
+임계값, 보류 구간, 억제 창의 기본값은 잠정값이다.
 - defect: 판독 보류가 아니고 검출 ≥ 1(폰이 후처리 임계값을 이미 적용한 검출 전부)
 - hold: 판독 보류(검출이 있어도 defect 대신 hold 만)
 - stale_model: 이벤트 모델 ≠ 현재 배포 모델, (기기, 모델) 마다 1회
 - sync_conflict: 409, 이벤트마다 1회
-반복 억제: 키 (규칙, site, zone, category) — 창 안(|촬영 시각 차| < 창) 이면 suppressed. 창 기준은
-폰 captured_at 이다. 같은 물리 결함의 식별이 아니라 휴리스틱이다. 억제 수는 다음 발송 메시지에 붙는다.
+규칙, site, zone, category가 같고 폰의 captured_at 차이가 억제 창보다 짧으면
+suppressed로 기록한다. 실제 결함이 같은지는 판정하지 않는다. 억제 건수는 다음 메시지에 붙인다.
 """
 
 from __future__ import annotations
@@ -34,7 +34,6 @@ class Notifier:
         self.class_maps = class_maps
         self.window = timedelta(minutes=config.notify_window_minutes)
 
-    # ---- 억제 창 ---------------------------------------------------------------
     def _in_window(self, conn: Connection, key: str, t: datetime) -> tuple[bool, int]:
         row = conn.execute(select(db.alert_windows).where(db.alert_windows.c.key == key)).first()
         if row is None or self.window.total_seconds() == 0:
@@ -57,7 +56,6 @@ class Notifier:
         conn.execute(update(aw).where(aw.c.key == key)
                      .values(suppressed_count=aw.c.suppressed_count + 1))
 
-    # ---- 행 만들기 ---------------------------------------------------------------
     def _insert(self, conn, *, event_id, rule_id, dedup_key, status, payload, now) -> None:
         conn.execute(insert(db.notifications).values(
             event_id=event_id, rule_id=rule_id, dedup_key=dedup_key, status=status,

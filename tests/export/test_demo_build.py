@@ -60,13 +60,17 @@ def test_cleartext_policy_is_exactly_loopback_and_rejects_broader_rules():
             check_network_policy(ET.fromstring(bad))
 
 
-def test_demo_does_not_register_s1_or_old_launcher():
+def test_demo_removes_old_launchers_and_keeps_report_activity_private():
     root = ET.parse(SRC / "demo/AndroidManifest.xml").getroot()
     tools = "{http://schemas.android.com/tools}node"
     activities = root.findall("application/activity")
     removed = {a.get(A + "name") for a in activities if a.get(tools) == "remove"}
     assert {".MainActivity", ".s1.android.AnalysisActivity"} <= removed
-    assert [a.get(A + "name") for a in activities if a.get(tools) != "remove"] == [".demo.DemoActivity"]
+    active = {a.get(A + "name"): a for a in activities if a.get(tools) != "remove"}
+    assert set(active) == {".demo.DemoActivity", ".demo.report.ReportActivity"}
+    report = active[".demo.report.ReportActivity"]
+    assert report.get(A + "exported") == "false"
+    assert report.find("intent-filter") is None
 
 
 def activity(root, name, exported="false", tag="activity"):

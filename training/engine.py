@@ -1,4 +1,4 @@
-"""자체 학습 루프(구현 규약 §2-4): ultralytics trainer 없이 `model.loss` 만 쓴다.
+"""모델의 `loss`를 사용하는 학습 루프.
 
 LR 은 전역 epoch 진행도 t 의 함수다 — 같은 t 에서 Local · Pooled · FedAvg 가 같은 LR 을 쓴다.
 비유한 손실 · 기울기 step 은 건너뛰고 세며, 연속 nan_patience 회면 SafetyAbort(안전 중단, 별도 기록).
@@ -98,6 +98,18 @@ def _loss_batch(batch: dict, device: torch.device) -> dict:
     }
 
 
+def _fp32_predictions(predictions):
+    if isinstance(predictions, torch.Tensor) and predictions.is_floating_point():
+        return predictions.float()
+    if isinstance(predictions, dict):
+        return {key: _fp32_predictions(value) for key, value in predictions.items()}
+    if isinstance(predictions, list):
+        return [_fp32_predictions(value) for value in predictions]
+    if isinstance(predictions, tuple):
+        return tuple(_fp32_predictions(value) for value in predictions)
+    return predictions
+
+
 def train_epochs(
     model: nn.Module,
     *,
@@ -111,8 +123,18 @@ def train_epochs(
     memory: PeakMemory,
     nan_patience: int = 3,
     on_epoch: Callable[[int, float], None] | None = None,
+    precision: str = "fp32",
+    scaler=None,
+    stop_on_nonfinite_loss: bool = False,
 ) -> None:
-    """전역 epoch 번호들(epochs)을 차례로 돈다. 모델은 이미 device 위에 있어야 한다."""
+    """전역 epoch 번호들(epochs)을 차례로 돈다. 모델은 이미 device 위에 있어야 한다.
+
+    혼합 정밀도에서는 순전파만 낮은 정밀도로 하고 손실은 FP32 로 계산한다.
+    """
+    dtypes = {"fp32": None, "amp_bf16": torch.bfloat16, "amp_fp16": torch.float16}
+    if precision not in dtypes or (precision == "amp_fp16") != (scaler is not None):
+        raise ValueError("FP16 autocast requires a scaler and other modes do not use one")
+    dtype = dtypes[precision]
     model.train()
     t0 = time.perf_counter()
     consecutive = 0
@@ -124,12 +146,24 @@ def train_epochs(
             nb = len(loader)
             for i, batch in enumerate(loader):
                 _set_lr(optimizer, lr_at(epoch + i / nb, optim_cfg, total_epochs))
-                loss, items = model.loss(_loss_batch(batch, device))
+                prepared = _loss_batch(batch, device)
+                if dtype:
+                    with torch.autocast(device.type, dtype=dtype):
+                        predictions = model(prepared["img"])
+                    with torch.autocast(device.type, enabled=False):
+                        loss, items = model.loss(prepared, preds=_fp32_predictions(predictions))
+                    del predictions
+                else:
+                    loss, items = model.loss(prepared)
                 loss = loss.sum()
                 optimizer.zero_grad(set_to_none=True)
-                finite = bool(torch.isfinite(loss))
+                loss_finite = finite = bool(torch.isfinite(loss))
                 if finite:
-                    loss.backward()
+                    if scaler is None:
+                        loss.backward()
+                    else:
+                        scaler.scale(loss).backward()
+                        scaler.unscale_(optimizer)
                     counters.samples_processed += int(batch["img"].shape[0])
                     norm = nn.utils.clip_grad_norm_(
                         model.parameters(), max_norm=optim_cfg.grad_clip
@@ -139,12 +173,22 @@ def train_epochs(
                     optimizer.zero_grad(set_to_none=True)
                     counters.skipped_nonfinite_steps += 1
                     consecutive += 1
+                    if not loss_finite and stop_on_nonfinite_loss:
+                        raise SafetyAbort(
+                            f"Non-finite {precision} loss (epoch {epoch + 1}, batch {i + 1})"
+                        )
+                    if scaler is not None and loss_finite:
+                        scaler.update()
                     if consecutive >= nan_patience:
                         raise SafetyAbort(
                             f"비유한 손실 · 기울기 {consecutive} 회 연속(epoch {epoch}, batch {i})"
                         )
                     continue
-                optimizer.step()
+                if scaler is None:
+                    optimizer.step()
+                else:
+                    scaler.step(optimizer)
+                    scaler.update()
                 consecutive = 0
                 counters.optimizer_steps += 1
                 counters.samples_updated += int(batch["img"].shape[0])

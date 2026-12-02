@@ -1,22 +1,22 @@
-"""E01 최종 평가 명령(평가 계약 v1 §4 "선택은 val 만, test 는 실행당 1회", 검증 규칙).
+"""학습이 끝난 E01 실행의 마지막 체크포인트를 test와 holdout에서 평가한다.
 
-학습 · val 선택 경로(training.run · fl)와 분리된 별도 명령이다. 세 하위 명령:
+E01의 최종 평가는 학습과 val 선택을 마친 뒤 별도로 실행한다.
 
-    preflight 15 실행 완료 검증 · 격자 · 원장 사슬/표지 대조 → test 를 열기 전에 동결(없으면 새로, 있으면 대조)
-              · 실행별 상태 · 예상 시간(result.json 실측). 미완이면 아무것도 쓰지 않고 종료 코드 1 (검증 규칙)
-    test     완료된 실행 하나의 사일로 test(s1 · s2 · s3 각각) — 실행당 1회, --frozen 필수(작업 폴더의 유일한 동결과 대조, 검증 규칙)
-    freeze   전 비교군(15 실행) 학습이 끝난 뒤 마지막(보고) 체크포인트 해시 목록을 고정 파일로 쓴다(새 파일만)
-    holdout  동결 목록의 실행을 공통 보류 평가셋으로 — 실행당 1회, done 은 건너뛰고 reopened 는 열고,
-             interrupted 가 하나라도 있으면 하나도 열지 않는다
-    reopen   중단 복구(계약 보충, 검증 규칙): open 1 · done 0 · reopen 0 이고 final_<split>* 파일이 0개일 때만 1회
-    status   원장만 읽어 실행별 상태 · reopen 횟수 · 사유 · 결과 sha(지표 출력 0)
+    preflight  기본 15개 실행의 완료, 비교군 구성, 원장과 표지를 확인하고 동결 목록을 만들거나 대조한다.
+               실행 상태와 result.json의 실측 시간을 보고한다. 미완료 실행이 있으면 쓰지 않고 종료 코드 1을 낸다.
+    test       완료 실행 하나를 s1, s2, s3의 test에서 각각 평가한다. 실행당 1회이며 --frozen이 필요하다.
+    freeze     학습이 끝난 비교군(기본 15개)의 마지막 체크포인트 해시 목록을 새 파일로 쓴다.
+    holdout    동결 목록의 공통 holdout을 실행마다 한 번 평가한다. 완료 실행은 건너뛴다.
+               복구 승인을 기다리는 중단이나 부분 게시가 하나라도 있으면 모두 멈춘다.
+    reopen     접근 행 1개, 완료·재개 행과 결과 파일 0개일 때 중단된 평가를 한 번 다시 열 수 있다.
+    status     원장과 실행 폴더에서 상태, 재개 횟수와 사유, 결과 해시를 읽는다.
 
-열기 조건(모두 만족): result.json 완료 표지(sidecar 해시 일치) · status complete, 보고 체크포인트 파일 sha256 =
-result 기록 = 마지막 라운드 지표 기록(report=last), model_state sha256 일치, 설정 사본 해시 일치, 접근 원장에 같은
-run_id · split 이 없음. 원장 줄은 추론 전에 쓴다 — 도중에 끊겨도 그 열람은 1회로 센다. 예외는 reopen 1회뿐
-(원장 open 1 · done 0, 결과 파일 0개, 체크포인트 · 동결 sha 가 앞선 open 줄과 같음). 두 번째 중단은 재개하지 않는다
-("평가 중단 2회" — 사용자 결정). 원장 줄은 해시 사슬(prev_sha256)이고, open · reopen 마다 실행 폴더에
-ledger_<split>_<event>_<k>.json 표지를 배타 생성해 줄 수와 대조한다.
+result.json의 완료 상태와 완료 표지의 해시를 확인한다. 마지막 체크포인트(report=last)의 파일 해시가
+result.json 및 마지막 라운드 지표와 같아야 한다. 모델 상태와 설정 사본의 해시도 대조한다.
+추론 전에 접근을 기록하므로 중단된 열람도 횟수에 포함된다. 재열람은 원래 체크포인트와
+동결 목록을 쓰며 두 번째 중단은 다시 열지 않는다. open과 reopen의 원장 행에는
+직전 행 해시(prev_sha256)를 두고 실행 폴더에는 ledger_<split>_<event>_<k>.json
+표지를 새 파일로 쓴다. 평가를 열기 전에 원장과 표지 수를 대조한다.
 
     python -m training.final_eval preflight --work W --run-id R1 ... --freeze-out F [--expect-n 15]
     python -m training.final_eval test --work W --run-id R --frozen F --data D --approval A [--device cuda]
@@ -343,7 +343,7 @@ def _score_and_publish(
         "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     pub = write_result(obj, out_dir, f"final_{split}.json", exclusive=True)
-    # 주 결과 게시 뒤의 부가 산출(검증 규칙 게이트 결정 2): 실패해도 주 결과 · 실행은 그대로, 원장에 오류만 남긴다.
+    # 부가 산출이 실패해도 주 결과를 보존하고 원장에 오류를 남긴다.
     extras = _publish_extras(run, split, mem, per, out_dir, frozen, pub.sha256)
     append_access_row(
         access_log_path(work),
@@ -373,9 +373,9 @@ def final_test(
 ) -> dict:
     """완료 실행 하나의 test(사일로별). 비교군이 같은 test 를 보도록 실행의 학습 사일로가 아니라 data.silos 전부.
 
-    frozen(필수, 검증 규칙): preflight 가 test 를 열기 전에 쓴 작업 폴더의 유일한 동결 목록. 매 열람 직전 이
-    실행의 체크포인트 · model_state · result 해시가 동결 행과 같아야 열고, 동결 sha 를 원장 open 줄과 주 결과에
-    남긴다."""
+    frozen은 preflight가 등록한 작업 폴더의 유일한 동결 목록이다. 열기 전에
+    체크포인트, 모델 상태와 결과의 해시를 대조하고 동결 목록의 SHA-256을
+    접근 원장과 주 결과에 남긴다."""
     if frozen is None:
         raise FreezeMismatch(f"{run_id}: test 는 동결 목록(--frozen)이 있어야 연다")
     fdoc, fsha = load_frozen(work, frozen)
@@ -435,7 +435,7 @@ def _check_grid(runs: list[VerifiedRun], expect_n: int) -> None:
 
 def freeze_runs(work: Path, run_ids: list[str], out: Path, *, expect_n: int = 15) -> dict:
     """전 비교군 완료 확인 뒤 보고 체크포인트 해시 목록을 새 파일로 고정한다(있으면 거부).
-    동결은 작업 폴더당 하나(검증 규칙): 원장에 freeze 줄이 이미 있으면 다른 경로 · 내용이어도 거부한다."""
+    원장에 freeze 행이 있으면 같은 작업 폴더에 두 번째 목록을 만들 수 없다."""
 
     def no_freeze_yet(rows):
         if registered_freeze(rows) is not None:
@@ -529,8 +529,8 @@ def final_holdout(
     device: str = "auto",
     batch_size: int | None = None,
 ) -> list[dict]:
-    """동결 목록의 실행을 holdout 으로(이어 하기, 검증 규칙). 모두 검증한 뒤, interrupted · 부분 게시가 하나라도
-    있으면 하나도 열지 않는다. done 은 건너뛰고 fresh · reopened 만 동결 목록 순서로 연다."""
+    """동결 목록을 검사한 후 미실행 또는 복구 승인된 holdout 평가만 순서대로 연다.
+    중단 상태나 부분 게시가 남아 있으면 모든 실행을 멈춘다."""
     doc, fsha = load_frozen(work, frozen)
     runs = [_verify_against_frozen(work, row) for row in doc["runs"]]
     _check_grid(runs, doc["n_runs"])
@@ -582,7 +582,7 @@ def final_holdout(
 
 
 def reopen(work: Path, run_id: str, split: str, reason: str, frozen: Path | None = None) -> dict:
-    """중단 복구 1회(계약 보충, 검증 규칙). 조건을 하나라도 어기면 쓰지 않고 거부한다."""
+    """결과 파일이 없는 중단 상태에서 조건을 대조해 한 번만 재열람을 허용한다."""
     if split not in ("test", "holdout"):
         raise ValueError(f"split {split}")
     if not reason or not reason.strip():
@@ -793,7 +793,7 @@ def main(argv: list[str] | None = None) -> None:
             device=a.device,
             batch_size=a.batch_size,
         )
-    # 표준 출력은 경로 · sha256 · 상태뿐(지표 0, 게이트 1111c d)
+    # 지표는 게시한 결과 파일에 두고, 표준 출력에는 실행 상태나 결과 위치를 쓴다.
     print(json.dumps(out, ensure_ascii=False))
 
 

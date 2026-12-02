@@ -57,7 +57,7 @@ class TinyDetector(nn.Module):
         for i, (feat, s) in enumerate(zip((p3, p4, p5), STRIDES)):
             # 좌표 복원: xy = (2σ − 0.5 + grid)·s 를 2s·σ + (grid − 0.5)·s 로 접어 상수 하나만 더한다.
             # onnx2tf 1.28.8 은 σ 뒤 Sub → Add(상수) 연속을 합치는 경로에서 상수 축을 잘못 바꿔
-            # 변환이 실패한다(단계 3 시행, 보고서 §3). 수학적으로 같은 식이다.
+            # 변환이 실패한다. 두 식은 같은 결과를 낸다.
             t_xy, t_wh, t_cls = self.heads[i](feat).split((2, 2, self.nc), 1)
             xy = t_xy.sigmoid() * (2 * s) + getattr(self, f"offset{i}")
             wh = (t_wh.sigmoid() * (2 * (4 * s) ** 0.5)) ** 2
@@ -91,7 +91,7 @@ def build_ultralytics(yaml_name: str, nc: int = 8, seed: int = 0, end2end: bool 
     export 꼴로 둔다: fuse, eval, head.export=True(단일 텐서 출력), head.format="onnx".
     end2end=True(YOLO26): fuse 전에 켠다 — fuse 가 쓰지 않는 head 를 지우므로 순서가 중요하다(단계 7 시행).
     출력은 [1, max_det, 6](x1, y1, x2, y2, score, class). False 면 [1, 4+nc, A].
-    normalize_coords=True: 좌표 채널을 입력 크기로 나눈 0–1 출력(INT8 per-tensor 대비, 스펙 §2-7 3).
+    normalize_coords=True: 좌표 채널을 입력 크기로 나눈 0–1 출력. INT8 텐서 단위 양자화에서 좌표와 점수의 범위 차이를 줄인다.
     cls_bias: 클래스 head 마지막 conv bias 를 이 값으로 둔다 — 랜덤 초기화 점수(~1e-3) 대신 0–1 사이 점수를
     흉내 내는 대역(INT8 점수 보존 시험 전용, 단계 7). 학습된 모델이 아니다.
     환경 변수(YOLO_OFFLINE · YOLO_AUTOINSTALL) 를 세운 뒤에 import 한다.
@@ -137,7 +137,7 @@ def normalize_in_head(head: nn.Module, imgsz: Sequence[int]) -> None:
     """raw head 의 상자 복원에서 stride 대신 stride/(W, H) 를 곱해 concat 전에 0–1 좌표로 만든다.
 
     INT8 에서 head 안 concat(상자 · 점수) 은 한 scale 을 쓴다. 픽셀 상자(0–640) 를 concat 한 뒤 나누면(NormalizeCoords)
-    점수 scale 에 맞춰 상자가 포화된다 — 1102a M 모델에서 상자 채널이 전부 0 이 됐다(좌표 규칙).
+    좌표가 점수 스케일에 묶여 포화된다. 중간발표 모델에서는 실제로 상자 채널이 모두 0이었다.
     예전 ultralytics tflite export 의 정규화와 같은 식: dist · anchor 에 stride/(W, H, W, H) 를 곱한다.
     """
     h, w = int(imgsz[0]), int(imgsz[1])

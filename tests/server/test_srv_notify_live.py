@@ -489,3 +489,107 @@ def test_yaml_non_mapping_is_refused_without_values(tmp_path):
     with pytest.raises(ConfigError) as exc:
         load_config(p, env={})
     assert "TEST_ONLY_SECRET" not in str(exc.value)
+
+
+@pytest.mark.parametrize("origins,live", [
+    (("own_capture",), True), (("synthetic", "own_capture"), True),
+    (("synthetic", "own_capture", "aihub_71447"), False), (("aihub_71447",), False),
+    (("unknown", "synthetic"), False),
+])
+def test_explicit_own_capture_origins_require_approved_root(make_config, tmp_path, origins, live):
+    cfg = live_config(make_config, notify_allowed_origins=origins, real_data_approved_root=tmp_path)
+    assert (cfg.effective_notify_mode == "live") is live
+    assert replace(cfg, notify_allow_attachments=True).effective_notify_mode == "dry_run"
+
+
+@pytest.mark.parametrize("ci,category", [(0, 302), (1, 303)])
+def test_own_phone_event_and_review_forward_only_summary(make_config, make_client, tmp_path, ci, category):
+    from server.config import E01_CMAP_PATH
+    from server.notify.live import DeliveryResult, safe_payload
+    from server.tools.verify_event_v02_goldens import VECTORS
+
+    cfg = live_config(make_config, notify_allowed_origins=("own_capture",), real_data_approved_root=tmp_path)
+    mapping = E01_CMAP_PATH.with_name("e02-scratch-flaking-nc2-v1.yaml")
+    cfg = replace(cfg, class_map_paths=(*cfg.class_map_paths, mapping))
+    client = make_client(config=replace(cfg, notify_mode="dry_run"))
+    svc = client.app.state.services
+    ev = json.loads((VECTORS / "G-E1-001-01.json").read_bytes())
+    ev["data_origin"] = "own_capture"
+    ev["device"]["device_id"] = "PRIVATE_PHONE_SERIAL"
+    ev["capture"].update(media_ref="session-private", source_ref="private-photo.jpg")
+    ev["model"].update(class_map_version="e02-scratch-flaking-nc2-v1", model_id="PRIVATE_PHONE_SERIAL")
+    ev["detections"][0].update(class_index=ci, category_id=category, bbox_xywh=[19.125, 23.5, 15.0, 17.0])
+    assert post_event(client, ev).status_code == 201
+    rep = svc.reports.get_for_event(ev["event_id"])
+    assert rep["status"] == "draft"
+
+    seen = []
+    class Sink:
+        def send(self, payload):
+            assert safe_payload(payload, cfg.public_base_url)
+            seen.append(payload)
+            return DeliveryResult(status_code=204)
+
+    worker = OutboxWorker(svc.engine, cfg, Sink())
+    private = "/private/field/camera/PRIVATE_PHONE_SERIAL.jpg"
+    unsafe_row = json.dumps({"content": private, "embeds": [{"image": {"url": "data:image/jpeg;base64,TEST"}}]})
+    with svc.engine.begin() as conn:
+        conn.execute(update(db.notifications).values(status="pending", delivery_mode="live", payload_json=unsafe_row))
+    assert worker.run_once() == 1 and len(seen) == 1
+    svc.reports.notify_config = cfg
+    svc.reports.after_review = None
+    assert review_report(client, rep["report_id"], "approve").status_code == 200
+    with svc.engine.begin() as conn:
+        conn.execute(update(db.report_notifications).values(payload_json=unsafe_row))
+    assert worker.run_once() == 1 and worker.run_once() == 0
+    event, report = seen
+    assert event["content"] == "[event:1] [NOVA508 · 직접 촬영 · 임시 기준] 결함 검출"
+    assert report["content"] == "[report:1] [NOVA508] 보고서 승인(확정 판정)"
+    assert [f["name"] for f in event["embeds"][0]["fields"]] == [
+        "검출 수", "판독 보류", "결함 종류", "최대 신뢰도", "자료"]
+    assert event["embeds"][0]["fields"][2]["value"] == ("스크래치 1건", "도막떨어짐 1건")[ci]
+    assert [f["name"] for f in report["embeds"][0]["fields"]] == [
+        "검토 ID", "판", "검토 결과", "검출 수", "판독 보류", "자료", "검토 이력"]
+    for msg in seen:
+        assert set(msg) == {"content", "embeds", "allowed_mentions"} and msg["allowed_mentions"] == {"parse": []}
+        assert set(msg["embeds"][0]) == {"title", "url", "timestamp", "fields", "footer"}
+        wire = json.dumps(msg, ensure_ascii=False)
+        for value in (private, "data:image/", "19.125", "23.5", "bbox", "private-photo.jpg", "PRIVATE_PHONE_SERIAL", "session-private",
+                      ev["image"]["sha256"], "TEST_REVIEWER", "TEST_NOTE", "attachments", "thumbnail", "source_ref"):
+            assert value not in wire
+
+    with svc.engine.begin() as conn:
+        conn.execute(update(db.notifications).values(status="pending", rule_id="stale_model"))
+        conn.execute(update(db.report_notifications).values(status="pending", report_status="rejected"))
+    assert worker.run_once() == 2 and len(seen) == 2
+    assert event_rows(svc.engine)[0].last_error == report_rows(svc.engine)[0].last_error == "outside_camera_scope"
+
+    # Even a re-queued event and report cannot transmit AI Hub or replay data on the own-camera scope.
+    for origin, source in [("aihub_71447", "phone_camera_handheld"), ("own_capture", "file_replay"),
+                           ("synthetic", "phone_camera_handheld")]:
+        with svc.engine.begin() as conn:
+            conn.execute(update(db.events).values(data_origin=origin, source=source))
+            for table in (db.notifications, db.report_notifications):
+                conn.execute(update(table).values(status="pending"))
+        assert worker.run_once() == 2 and len(seen) == 2
+        assert event_rows(svc.engine)[0].status == report_rows(svc.engine)[0].status == "blocked"
+
+
+def test_own_camera_ingest_scope_excludes_other_inputs_and_blobs(make_config, make_client, tmp_path, monkeypatch):
+    from srv_helpers import put_blob
+
+    from server.tools.verify_event_v02_goldens import VECTORS
+
+    monkeypatch.setattr(OutboxWorker, "start", lambda self: None)
+    client = make_client(config=live_config(make_config, notify_allowed_origins=("own_capture",),
+                                            real_data_approved_root=tmp_path))
+    ev = json.loads((VECTORS / "G-E1-001-01.json").read_bytes())
+    for origin in ("aihub_71447", "synthetic"):
+        ev["data_origin"] = origin
+        assert post_event(client, ev).status_code == 403
+    ev["data_origin"] = "own_capture"
+    ev["capture"].update(source="file_replay", time_basis="replay_frame_read")
+    assert post_event(client, ev).status_code == 403
+    ev["capture"].update(source="phone_camera_handheld", time_basis="camera_frame_received")
+    assert post_event(client, ev).status_code == 201
+    assert put_blob(client, "a"*64, b"fixture", headers={"X-Nova508-Data-Origin": "own_capture"}).status_code == 403

@@ -97,7 +97,7 @@ def world(subset_factory, train_cfg, tmp_path, monkeypatch):
     from training.config import config_sha256
 
     made, rows = subset_factory()
-    prepared = prepare(made, tmp_path / "stage-a-data", train_cfg, None, deadline=deadline())
+    prepared = prepare(made, tmp_path / "synthetic-conversion-input", train_cfg, None, deadline=deadline())
     drive = tmp_path / "drive"
     subset = drive / "subsets" / ref.SUBSET_ID
     subset.parent.mkdir(parents=True)
@@ -375,7 +375,7 @@ def test_compute_publish_then_phone_tool_and_agreement(world, monkeypatch, froze
     new_json(config.with_name("config.json.complete.json"),
              {"name": "config.json", "size": len(data), "sha256": digest(data)})
     p = phone_params(world)
-    # Colab 의 Drive 마운트처럼 작업 폴더 위 조상에 링크가 있는 경로로 실행한다(1127c-1 실패의 회귀 시험).
+    # Colab Drive 마운트처럼 작업 폴더의 상위 디렉터리에 링크가 있는 경로를 쓴다.
     mount = world["tmp"] / "mount"
     mount.symlink_to(world["tmp"], target_is_directory=True)
     p["drive_work"] = str(mount / "drive")

@@ -1,9 +1,8 @@
-"""SQLite 저장소(SQLAlchemy 2 Core) — 표 정의와 엔진.
+"""SQLite 테이블 정의와 SQLAlchemy 2 Core 엔진 설정.
 
-- WAL · foreign_keys · busy_timeout 5 s.
-- 모든 트랜잭션은 BEGIN IMMEDIATE 로 시작한다: 쓰기를 직렬화해 같은 event_id 의 동시 수집이
-  서로의 행을 보게 한다(구현 규약).
-- 기록 시각은 UTC 벽시계 문자열, 구간 길이는 monotonic(측정 훅, D-4) — 둘을 섞지 않는다.
+WAL과 외래 키를 켜고 busy_timeout은 5초로 둔다. BEGIN IMMEDIATE로 쓰기를
+직렬화해 같은 event_id가 동시에 들어와도 먼저 저장한 행을 확인할 수 있다.
+기록 시각은 UTC 벽시계 문자열로 저장한다. 측정 구간은 monotonic clock으로 잰다.
 """
 
 from __future__ import annotations
@@ -13,6 +12,7 @@ from pathlib import Path
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     Engine,
     Float,
@@ -28,6 +28,7 @@ from sqlalchemy import (
     insert,
     select,
 )
+from sqlalchemy.schema import CreateTable
 
 DB_SCHEMA_VERSION = "server-db-v0"
 
@@ -102,16 +103,36 @@ event_blobs = Table(
     Column("declared_bytes", Integer, nullable=False),
 )
 
+bundles = Table(
+    "bundles", metadata,
+    Column("bundle_id", String, primary_key=True),
+    Column("body_json", Text, nullable=False),
+    Column("body_sha256", String(64), nullable=False),
+    Column("staged_at", String, nullable=False),
+    Column("committed_at", String),
+)
+
+bundle_frames = Table(
+    "bundle_frames", metadata,
+    Column("bundle_id", String, ForeignKey("bundles.bundle_id"), primary_key=True),
+    Column("sha256", String(64), primary_key=True),
+    Column("content_type", String, nullable=False),
+    Column("width", Integer, nullable=False),
+    Column("height", Integer, nullable=False),
+)
+
 reports = Table(
     "reports", metadata,
     Column("report_id", Integer, primary_key=True, autoincrement=True),
-    Column("event_id", String, ForeignKey("events.event_id"), nullable=False, unique=True),
+    Column("event_id", String, ForeignKey("events.event_id"), unique=True),
+    Column("bundle_id", String, ForeignKey("bundles.bundle_id"), unique=True),
     # pending | draft | approved | rejected | retake_requested | failed
     Column("status", String, nullable=False),
     Column("head_revision", Integer, nullable=False),
     Column("created_at", String, nullable=False),
     Column("updated_at", String, nullable=False),
     Column("last_error", Text),
+    CheckConstraint("(event_id IS NULL) <> (bundle_id IS NULL)", name="report_subject"),
 )
 
 report_revisions = Table(
@@ -169,7 +190,7 @@ deployments = Table(  # append-only. 현재 배포 모델 = 마지막 행
     Column("set_at", String, nullable=False),
 )
 
-notifications = Table(  # outbox. 규칙 평가는 D-3
+notifications = Table(  # 알림 outbox
     "notifications", metadata,
     Column("notif_id", Integer, primary_key=True, autoincrement=True),
     Column("event_id", String, index=True),
@@ -212,6 +233,26 @@ report_notifications = Table(
     Column("lease_until", String),
 )
 
+bundle_notifications = Table(
+    "bundle_notifications", metadata,
+    Column("notif_id", Integer, primary_key=True, autoincrement=True),
+    Column("bundle_id", String, ForeignKey("bundles.bundle_id"), nullable=False),
+    Column("rule_id", String, nullable=False),
+    Column("review_action_id", Integer, ForeignKey("review_actions.id")),
+    Column("status", String, nullable=False),
+    Column("delivery_mode", String, nullable=False),
+    Column("payload_json", Text, nullable=False),
+    Column("created_at", String, nullable=False),
+    Column("attempt_count", Integer, nullable=False, server_default="0"),
+    Column("last_status_code", Integer),
+    Column("last_attempt_at", String),
+    Column("next_attempt_at", String),
+    Column("sent_at", String),
+    Column("last_error", String),
+    Column("lease_until", String),
+    UniqueConstraint("bundle_id", "rule_id"),
+)
+
 alert_windows = Table(  # 반복 알림 억제 창(키 = 규칙:site:zone[:category]), 기준 시각은 폰 촬영 시각
     "alert_windows", metadata,
     Column("key", String, primary_key=True),
@@ -230,7 +271,7 @@ sync_conflicts = Table(
     Column("received_at", String, nullable=False),
 )
 
-ingest_requests = Table(  # 요청 원장(D2): 요청마다 1행, 거부 포함
+ingest_requests = Table(  # 거부한 요청도 행을 남긴다.
     "ingest_requests", metadata,
     Column("seq", Integer, primary_key=True, autoincrement=True),
     Column("request_id", String, nullable=False, unique=True),
@@ -257,7 +298,7 @@ ingest_items = Table(
 )
 
 
-request_metrics = Table(  # 측정 미들웨어(D-4): 수집 · 묶음 · blob 요청마다 1행, request_id 로 원장과 이어진다
+request_metrics = Table(  # 수집과 blob 요청당 한 행. request_id로 요청 기록과 연결한다.
     "request_metrics", metadata,
     Column("request_id", String, primary_key=True),
     Column("route", String, nullable=False),
@@ -294,6 +335,34 @@ def utcnow_iso() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
+def _migrate_report_subject(engine: Engine) -> None:
+    # SQLite는 NOT NULL을 제자리에서 풀 수 없다. 자식 외래 키가 계속 reports를
+    # 가리키도록 기존 테이블의 이름을 바꾸지 않고 복사한다.
+    borrowed = engine.raw_connection()
+    conn = borrowed.driver_connection
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(reports)")]
+        if "bundle_id" not in columns:
+            migration = MetaData()
+            events.to_metadata(migration)
+            bundles.to_metadata(migration)
+            replacement = reports.to_metadata(migration, name="reports_e1")
+            conn.execute(str(CreateTable(replacement).compile(dialect=engine.dialect)))
+            names = ", ".join(col.name for col in reports.c if col.name != "bundle_id")
+            conn.execute(f"INSERT INTO reports_e1 ({names}) SELECT {names} FROM reports")
+            conn.execute("DROP TABLE reports")
+            conn.execute("ALTER TABLE reports_e1 RENAME TO reports")
+            if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise RuntimeError("보고서 DB 외래키 검증 실패")
+        conn.commit()
+    finally:
+        conn.rollback()
+        conn.execute("PRAGMA foreign_keys=ON")
+        borrowed.close()
+
+
 def make_engine(db_path: Path) -> Engine:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
@@ -303,7 +372,7 @@ def make_engine(db_path: Path) -> Engine:
 
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_conn, _record):
-        # pysqlite 의 암묵 트랜잭션을 끄고 BEGIN 을 직접 낸다(SQLAlchemy 문서의 권장 방식)
+        # pysqlite의 암묵 트랜잭션을 끄고 BEGIN을 직접 실행한다.
         dbapi_conn.isolation_level = None
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA journal_mode=WAL")
@@ -316,8 +385,9 @@ def make_engine(db_path: Path) -> Engine:
         conn.exec_driver_sql("BEGIN IMMEDIATE")
 
     metadata.create_all(engine)
+    _migrate_report_subject(engine)
     with engine.begin() as conn:
-        # v0 파일을 파괴하지 않고 알림 전달 열만 추가한다. 기존 행은 dry-run으로 남긴다.
+        # 알림 전달 열을 추가한다. 기존 행에는 dry-run을 적용한다.
         existing = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(notifications)")}
         additions = {
             "delivery_mode": "VARCHAR NOT NULL DEFAULT 'dry_run'",

@@ -12,7 +12,7 @@ import org.nova508.ondevice.s1.explain.SupportBinding
 import org.nova508.ondevice.s1.json.JObj
 
 /**
- * 코어 r2 로 실패한 시도의 C 서식 재검증. 조건 넷과 영수증 꼴은 [TemplateFallback] 과 같고, 요청 검사 · 읽기 · 네 검사 ·
+ * 코어 r2로 실패한 시도의 서식을 다시 검증한다. 조건 넷과 영수증 꼴은 [TemplateFallback] 과 같고, 요청 검사 · 읽기 · 네 검사 ·
  * 검증기 식별값만 r2 본문이다. 시도와 다른 코어로 서식을 검증하지 않는다 — r2 가 실패했다고 앞 판 코어를 부르지 않는다.
  */
 object TemplateFallbackR2 {

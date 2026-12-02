@@ -1,4 +1,4 @@
-"""데모 단계 E 호스트 도구 — 가짜 adb 로만 시험한다(실제 기기 · 네트워크 0)."""
+"""직접 촬영 도구의 기기 접근과 서버 설정을 가짜 adb로 확인한다."""
 from __future__ import annotations
 
 import hashlib
@@ -144,7 +144,7 @@ def adb_for(phone):
     return stage.StageEAdb(SERIAL, runner=phone)
 
 
-# ---- 명령 통로 -----------------------------------------------------------------
+# 명령 통로
 
 @pytest.mark.parametrize("command", [
     ("uninstall", stage_c.DEMO_PKG),
@@ -182,7 +182,7 @@ def test_emulator_serial_is_refused(apks):
     assert phone.calls == []
 
 
-# ---- 갱신 설치 ------------------------------------------------------------------
+# 갱신 설치
 
 def test_fresh_install_same_version_and_update_keep_data_and_s1(apks):
     fresh = FakePhone(apks)
@@ -229,7 +229,7 @@ def test_install_that_reports_failure_but_lands_late_is_checked_again(apks):
     assert [c for c in never.calls if c[0] == "uninstall"] == []
 
 
-# ---- 모델 넣기 ------------------------------------------------------------------
+# 모델 넣기
 
 def test_local_model_pair_is_validated_before_any_device_command(apks, model):
     phone = FakePhone(apks, demo=apks.new_sha)
@@ -290,7 +290,7 @@ def test_push_that_lands_with_wrong_bytes_is_an_error(apks, model):
     assert phone.files == {}
 
 
-# ---- 정리 ----------------------------------------------------------------------
+# 정리
 
 def test_cleanup_removes_only_what_the_journal_owns_and_verifies_zero(apks, model):
     phone = FakePhone(apks, demo=apks.new_sha)
@@ -319,7 +319,7 @@ def test_cleanup_rejects_a_malformed_journal(apks):
     assert phone.calls == []
 
 
-# ---- 세션 회수 ------------------------------------------------------------------
+# 세션 회수
 
 def session_on(phone, jpeg=b"\xff\xd8own-capture-frame"):
     base = f"{stage.SESSIONS}/{SESSION}"
@@ -372,7 +372,7 @@ def test_a_frame_whose_name_is_not_its_hash_is_counted(apks, tmp_path):
     assert result["frames_jpg"] == 2 and result["frame_name_mismatch"] == 1
 
 
-# ---- 명령줄 · 증거 --------------------------------------------------------------
+# 명령줄 · 증거
 
 def test_cli_writes_evidence_without_serial_or_home_path(apks, model, tmp_path):
     phone = FakePhone(apks, demo=apks.new_sha)
@@ -421,7 +421,7 @@ def test_cli_failure_is_recorded_and_returns_nonzero(apks, model, tmp_path):
     assert phone.writes() == []
 
 
-# ---- 서버(직접 촬영 사건 수신) — 설정 검사와 결과 기대만 시험한다. 서버 코드는 이 브랜치에 없다. ----
+# 직접 촬영 사건을 받는 서버의 설정과 결과 검사
 
 TOKEN = "stage-e-test-token-0123456789"
 

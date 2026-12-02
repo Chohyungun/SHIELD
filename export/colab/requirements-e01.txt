@@ -1,5 +1,5 @@
 # Python 3.13 / CPU. Public versions; only torch/torchvision may carry +cpu.
-# Colab installation/runtime compatibility still needs the integration gate.
+# Installation and runtime compatibility on Colab still need verification.
 torch==2.14.1
 torchvision==0.29.1
 ultralytics==8.4.184

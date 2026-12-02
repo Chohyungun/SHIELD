@@ -16,9 +16,11 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 GATE_SHA256 = "485d77f43d26a285d8cb2e2275cc1109a41cdb65c6fd5c40c3e7d08affe93377"
+REPORT6_QWEN35_GATE = "c542f6f1d3e53070f1a48548e3480482508094aaeb1fc1e4df44623557fb0d4e"
 MODEL_IDS = {
     "Qwen/Qwen3-VL-2B-Instruct": "generation_smoke",
     "Qwen/Qwen3-1.7B": "generation_smoke",
+    "Qwen/Qwen3.5-2B": "report6_generation",
     "Qwen/Qwen3-Embedding-0.6B": "embedding",
 }
 VM_ROOT = Path("/content/nova508_llm")
@@ -50,8 +52,10 @@ def load_approval(path: Path, expected_sha256: str) -> dict:
     if file_sha256(path) != expected_sha256:
         raise GateError("승인 기록 sha256 불일치")
     doc = json.loads(path.read_text())
+    report6 = doc.get("model_id") == "Qwen/Qwen3.5-2B"
+    gate = REPORT6_QWEN35_GATE if report6 else GATE_SHA256
     if (doc.get("schema_version") != "nova508.llm.download-approval.v1"
-            or doc.get("approved") is not True or doc.get("gate_sha256") != GATE_SHA256
+            or doc.get("approved") is not True or doc.get("gate_sha256") != gate
             or doc.get("destination") != "colab_only"):
         raise GateError("승인된 다운로드 기록이 아님")
     if doc.get("model_id") not in MODEL_IDS:
@@ -83,6 +87,8 @@ def load_approval(path: Path, expected_sha256: str) -> dict:
             raise GateError("게시 sha256 형식 오류")
         if name.endswith(".safetensors") and "sha256" not in item:
             raise GateError("가중치의 게시 sha256이 필요함")
+        if report6 and ("sha256" not in item or item.get("git_storage") not in ("blob", "lfs")):
+            raise GateError("Qwen3.5 파일별 SHA와 저장 방식 필요")
     if not {"config.json", "tokenizer_config.json"} <= names:
         raise GateError("모델·토크나이저 설정 누락")
     if doc.get("total_bytes") != sum(f["bytes"] for f in files):
@@ -118,10 +124,15 @@ def _verify_file(path: Path, item: dict) -> str:
     if path.is_symlink() or not path.is_file() or path.stat().st_size != item["bytes"]:
         raise GateError(f"파일 형식/크기 불일치: {item['path']}")
     digest = file_sha256(path)
-    if item.get("sha256"):
-        if digest != item["sha256"]:
-            raise GateError(f"게시 sha256 불일치: {item['path']}")
-    else:
+    if item.get("sha256") and digest != item["sha256"]:
+        raise GateError(f"게시 sha256 불일치: {item['path']}")
+    if item.get("git_storage") == "lfs":
+        pointer = (f"version https://git-lfs.github.com/spec/v1\noid sha256:{digest}\n"
+                   f"size {item['bytes']}\n").encode("ascii")
+        blob = hashlib.sha1(b"blob " + str(len(pointer)).encode() + b"\0" + pointer)
+        if blob.hexdigest() != item["git_blob_sha1"]:
+            raise GateError(f"LFS 포인터 Git blob SHA 불일치: {item['path']}")
+    elif item.get("git_storage") == "blob" or not item.get("sha256"):
         blob = hashlib.sha1(b"blob " + str(item["bytes"]).encode() + b"\0")
         with path.open("rb") as stream:
             for part in iter(lambda: stream.read(1024 * 1024), b""):
@@ -131,11 +142,12 @@ def _verify_file(path: Path, item: dict) -> str:
     return digest
 
 
-def verify_snapshot(root: Path, doc: dict, approval_sha256: str) -> dict:
-    receipt = json.loads((root / "RECEIPT.json").read_text())
+def verify_snapshot(root: Path, doc: dict, approval_sha256: str, *, receipt_path: Path | None = None) -> dict:
+    receipt = json.loads((receipt_path or root / "RECEIPT.json").read_text())
     if (receipt.get("approval_sha256") != approval_sha256
             or receipt.get("model_id") != doc["model_id"]
-            or receipt.get("revision") != doc["revision"]):
+            or receipt.get("revision") != doc["revision"]
+            or (receipt_path is not None and receipt.get("snapshot") != str(root))):
         raise GateError("수신 receipt와 승인 기록 불일치")
     records = receipt.get("files", {})
     if set(records) != {f["path"] for f in doc["files"]}:
@@ -149,6 +161,23 @@ def verify_snapshot(root: Path, doc: dict, approval_sha256: str) -> dict:
     return receipt
 
 
+def _receive_file(root: Path, doc: dict, item: dict, *, check_time=None) -> str:
+    target = root / item["path"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    url = (f"https://huggingface.co/{doc['model_id']}/resolve/{doc['revision']}/"
+           + quote(item["path"], safe="/"))
+    count = 0
+    with urlopen(url, timeout=60) as response, target.open("xb") as output:
+        while part := response.read(4 * 1024 * 1024):
+            if check_time is not None:
+                check_time()
+            count += len(part)
+            if count > item["bytes"]:
+                raise GateError("게시된 크기를 초과한 응답")
+            output.write(part)
+    return _verify_file(target, item)
+
+
 def download(approval: Path, digest: str, root: Path, slot_path: Path, slot_sha: str) -> Path:
     doc = load_approval(approval, digest)
     load_slot(slot_path, slot_sha)
@@ -158,20 +187,8 @@ def download(approval: Path, digest: str, root: Path, slot_path: Path, slot_sha:
                "approval_sha256": digest, "received_at": datetime.now(UTC).isoformat(),
                "files": {}}
     for item in doc["files"]:
-        target = root / item["path"]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        url = (f"https://huggingface.co/{doc['model_id']}/resolve/{doc['revision']}/"
-               + quote(item["path"], safe="/"))
-        # 새 폴더 안의 새 파일만 생성. 실패한 부분 파일은 receipt가 없어 재사용 불가.
-        count = 0
-        with urlopen(url, timeout=60) as response, target.open("xb") as output:
-            while part := response.read(4 * 1024 * 1024):
-                count += len(part)
-                if count > item["bytes"]:
-                    raise GateError("게시된 크기를 초과한 응답")
-                output.write(part)
-        digest_file = _verify_file(target, item)
-        receipt["files"][item["path"]] = {"bytes": count, "sha256": digest_file}
+        digest_file = _receive_file(root, doc, item)
+        receipt["files"][item["path"]] = {"bytes": item["bytes"], "sha256": digest_file}
     write_new_json(root / "RECEIPT.json", receipt)
     verify_snapshot(root, doc, digest)
     return root

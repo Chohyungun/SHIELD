@@ -1,4 +1,4 @@
-"""E01 평가 계약 v1 채점기(docs/REPRODUCIBILITY.md §1 · §2 · §3).
+"""E01 검출 결과에서 운영 지표와 오차 범위를 계산한다. 실행 조건은 docs/REPRODUCIBILITY.md에 있다.
 
 - 매칭: 이미지별 · 클래스별, 예측 점수 내림차순(안정 정렬), 아직 매칭 안 된 정답 중 IoU 최대, 1:1, IoU ≥ 임계.
 - mAP50 · mAP50-95: 같은 매칭으로 IoU 0.50:0.05:0.95 각각 COCO 101점 보간 AP. 정답이 있는 클래스만 평균.
@@ -174,7 +174,7 @@ def coco_ap(scores: np.ndarray, tp: np.ndarray, n_gt: int) -> float | None:
 
 
 def summarize(records: Sequence[ImageScore], nc: int) -> dict:
-    """계약 §1 · §2 지표. 합계 검사를 통과해야 돌려준다."""
+    """운영점 지표와 오류 분해의 합계를 대조한 뒤 반환한다."""
     gt_per = np.zeros(nc, dtype=np.int64)
     for r in records:
         gt_per += np.bincount(r.gt_cls, minlength=nc)[:nc]

@@ -35,7 +35,7 @@ interface DeliveryStore {
 object DeliveryRules {
     const val MAX_WIRE_BYTES = 64 * 1024
     const val MAX_RECEIPT_BYTES = 16 * 1024
-    /** 목록 · 전송에 허용하는 출처(단계 E). AI Hub 출처와 그 밖의 값은 넣지 않는다. */
+    /** 목록과 전송은 합성과 직접 촬영 사건만 받는다. */
     val SENDABLE_ORIGINS = setOf("synthetic", "own_capture")
     fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 

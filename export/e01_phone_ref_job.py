@@ -133,9 +133,8 @@ def publish_job(p: dict) -> dict:
     if any(sha256_file(path) != expected[name] for name, path in sources.items()):
         raise ValueError("phone reference content changed")
     verify_launch_probe(p)
-    # 단계 A 와 같은 표기(해석하지 않은 drive_work 기준)로 넘긴다. 게시 코드의 경계 비교가 drive_work 와
-    # 같은 표기를 요구하고, 링크 · 경계 검사는 그 안에서 한다. 마운트 경로 위 조상에 링크가 있으면
-    # 해석된 경로는 이 비교에서 거부된다.
+    # publish가 drive_work를 기준으로 경로를 비교한 뒤 링크와 경계를 검사한다.
+    # 마운트 상위 경로에 링크가 있을 수 있으므로 여기서는 resolve()를 호출하지 않는다.
     destination = Path(p["drive_work"]) / "exports/e01_phone" / p["job_id"]
     marker = publish(sources, destination, p["job_id"], scope="e01_phone",
                      drive_work=Path(p["drive_work"]), deadline=p["started_monotonic"] + BUDGET_S)

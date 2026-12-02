@@ -1,4 +1,4 @@
-"""서브셋 생성(Colab 절차의 합성 시험) · 공통 importer(B2) · YOLO 변환(A-Q8).
+"""서브셋 생성(Colab 절차의 합성 시험) · 공통 학습용 서브셋 가져오기 · YOLO 변환(A-Q8).
 
 Mac 에서는 합성 ZIP 만 쓴다. 실제 Drive 마운트 · Colab 은 호출하지 않는다.
 """
@@ -224,7 +224,7 @@ def test_declared_size_mismatch_excludes_image(world, tmp_path):
     assert row["image_key"] not in keys
 
 
-# --------------------------------------------------------------------------- importer(B2)
+# 학습용 서브셋 가져오기
 
 
 def test_verify_subset_detects_problems(world, tmp_path):
@@ -293,7 +293,7 @@ def test_safe_extract_rejects_dangerous_entries(tmp_path, entry):
     assert not (tmp_path / "dest").exists()  # 검사가 끝나기 전에는 아무것도 꺼내지 않는다
 
 
-# --------------------------------------------------------------------------- YOLO(A-Q8)
+# YOLO 형식 내보내기
 
 
 def test_yolo_lines_math():

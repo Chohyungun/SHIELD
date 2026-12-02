@@ -1,4 +1,4 @@
-"""부록 A v1.1 증거 · 크기 구간 분석 · 주 지표 CI(검증 규칙, 미니스펙 구현 규약 §5). 합성만 쓴다."""
+"""합성 자료로 상자 크기 분석과 주 지표의 신뢰구간을 검사한다(부록 A v1.1)."""
 
 import json
 import shutil
@@ -39,7 +39,7 @@ from training.size_evidence import (
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# ---- 합성 도우미 ----------------------------------------------------------------------------
+# 합성 도우미
 
 
 def item(key, group, boxes_xywh=(), W=640, H=640, normal=False, site="s1"):
@@ -160,7 +160,7 @@ def three_sites(extra=None):
     return sites
 
 
-# ---- A7: 경계 · 축척 ----------------------------------------------------------------------------
+# 크기 구간의 경계와 배율
 
 
 def test_bin_edges_exact():
@@ -191,7 +191,7 @@ def test_non_square_uses_per_axis_rounded_scale():
     assert (e["sx"], e["sy"]) == (sx, sy) and (e["new_w"], e["new_h"]) == (640, 213)
 
 
-# ---- A7: 매칭 보존 반례 ---------------------------------------------------------------------------
+# 상자 크기를 나눠도 매칭을 유지하는지 검사
 
 
 def test_coordinate_rounding_counterexample_keeps_raw_match():
@@ -259,7 +259,7 @@ def test_ties_and_300_truncation_preserved():
     assert k == ["tp", "duplicate"]
 
 
-# ---- A7: 이미지 · 사이트 · 묶음 경우 ------------------------------------------------------------------
+# 이미지, 사일로와 묶음별 집계
 
 
 def test_normal_and_zero_detection_images_are_kept():
@@ -334,7 +334,7 @@ def test_bins_sum_to_contract_and_fn_split():
     assert all("m" in o and "a" in o for o in out["objects"])
 
 
-# ---- A7: 대조 · 해시 · 덮어쓰기 ------------------------------------------------------------------
+# 파일 대조, 해시와 덮어쓰기 거부
 
 
 def test_contract_mismatch_is_reconciliation_failed():
@@ -439,7 +439,7 @@ def test_summary_seeds_local_self_site_and_incomplete(tmp_path):
     assert part["arms"]["pooled"]["site_mean"]["status"] == "incomplete"
 
 
-# ---- 주 지표 CI ----------------------------------------------------------------------------
+# 주 지표 CI
 
 
 def test_ci_same_input_same_bytes_and_hash_matches_evidence():
@@ -464,7 +464,7 @@ def test_ci_denominator_zero_metrics_are_null():
     assert m["point"] is None and m["n_defined"] == 0 and m["lo"] is None
 
 
-# ---- final_eval 경로: 추가 호출 0 · 실패 격리 ------------------------------------------------------
+# final_eval 경로: 추가 호출 0 · 실패 격리
 
 CFG = [str(ROOT / f"configs/train/{n}.yaml") for n in ("base", "e01_v1", "e01_pooled")]
 SMALL = [
@@ -489,7 +489,7 @@ def trained(tmp_path_factory):
 
 @pytest.fixture
 def work(trained, tmp_path, monkeypatch):
-    """검증 규칙: test 도 동결 뒤에만 연다 — 1 실행 격자로 줄여 먼저 동결한다."""
+    """합성 실행 하나를 동결한 뒤 test를 연다."""
     w = tmp_path / "w"
     shutil.copytree(trained[0], w)
     monkeypatch.setattr(fe, "E01_ARMS", (("pooled", None),))
@@ -534,7 +534,7 @@ def test_final_test_publishes_ci_and_evidence_without_extra_calls(work, monkeypa
     )
     assert all(s["reconciliation"]["ok"] for s in ev["sites"].values())
     res = json.loads(sb.run_analysis(w, "p", "test").path.read_bytes())
-    # 합성 smoke 는 64×64 입력 — 부록 A2(640 입력 고정)는 적용하지 않는다(검증 규칙)
+    # 이 합성 시험의 입력은 64×64다. 부록 A2의 640 고정 입력에는 해당하지 않는다.
     assert res["status"] == "not_applicable" and not res["interpretable"], res["errors"]
     assert res["provenance_mismatch"] == [] and ev["provenance"]["input_wh"] == [64, 64]
     im = ev["sites"]["s1"]["images"][0]
@@ -555,7 +555,7 @@ def test_evidence_failure_is_isolated(work, monkeypatch):
     assert not (w / "final_eval" / "p" / "final_test_size_source_v1.json").exists()
 
 
-# ---- 검증 규칙: 독립 검토 검토 반례(M1~M4 · m1 · m2) ----------------------------------------------------
+# 다른 실행의 CI, 출처 불일치와 집계 누락 검사
 
 
 def _pooled(rid, seed=0, sites=None, **kw):

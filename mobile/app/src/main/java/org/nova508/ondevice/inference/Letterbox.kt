@@ -44,7 +44,8 @@ data class Letterbox(
 
 /**
  * 크기를 바꾼(newW×newH) ARGB 픽셀을 dst 캔버스에 놓고 NHWC float [0,1] 입력으로 채운다.
- * 빈 곳은 114/255(학습 모듈 계약 7-1). 리사이즈 자체는 런타임에서 Bitmap 쌍선형으로 한다.
+ * 패딩은 `configs/train/model_io_v01.md` §3의 채움값 114를 255로 나눈 값이다.
+ * 크기를 바꿀 때는 Android Bitmap의 쌍선형 보간을 쓴다.
  */
 object InputFiller {
     const val PAD = 114f / 255f

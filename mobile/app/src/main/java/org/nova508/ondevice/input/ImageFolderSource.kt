@@ -13,7 +13,7 @@ import java.time.Instant
 /**
  * 앱 저장소 폴더의 이미지들을 이름순으로 재생. 수신 = 파일 바이트 읽기, decode = BitmapFactory + EXIF 적용.
  *
- * 프레임 = EXIF 적용 프레임(D19, model_io v0.1 §2). BitmapFactory 는 EXIF 회전을 적용하지 않으므로 여기서
+ * 입력 좌표는 configs/train/model_io_v01.md에 설명한 EXIF 적용 프레임 기준이다. BitmapFactory 는 EXIF 회전을 적용하지 않으므로 여기서
  * [Orientation] 대응을 한 번만 적용한다(filter=false). ImageDecoder 로 바꾸면 EXIF 가 자동 적용되어 두 번 돈다 —
  * 바꾸지 않는다. Orientation 은 시작할 때 파일마다 한 번 읽어 header 에 분포를 적고, 읽기 예외가 난 파일은
  * 재생 목록에서 빼고 그 수를 info(header · footer)에 남긴다. 1~8 밖 값은 항등이다.

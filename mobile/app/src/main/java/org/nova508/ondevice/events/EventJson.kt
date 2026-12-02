@@ -26,7 +26,7 @@ class JsonObj private constructor(val keys: List<String>, val values: List<Any?>
 }
 
 /**
- * 결정적 JSON 작성기(검증 규칙-A). 표준 라이브러리만 쓴다 — JVM 시험과 기기(ART)가 같은 코드로 바이트를 만든다.
+ * JVM 시험과 기기(ART)가 같은 JSON 바이트를 쓰도록 표준 라이브러리만 사용한다.
  *
  * - 문자열: `"` · `\` · U+0000~U+001F 만 이스케이프(`\"` · `\\` · `\u00xx`), 나머지는 그대로(UTF-8 로 인코딩).
  *   짝 없는 서로게이트는 거부한다.
@@ -34,7 +34,7 @@ class JsonObj private constructor(val keys: List<String>, val values: List<Any?>
  *   거부한다(호출자가 Double 로 넓히는 시점을 스스로 정하게 한다).
  * - 객체는 [JsonObj](키 순서 고정), 배열은 List. 공백 없음.
  * 남는 차이: JDK 17 과 ART 의 `Double.toString` 이 같은 값에 다른 자릿수를 낼 수 있다. 둘 다 같은 binary64 로
- * 돌아오므로 서버 정규값은 같다(미확인 목록).
+ * 돌아오므로 서버 정규값은 같을 것으로 본다.
  */
 object EventJson {
     fun write(value: Any?): String = StringBuilder().also { append(it, value) }.toString()

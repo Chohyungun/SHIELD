@@ -1,4 +1,10 @@
-"""Build the E02 review assignment and box tables using metadata only."""
+"""Assign reviewed E02 labels to dataset splits using metadata only.
+
+The E01 selection, group table and label audit define the existing splits.
+The review records and raw ZIP inventory supply labels and source references
+for new candidates. The tool writes assignment and box tables without
+extracting image members.
+"""
 
 from __future__ import annotations
 
@@ -81,7 +87,12 @@ class Baseline:
 
 
 def groups(candidates):
-    """E01 R2 consecutive <=30m in (token2, part), R4 equal polygon signature."""
+    """Group candidates by capture sequence or an identical polygon signature.
+
+The E01 capture rule links consecutive photos up to 30 minutes apart when
+they share the second filename field and the annotated part. The polygon
+rule links matching nonempty signatures, even across capture sequences.
+"""
     by_key = {c.capture.image_key: c for c in candidates}
     parent = {key: key for key in by_key}
     series, polygons = defaultdict(list), defaultdict(list)
@@ -281,7 +292,7 @@ def _raw_sources(directory):
 
 
 def _candidate(review_id, label, raw, audit_config):
-    # The Mac assignment runs with the data package from the main worktree.
+    # Parse the boxes and polygons with the same rules as the dataset's label audit.
     from data.audit import check_polygon_annotation, polygon_signature
     from data.schema import parse_label_doc
 

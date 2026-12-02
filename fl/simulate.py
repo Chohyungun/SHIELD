@@ -1,7 +1,7 @@
-"""FedAvg 시뮬레이션 진입점(구현 규약 §3-1): `flwr.simulation.run_simulation` in-process 경로.
+"""현재 프로세스에서 `flwr.simulation.run_simulation`을 호출한다.
 
 순차 실행: 클라이언트 자원 요구를 Ray 에 준 자원 전량(CPU 전부, CUDA 면 GPU 1)으로 잡아 동시에 1 클라이언트만 돈다.
-드라이버 + 하위 프로세스(Ray) RSS 합을 표본으로 재서 라운드마다 최댓값을 지표에 남긴다(게이트 Important 2).
+드라이버 + 하위 프로세스(Ray) RSS 합을 표본으로 재서 라운드마다 최댓값을 지표에 남긴다.
 
     python -m fl.simulate --config configs/train/base.yaml --config <실험>.yaml --set arm=fedavg \
         --data <가져온 서브셋> --work <작업 폴더> [--mirror <Drive 작업 폴더>] --run-id <id>

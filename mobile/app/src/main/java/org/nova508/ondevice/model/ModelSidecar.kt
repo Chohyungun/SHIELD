@@ -7,11 +7,10 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * 산출물별 sidecar(게이트 C2) 와 모델 식별 4요소(게이트 X1). export/manifest.py 와 같은 사상:
- * sidecar → 측정 header model 블록 → 사건 model 블록.
+ * 모델 식별 정보는 sidecar에서 측정 header의 model 블록을 거쳐 사건으로 옮긴다. Python 쪽은 export/manifest.py를 쓴다.
  *
  * 판 1: 측정 전용(사건 없음). `output.coords ∈ {input_pixels, normalized}`.
- * 판 2(검증 규칙): 사건 v0.2 를 만들 수 있는 판. 모델을 열기 전에 아래를 확인하고 하나라도 어긋나면 거부한다.
+ * 판 2는 사건 v0.2를 지원한다. 모델을 열기 전에 아래 조건을 확인한다.
  * - `output.box_units ∈ {input_px, normalized_input}`(없거나 밖이면 거부, `coords` 와 함께 있으면 거부)
  * - `input.frame == exif_applied`, `model_io == {version: v0.1, geometry_golden_sha256: 기하 골든 v0.1}`
  * - `output.kind == raw`, `shape == [1, 4+nc, A]`, A = (H/8)(W/8)+(H/16)(W/16)+(H/32)(W/32), nc == classes 수,
@@ -128,7 +127,7 @@ class ModelSidecar(val json: JSONObject) {
         const val GEOMETRY_GOLDEN_SHA256 = "c803ae7bd8b01cde3a91338d7fa1d82a71de6a99825536138a454ef98ae554f1"
         val BOX_UNITS = mapOf("input_px" to "input_pixels", "normalized_input" to "normalized")
 
-        /** raw 출력 앵커 수(model_io v0.1 §6). */
+        /** configs/train/model_io_v01.md의 출력 텐서 규칙에 따른 앵커 수. */
         fun anchors(h: Int, w: Int): Int = listOf(8, 16, 32).sumOf { (h / it) * (w / it) }
 
         fun parse(text: String) = ModelSidecar(JSONObject(text))
@@ -148,7 +147,7 @@ class ModelSidecar(val json: JSONObject) {
 
         fun dPrecision(precision: String) = if (precision.startsWith("int8")) "int8" else precision
 
-        /** D 스키마 v0 model 블록. input_size = [w, h]. */
+        /** 사건 스키마 v0의 model 블록. input_size 순서는 [w, h]다. */
         fun eventModelBlock(header: JSONObject, runtime: String, delegate: String): JSONObject {
             require(delegate in D_DELEGATES) { "delegate $delegate not in D schema v0" }
             val hw = header.getJSONArray("input_hw")

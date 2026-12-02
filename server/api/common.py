@@ -1,4 +1,4 @@
-"""API 공통 — 토큰 검사 · 본문 크기 제한 읽기 · 오류 응답 · 원장 기록."""
+"""쓰기 API에 쓰는 토큰 검사, 본문 처리 및 요청 기록."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def services(request: Request):
 
 
 def new_request_id() -> str:
-    # 측정 미들웨어가 연 요청이면 그 id 를 쓴다(원장 · request_metrics 를 잇는다)
+    # 이 ID로 수집 요청과 request_metrics의 행을 연결한다.
     return timings.current_request_id() or str(uuid.uuid4())
 
 
@@ -60,7 +60,7 @@ async def read_body_limited(request: Request, limit: int) -> bytes:
     async for chunk in request.stream():
         buf += chunk
         if len(buf) > limit:
-            raise PayloadTooLarge(len(buf))  # 원장에 읽은 양을 남긴다(1024d I3)
+            raise PayloadTooLarge(len(buf))  # 읽은 바이트 수는 요청 기록에 남긴다.
     timings.mark("body_read")
     return bytes(buf)
 
@@ -71,7 +71,10 @@ async def record(request: Request, entry: ledger.LedgerEntry) -> None:
 
 
 async def parse_json_body(request: Request, model, limit: int = 256 * 1024):
-    """(검증된 모델, None) 또는 (None, 422 응답). 토큰 검사 뒤에 부른다."""
+    """토큰 검사 뒤에 호출한다. 성공하면 (검증 모델, None)을 반환한다.
+
+    크기 제한을 넘으면 (None, 413 응답), 검증에 실패하면 (None, 422 응답)이다.
+    """
     try:
         raw = await read_body_limited(request, limit)
     except PayloadTooLarge:

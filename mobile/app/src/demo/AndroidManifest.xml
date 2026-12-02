@@ -4,10 +4,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="SHIELD 도장 검사 시연"
         tools:replace="android:label"
+        android:dataExtractionRules="@xml/demo_data_extraction_rules"
         android:networkSecurityConfig="@xml/demo_network_security_config">
         <activity android:name=".MainActivity" tools:node="remove" />
         <activity android:name=".s1.android.AnalysisActivity" tools:node="remove" />
+        <activity android:name=".demo.report.ReportActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".demo.DemoActivity" android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -1,10 +1,10 @@
-"""ZIP 이름 규칙 시험 — 공개 라벨 ZIP 이름 규칙(TL 20 · VL 19) 기준."""
+"""학습 라벨 ZIP 20개와 검증 라벨 ZIP 19개의 이름을 검사한다."""
 
 import unicodedata
 
 from data.archives import expected_inventory, inventory_diff, load_archive_rules, parse_archive_name
 
-COLLECTOR_009_TL = [
+OBSERVED_TRAIN_LABEL_ZIPS = [
     "TL_양품_해치커버.zip",
     "TL_양품_파이프.zip",
     "TL_양품_탱크.zip",
@@ -26,7 +26,7 @@ COLLECTOR_009_TL = [
     "TL_도막 손상_스크래치.zip",
     "TL_도막 손상_도막떨어짐.zip",
 ]
-COLLECTOR_009_VL = [
+OBSERVED_VAL_LABEL_ZIPS = [
     "VL_양품_파이프.zip",
     "VL_양품_탱크.zip",
     "VL_양품_외판.zip",
@@ -49,9 +49,9 @@ COLLECTOR_009_VL = [
 ]
 
 
-def test_all_collector_009_names_parse():
+def test_observed_label_names_parse():
     rules = load_archive_rules()
-    for name in COLLECTOR_009_TL + COLLECTOR_009_VL:
+    for name in OBSERVED_TRAIN_LABEL_ZIPS + OBSERVED_VAL_LABEL_ZIPS:
         a = parse_archive_name(name, rules)
         assert a.parsed, name
         assert a.kind == "label"
@@ -68,10 +68,12 @@ def test_expected_class_and_part():
     assert (deck.expected_class, deck.expected_part) == (101, "갑판")
 
 
-def test_inventory_against_collector_009():
+def test_observed_inventory_is_missing_validation_hatch_cover():
     rules = load_archive_rules()
     assert len(expected_inventory(rules, "label")) == 40
-    missing, unexpected, unparsed = inventory_diff(COLLECTOR_009_TL + COLLECTOR_009_VL, rules, "label")
+    missing, unexpected, unparsed = inventory_diff(
+        OBSERVED_TRAIN_LABEL_ZIPS + OBSERVED_VAL_LABEL_ZIPS, rules, "label"
+    )
     assert missing == ["VL_양품_해치커버.zip"]
     assert unexpected == [] and unparsed == []
 

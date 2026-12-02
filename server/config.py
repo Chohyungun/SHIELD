@@ -1,7 +1,7 @@
-"""서버 설정과 fail-closed 검사.
+"""서버 설정을 읽고 기동 조건을 검사한다.
 
-설정 원천: 기본값 → (있으면) configs/local/server.yaml(미추적) → 환경변수 NOVA508_INGEST_TOKEN
-(없으면 저장소 루트 .env.local 의 같은 키). 검사에 걸리면 서버를 띄우지 않는다.
+기본값 위에 configs/local/server.yaml의 값을 적용한다. 수집 토큰은
+NOVA508_INGEST_TOKEN 환경변수에서 읽고, 없으면 .env.local의 같은 키를 읽는다.
 """
 
 from __future__ import annotations
@@ -13,22 +13,51 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNTH_CMAP_PATH = Path(__file__).resolve().parent / "class_maps" / "synth-cmap-0.yaml"
 E01_CMAP_PATH = Path(__file__).resolve().parent / "class_maps" / "e01-scratch-nc1-v1.yaml"
-# 데이터 모듈 소유 클래스 매핑(공통 결정 X1). main 에 들어오면 기본 등록 목록에 자동으로 붙는다.
+E02_CMAP_PATH = E01_CMAP_PATH.with_name("e02-scratch-flaking-nc2-v1.yaml")
 A_CMAP_PATH = REPO_ROOT / "data" / "class_map_v0.yaml"
 DEFAULT_KNOWLEDGE_PATH = Path(__file__).resolve().parent / "report" / "kb" / "knowledge_v0.yaml"
 LOCAL_CONFIG_PATH = REPO_ROOT / "configs" / "local" / "server.yaml"
 TOKEN_ENV = "NOVA508_INGEST_TOKEN"
 MIN_TOKEN_LEN = 16
+LIVE_ORIGINS = frozenset({"synthetic", "own_capture"})
 
 
 class ConfigError(RuntimeError):
-    """설정이 불변조건(fail-closed) 에 맞지 않는다."""
+    """서버를 기동할 수 없는 설정."""
+
+
+@dataclass(frozen=True)
+class GradCamModel:
+    checkpoint: Path
+    checkpoint_sha256: str
+    input_size: tuple[int, int]
+
+
+def _gradcam_models(value) -> dict[str, GradCamModel]:
+    if not isinstance(value, Mapping):
+        raise ConfigError("gradcam_models는 TFLite SHA-256별 설정이다")
+    models = {}
+    for model_sha, row in value.items():
+        if not isinstance(row, Mapping) or set(row) != {
+            "checkpoint", "checkpoint_sha256", "input_size",
+        }:
+            raise ConfigError("Grad-CAM 대응표에는 checkpoint, checkpoint_sha256, input_size가 필요하다")
+        checkpoint, digest, size = row["checkpoint"], row["checkpoint_sha256"], row["input_size"]
+        if (any(not isinstance(sha, str) or not re.fullmatch(r"[a-f0-9]{64}", sha)
+                for sha in (model_sha, digest))
+                or not isinstance(checkpoint, str) or not checkpoint.strip()
+                or not isinstance(size, list) or len(size) != 2
+                or any(type(n) is not int or n <= 0 or n % 32 for n in size)):
+            raise ConfigError("Grad-CAM 대응표의 지문, 경로 또는 입력 크기를 확인해야 한다")
+        models[model_sha] = GradCamModel(Path(checkpoint).expanduser(), digest, tuple(size))
+    return models
 
 
 @dataclass(frozen=True)
@@ -59,13 +88,19 @@ class ServerConfig:
             reasons.append("현재는 webhook 어댑터만 사용할 수 있다")
         if not valid_webhook_url(self.discord_webhook_url):
             reasons.append("webhook 자격증명이 없거나 형식이 올바르지 않다")
-        if self.notify_allowed_origins != ("synthetic",):
-            reasons.append("이번 단계의 전송 허용 출처는 합성만이다")
+        origins = self.notify_allowed_origins
+        if (not origins or any(origin not in LIVE_ORIGINS for origin in origins)
+                or ("own_capture" in origins and not self.real_data_allowed)):
+            reasons.append("합성 또는 승인 폴더를 지정한 직접 촬영만 전송할 수 있다")
         if self.notify_allow_attachments is not False:
             reasons.append("이번 단계는 첨부를 허용하지 않는다")
         if not valid_internal_base_url(self.public_base_url):
             reasons.append("내부 접근 주소가 설정되지 않았다")
         return tuple(reasons)
+
+    @property
+    def own_camera_live(self) -> bool:
+        return self.notify_mode == "live" and self.notify_allowed_origins == ("own_capture",)
 
     @property
     def effective_notify_mode(self) -> str:
@@ -74,7 +109,26 @@ class ServerConfig:
     max_event_bytes: int = 256 * 1024
     max_blob_bytes: int = 16 * 1024 * 1024
     max_batch_events: int = 50
-    notify_window_minutes: int = 10  # provisional — 평가 계약(C5) 이 정하면 바꾼다
+    notify_window_minutes: int = 10  # 잠정값
+    report6_enabled: bool = False
+    listen_port: int = 8000
+    tailscale_ip: str | None = None
+    gradcam_checkpoint: Path | None = None
+    gradcam_models: Mapping[str, GradCamModel] = field(default_factory=dict)
+    gradcam_backend: str = "cpu"
+    report6_live_bundle_ids: tuple[str, ...] = ()
+
+    @property
+    def report6_base_url(self) -> str:
+        try:
+            ip = ipaddress.ip_address(self.tailscale_ip or "")
+        except ValueError:
+            raise ConfigError("이 Mac의 Tailscale IP를 설정해야 한다") from None
+        host = f"[{ip}]" if ip.version == 6 else str(ip)
+        base = f"http://{host}:{self.listen_port}"
+        if not valid_internal_base_url(base):
+            raise ConfigError("Tailscale 주소 또는 포트가 유효하지 않다")
+        return base
 
     @property
     def db_path(self) -> Path:
@@ -167,6 +221,26 @@ def validate_config(cfg: ServerConfig) -> None:
             raise ConfigError("실데이터 승인 시 state_dir 는 approved_root 안이어야 한다") from None
     if not cfg.class_map_paths:
         raise ConfigError("등록할 클래스 맵이 없다")
+    if cfg.report6_enabled:
+        if not cfg.real_data_allowed or not cfg.ingest_token:
+            raise ConfigError("Report6에는 승인된 로컬 저장소와 수집 토큰(NOVA508_INGEST_TOKEN)이 필요하다")
+        if type(cfg.listen_port) is not int or not 1 <= cfg.listen_port <= 65535:
+            raise ConfigError("묶음 수신 포트가 유효하지 않다")
+        base = cfg.report6_base_url
+        if cfg.public_base_url.rstrip("/") != base:
+            raise ConfigError("Discord 링크 주소가 묶음 리스너와 일치해야 한다")
+        if cfg.gradcam_backend not in ("cpu", "mps"):
+            raise ConfigError("Grad-CAM 백엔드는 cpu 또는 mps를 지정한다")
+        if cfg.gradcam_checkpoint and cfg.gradcam_models:
+            raise ConfigError("Grad-CAM은 대응표 또는 기존 단일 경로 중 하나를 지정한다")
+        try:
+            ids = tuple(str(UUID(value)) for value in cfg.report6_live_bundle_ids)
+        except (TypeError, ValueError, AttributeError):
+            raise ConfigError("실전송 대상 묶음 ID가 유효하지 않다") from None
+        if ids != cfg.report6_live_bundle_ids or len(set(ids)) != len(ids):
+            raise ConfigError("실전송 대상 묶음 ID는 중복 없이 정규화해야 한다")
+        if cfg.notify_mode == "live" and (not cfg.own_camera_live or cfg.notify_warnings or not ids):
+            raise ConfigError("묶음 알림 실전송에는 직접 촬영 전용 설정과 승인 묶음 ID가 필요하다")
 
 
 _YAML_KEYS = {
@@ -176,8 +250,10 @@ _YAML_KEYS = {
     "notify_window_minutes",
     "notify_adapter", "notify_allowed_origins", "notify_allow_attachments",
     "discord_webhook_url", "discord_bot_token",
+    "report6_enabled", "listen_port", "tailscale_ip", "gradcam_checkpoint", "gradcam_backend",
+    "report6_live_bundle_ids", "gradcam_models",
 }
-_PATH_KEYS = {"state_dir", "knowledge_path", "real_data_approved_root"}
+_PATH_KEYS = {"state_dir", "knowledge_path", "real_data_approved_root", "gradcam_checkpoint"}
 
 
 def _read_env_local(path: Path) -> dict[str, str]:
@@ -194,7 +270,7 @@ def _read_env_local(path: Path) -> dict[str, str]:
 
 
 def load_config(path: Path | None = None, env: Mapping[str, str] | None = None) -> ServerConfig:
-    """설정을 읽는다. 토큰 같은 비밀값은 파일이 아니라 환경변수 · .env.local 에서만 받는다."""
+    """수집 토큰은 환경변수 또는 .env.local에서만 읽는다."""
     if env is None:
         env = {**_read_env_local(REPO_ROOT / ".env.local"), **os.environ}
     cfg = default_config(ingest_token=env.get(TOKEN_ENV) or None)
@@ -220,9 +296,11 @@ def load_config(path: Path | None = None, env: Mapping[str, str] | None = None) 
         for k, v in raw.items():
             if k in _PATH_KEYS:
                 v = Path(v).expanduser() if v is not None else None
+            elif k == "gradcam_models":
+                v = _gradcam_models(v)
             elif k == "class_map_paths":
                 v = tuple(Path(p).expanduser() for p in v)
-            elif k == "notify_allowed_origins":
+            elif k in {"notify_allowed_origins", "report6_live_bundle_ids"}:
                 v = tuple(v) if isinstance(v, list) and all(isinstance(x, str) for x in v) else ()
             elif k == "accepted_sites":
                 v = tuple(v) if v is not None else None
@@ -236,4 +314,9 @@ def load_config(path: Path | None = None, env: Mapping[str, str] | None = None) 
         "NOVA508_NOTIFY_MODE": "notify_mode",
     }
     cfg = replace(cfg, **{target: env[key] for key, target in private_env.items() if key in env})
+    if cfg.report6_enabled:
+        if cfg.class_map_paths == default_class_map_paths():
+            cfg = replace(cfg, class_map_paths=(*cfg.class_map_paths, E02_CMAP_PATH))
+        if "NOVA508_PUBLIC_BASE_URL" not in env:
+            cfg = replace(cfg, public_base_url=cfg.report6_base_url)
     return cfg

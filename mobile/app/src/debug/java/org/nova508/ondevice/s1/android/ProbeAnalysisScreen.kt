@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** 격리 검사 화면의 debug 전용 수명 경계. 생산 Screen/DB/분석 함수를 그대로 사용한다.
- * 기본 저장소의 실제 UI 경로는 별도 E23으로 검사한다. 닫기 정책을 main 소스에 섞지 않는다. */
+ * 기본 저장소에서 동작하는 UI는 별도로 시험한다. 시험 화면의 종료 정책은 debug에 둔다. */
 open class ProbeAnalysisScreen : Activity() {
     private lateinit var body: ScreenContent
     private lateinit var content: LinearLayout

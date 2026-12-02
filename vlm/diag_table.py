@@ -1,4 +1,4 @@
-"""Diagnostic pilot result table for the gate (검증 규칙 §2). Pure functions, no I/O.
+"""Diagnostic pilot result table. The caller handles file I/O.
 
 One row per pilot image, in call order: identity, response raw SHA, status, the response's label
 values (also when the schema check failed, so the reader sees what was returned), the automatic

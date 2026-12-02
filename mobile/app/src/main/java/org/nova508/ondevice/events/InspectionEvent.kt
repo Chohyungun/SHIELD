@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
 /**
- * 사건 스키마 v0.2 생산자(e93faa6 `inspection_event.v0.2.schema.json`, 검증 규칙).
+ * `inspection_event.v0.2.schema.json`에 맞춰 사건 본문을 만든다.
  *
  * - 본문은 [EventJson](결정적 작성기)으로 한 번 직렬화해 큐에 넣는다. 보낼 때는 저장 바이트를 다시 읽지 않고
  *   마지막 `}` 앞에 `,"delivery":{…}` 를 이어 붙인다(delivery 는 본문 해시 밖). 이 경로는 v0.2 본문에만 쓴다.
@@ -19,7 +19,7 @@ import java.time.format.DateTimeParseException
  * - `captured_at` = 프레임 수신(카메라) · 읽기(파일) 순간의 벽시계 + 기기 오프셋, 늘 마이크로초 6자리
  *   (`uuuu-MM-dd'T'HH:mm:ss.SSSSSSXXX`, 그 아래는 잘린다). 추론 완료 시각이 아니다.
  * - bbox · score 는 Double 그대로(반올림 없음). 정규화(HALF_UP)는 서버가 한다.
- * - `device.model` · `device_timings_ms` · `measurement` 는 채우지 않는다(Q10). `site.kind` = virtual,
+ * - `device.model` · `device_timings_ms` · `measurement` 에는 값을 넣지 않는다. `site.kind` = virtual,
  *   `transfer` = metadata · uploads [].
  */
 object InspectionEvent {
@@ -57,10 +57,10 @@ object InspectionEvent {
     val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSSXXX")
     const val MAX_REF = 128
 
-    /** E 단건 상한(e93faa6 `server/config.py` `max_event_bytes = 256 * 1024`, 넘으면 413). UTF-8 바이트. */
+    /** 서버의 `max_event_bytes` 기본값인 256 KiB를 쓴다. UTF-8 바이트로 세며 서버는 초과 요청에 413을 반환한다. */
     const val MAX_EVENT_BYTES = 256 * 1024
 
-    /** E `BBOX_TOLERANCE_PX`(`event_v0.py`): 상자는 이미지 경계 밖으로 이 값까지만 나갈 수 있다. */
+    /** 서버의 `BBOX_TOLERANCE_PX`와 같은 프레임 경계 허용치. */
     const val BBOX_TOLERANCE_PX = 0.5
 
     /** `-0.0` 을 `0.0` 으로(IEEE 754: −0 + +0 = +0). 다른 값은 그대로다. 저장 토큰을 그대로 옮기는 S1 을 위해 builder 에서만. */
@@ -69,14 +69,14 @@ object InspectionEvent {
     /**
      * 이 생산자가 만든 본문의 고정 꼬리(`device_timings_ms` · `measurement` 는 늘 null 이고 마지막 두 키다).
      * [withDelivery] 는 이 꼬리로 끝나는 본문에만 이어 붙인다 — 이미 delivery 가 붙은 본문(두 번 적용)이나 구조가
-     * 깨진 본문은 거부한다(검토 m-1).
+     * 깨진 본문은 거부한다.
      */
     private const val BODY_TAIL = ",\"device_timings_ms\":null,\"measurement\":null}"
 
     /** `sent_at` 이 받는 글자 꼴: RFC 3339 부분집합(소수 1~6자리, 오프셋은 Z 또는 ±HH:MM). */
     private val SENT_AT = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$")
 
-    /** E 가 받는 시각 범위(검토 m-1 · m-10): 오프셋에 초 단위가 없고, 적히는 연도가 0001~9999. */
+    /** 서버가 받는 시각은 연도 0001~9999이며 오프셋은 분 단위다. */
     private fun timeInRange(t: OffsetDateTime): Boolean = t.offset.totalSeconds % 60 == 0 && t.year in 1..9999
     private const val INT32_MAX = 2147483647L
 
@@ -109,7 +109,7 @@ object InspectionEvent {
     }
 
     /**
-     * source_ref 규칙(게이트 Q8): 128자(코드 포인트) 이하면 그대로, 넘으면 `name-sha256:` + 파일명 UTF-8 sha256 앞 32자.
+     * source_ref는 128자(코드 포인트)까지 파일명을 쓴다. 넘으면 `name-sha256:`에 UTF-8 파일명 SHA-256의 앞 32자를 붙인다.
      */
     fun sourceRef(raw: String?): String? {
         if (raw == null) return null
@@ -166,7 +166,7 @@ object InspectionEvent {
                 "bbox ${listOf(d.x, d.y, d.w, d.h)} not finite"
             }
             rule("detection.bbox_size", d.w > 0 && d.h > 0) { "bbox size ${d.w}x${d.h}" }
-            // E `_check_box` 그대로(원문 값, 허용 0.5 px): x < −t · y < −t · x + w > W + t · y + h > H + t 이면 거부
+            // 서버의 `_check_box`와 같이 원래 좌표를 쓰고 프레임 경계에 0.5 px 여유를 둔다.
             val t = BBOX_TOLERANCE_PX
             rule("detection.bbox_bounds",
                 !(d.x < -t || d.y < -t || d.x + d.w > image.width + t || d.y + d.h > image.height + t)) {

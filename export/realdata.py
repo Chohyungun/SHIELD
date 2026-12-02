@@ -1,9 +1,9 @@
 """실데이터 이미지 읽기(fail-closed) · 프레임 규약 · 앱과 같은 letterbox 전처리.
 
-- 프레임 규약(D19, model_io v0.1 §2): 입력과 좌표는 EXIF Orientation 을 적용한 프레임(= 라벨 프레임) 픽셀이다.
-  `read_label_frame` 은 B 와 같은 Pillow `ImageOps.exif_transpose` 로 한 번 적용한다. 1~8 밖(0 · 9 · 없음)은
-  항등이다. 앱(ImageFolderSource) 은 BitmapFactory 해독 뒤 같은 대응을 한 번 적용한다. 11-02 의 "저장 프레임"
-  규약(02_C_report §13-3)은 D19 로 대체됐다.
+- 입력과 좌표는 `configs/train/model_io_v01.md` §2의 EXIF 적용 프레임을 기준으로 한다.
+  `read_label_frame`은 학습과 같은 Pillow `ImageOps.exif_transpose`를 한 번 적용한다. 방향값이
+  0이거나 9 이상이거나 없으면 저장 방향을 유지한다. 앱의 `ImageFolderSource`도 BitmapFactory로
+  읽은 뒤 같은 변환을 한 번 적용한다. 이전 규약은 EXIF를 적용하기 전의 저장 프레임을 썼다.
 - 실데이터 경로는 미추적 로컬 설정(configs/local/realdata.yaml) 의 approved_roots 아래만 허용한다. 설정이 없거나
   승인 근거(approval) 가 비었거나 경로가 밖이면 거부한다. 이미지는 읽기만 하고 복사하지 않는다.
 - 리사이즈는 PIL 쌍선형(축소 시 안티앨리어싱). 앱(Bitmap.createScaledBitmap 쌍선형) 과 보간이 다르다 — 좌표 ·
@@ -129,7 +129,7 @@ def roundtrip_box(box_xywh: list[float], src_w: int, src_h: int, dst_w: int, dst
 
 
 def golden_spec(path: str | os.PathLike = LOCAL_CONFIG) -> dict | None:
-    """A 가 지정한 골든 프레임(로컬 설정 golden: {path, sha256, width, height, boxes_xywh}). 없으면 None."""
+    """데이터 담당자가 `golden`에 지정한 프레임을 승인된 경로에서 읽는다. 항목이 없으면 None을 반환한다."""
     try:
         appr = load_approval(path)
     except RealDataNotApproved:

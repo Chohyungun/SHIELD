@@ -1,6 +1,6 @@
 # E01-lite FedAvg — e01_lite.yaml 뒤에 더한다. 로컬 5 epoch × 10 라운드 = 50 epoch(Local · Pooled 와 E×R 동등,
 # 불변조건 3). 실행 조건 문구의 "20 라운드 × 5 epoch"(= 100)는 Local · Pooled 50 epoch 과 노출이 달라
-# 검토 책임자 확인 전까지 E×R 동등을 우선했다 — 20 라운드로 가면 Local · Pooled 도 rounds 100 으로 맞춘다.
+# 실행 조건을 확정하기 전에는 각 비교군의 E×R을 같게 맞춘다. FedAvg를 20 라운드로 늘리면 Local과 Pooled의 rounds도 100으로 맞춘다.
 budget:
   local_epochs: 5
   rounds: 10

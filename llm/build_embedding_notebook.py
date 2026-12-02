@@ -1,4 +1,4 @@
-"""1111a 로컬 노트북 준비. API·Drive·브라우저 접근과 실행은 하지 않는다."""
+"""합성 임베딩 비교 노트북을 로컬에 만든다. 외부 연결이나 실행은 하지 않는다."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import base64, hashlib, json, os, platform, sys, uuid
 from pathlib import Path, PurePosixPath
 if platform.system() != "Linux" or not os.environ.get("COLAB_RELEASE_TAG"):
     raise RuntimeError("새 독립 Colab CPU VM에서만 실행 가능합니다")
-# 게이트 파일을 먼저 별도로 전달해야 한다. None 상태에서는 쓰기·설치·다운로드도 없다.
+# 별도 실행 승인 파일의 경로와 지문을 지정한다. 미지정 상태에서는 쓰기·설치·다운로드를 하지 않는다.
 GATE_PATH = None
 GATE_SHA256 = None
 ASSETS_SHA256 = None
@@ -28,7 +28,7 @@ if not GATE_PATH or not GATE_SHA256 or not ASSETS_SHA256:
     raise RuntimeError("실행 승인 전에는 준비만 할 수 있습니다")
 gate_path = Path(GATE_PATH)
 if hashlib.sha256(gate_path.read_bytes()).hexdigest() != GATE_SHA256:
-    raise RuntimeError("게이트 SHA256 불일치")
+    raise RuntimeError("승인 JSON의 SHA-256이 다릅니다. GATE_PATH의 파일과 GATE_SHA256을 대조하세요.")
 code = Path("/content/nova508_llm") / ("embedding-1111a-code-" + uuid.uuid4().hex)
 code.mkdir(parents=True, exist_ok=False)
 for name, encoded in PAYLOAD.items():
@@ -48,7 +48,7 @@ validate_gate(json.loads(gate_path.read_text()), code=code, plan_sha256=PLAN_SHA
 plan_path = code / "PLAN.json"
 with plan_path.open("x") as stream: json.dump(PLAN, stream, ensure_ascii=False, indent=2, sort_keys=True)
 assert hashlib.sha256(plan_path.read_bytes()).hexdigest() == PLAN_SHA256
-print("게이트·코드 확인 완료. 설치·반입·실행은 아직 하지 않았습니다.")
+print("승인 JSON과 내장 코드 검증이 끝났습니다. 설치·반입·실행은 아직 하지 않았습니다.")
 '''
 
 EXECUTE = '''
@@ -82,23 +82,23 @@ def create(repo: Path) -> tuple[dict, bytes]:
     plan_bytes = json.dumps(fixed, ensure_ascii=False, indent=2, sort_keys=True).encode()
     payload = {name: base64.b64encode((repo / name).read_bytes()).decode() for name in FILES}
     hashes = {name: file_sha256(repo / name) for name in FILES}
-    first = ("# 실행 게이트 대기. 이 노트북은 자동 실행하지 않습니다.\nimport json\n" +
+    first = ("# 별도 실행 승인을 확인하기 전에는 이 노트북을 실행하지 않습니다.\nimport json\n" +
              "PLAN = json.loads(" + repr(plan_bytes.decode()) + ")\n" +
              "PLAN_SHA256 = " + repr(hashlib.sha256(plan_bytes).hexdigest()) + "\n" +
              "CODE_SHA256 = " + repr(hashes) + "\nPAYLOAD = " + repr(payload) + "\nprint(PLAN)")
     cells = [{"cell_type": "markdown", "metadata": {}, "source": [
-        "# 임베딩 토큰·pooling·정규화·접두어 대조 — 실행 게이트 대기\n",
-        "1111a는 로컬 준비만 허가했습니다. 신규 독립 Colab CPU VM, GPU 0초, 벽시계 60분 제안입니다.\n",
+        "# 임베딩 토큰·pooling·정규화·접두어 비교\n",
+        "현재 승인 범위는 로컬 준비입니다. 실행에는 독립 Colab CPU VM을 쓰고 GPU 0초, 전체 60분을 제안합니다.\n",
         "HF 13개 고유 입력 forward + native 24회 고정, 각 한 번. 합성 질의 1개/문서 2개만 씁니다.\n",
-        "게이트 전 실행 0. E01·vl2b·기존 Drive 파일을 열지 않습니다. API·설치·다운로드·Drive 마운트 셀이 없습니다.\n",
-        "게이트는 plan/code/ASSETS 해시·유효기간·E01 분리·새 CPU VM을 확인해야 합니다.\n",
+        "별도 승인 전 실행은 0회입니다. E01, Qwen3-VL-2B 진단, 기존 Drive 파일을 열지 않습니다. API·설치·다운로드·Drive 마운트 셀이 없습니다.\n",
+        "실행 전에 계획, 코드, ASSETS의 지문과 승인 유효기간을 확인합니다. E01과 분리된 새 CPU VM을 사용합니다.\n",
         ("VM 반입물: 승인된 HF snapshot+RECEIPT, 기존 Q4, 승인표+라이선스, 기존 합성 HF reference, "
         "cf659f24 자체 빌드 llama-embedding. ASSETS.json 5열은 runner의 required 목록을 따릅니다. "
-        "반입·환경 준비 자체도 후속 게이트에 포함해야 하며 이 노트북은 대신 수행하지 않습니다.\n"),
+        "자료 반입과 환경 준비도 별도 승인을 받아 직접 해야 합니다.\n"),
         ("Python 3.11, torch 2.6.0, transformers 4.57.1 등 기존 requirements-colab 고정 환경 필요. "
         "준비되지 않았으면 설치하지 않고 중단합니다.\n"),
         ("토큰 ID가 다르면 즉시 중단. mean/cls/raw는 원인 대조용이며 채택 설정 변경이 아닙니다. "
-        "Q4/백엔드 잔차는 F16 bridge 후속 게이트 전까지 미분리로 남깁니다.\n")]}]
+        "Q4와 실행 백엔드의 영향은 별도 F16 비교를 하기 전까지 구분하지 않습니다.\n")]}]
     for source in (first, PREPARE, EXECUTE):
         ast.parse(source)
         cells.append({"cell_type": "code", "metadata": {}, "execution_count": None,
@@ -110,7 +110,7 @@ def create(repo: Path) -> tuple[dict, bytes]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="API 호출 없는 게이트 대기 노트북 로컬 생성")
+    parser = argparse.ArgumentParser(description="합성 임베딩 비교 노트북을 API 호출 없이 로컬에 생성")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     notebook, plan_bytes = create(Path(__file__).resolve().parent.parent)

@@ -31,13 +31,15 @@ class SessionFramePoller<FrameType>(
     }
 }
 
+@JvmOverloads
 fun sessionStopReason(
     stopRequested: Boolean, resources: JSONObject, elapsedS: Double, durationS: Double,
+    thermalStopStatus: Int = PowerManager.THERMAL_STATUS_SEVERE,
 ): String? {
     if (stopRequested) return "user_stop"
     val temperature = resources.optDouble("battery_temp_c", Double.NaN)
     if ((!temperature.isNaN() && temperature >= 45.0) ||
-        resources.optInt("thermal_status", 0) >= PowerManager.THERMAL_STATUS_SEVERE) {
+        resources.optInt("thermal_status", 0) >= thermalStopStatus) {
         return "safety_stop"
     }
     if (resources.has("battery_pct") && !resources.isNull("battery_pct") &&

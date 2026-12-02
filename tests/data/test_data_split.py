@@ -1,5 +1,5 @@
-"""누수 차단 분할 시험 — 묶음 · 보류 · 사일로(IID/Non-IID) · 희소 분기(A3) · 하한 투영(A4) ·
-동결 holdout(A1). 숨은 세션은 합성 정답이며 실데이터에는 없다."""
+"""묶음, 보류, IID와 Non-IID 사일로, 희소 분기와 하한 투영을 확인한다.
+holdout 동결. 숨은 세션은 합성 정답이며 실데이터에는 없다."""
 
 import random
 from collections import Counter, defaultdict
@@ -32,7 +32,7 @@ def _holdout(res, scheme="iid"):
     return {k for k, (b, _) in _cells(res, scheme).items() if b == "holdout"}
 
 
-# --------------------------------------------------------------------------- A4 투영
+# 분할 하한 투영
 
 
 def test_project_floor_example_from_review():
@@ -59,7 +59,7 @@ def test_project_floor_infeasible():
         project_floor(np.array([0.5, 0.3, 0.2]), 0.4)
 
 
-# --------------------------------------------------------------------------- 묶음
+# 묶음
 
 
 def test_r2_groups_reconstruct_hidden_sessions(rows_factory):
@@ -112,7 +112,7 @@ def test_quarantined_image_still_links_groups(rows_factory):
     assert q.image_key not in _cells(res, "iid")
 
 
-# --------------------------------------------------------------------------- 보류 · 사일로
+# 보류 · 사일로
 
 
 def test_holdout_ratio_and_class_band(rows_factory):
@@ -201,7 +201,7 @@ def test_seed_changes_assignment(rows_factory):
     assert a.groups == b.groups and a.assignments != b.assignments
 
 
-# --------------------------------------------------------------------------- 게이트 상태(A3)
+# 분할 승인 검사
 
 
 def _sparse_rows(factory, n):
@@ -242,11 +242,11 @@ def test_two_group_class_needs_approval(rows_factory):
 ])
 def test_sparse_branch_after_approval(rows_factory, n, expect_cells):
     rows, sessions = _sparse_rows(rows_factory, n)
-    cfg = replace(load_split_config(), approvals={"sparse_class:205": "docs/local/test#q"})
+    cfg = replace(load_split_config(), approvals={"sparse_class:205": "synthetic-sparse-class-approval"})
     res = build_split(rows, cfg)
     assert res.status == "OK"
     assert res.codes == [{"code": "sparse_class:205", "kind": "approval",
-                          "approved_by": "docs/local/test#q"}]
+                          "approved_by": "synthetic-sparse-class-approval"}]
     for scheme in ("iid", "noniid"):
         cells = _cells(res, scheme)
         groups_in = defaultdict(set)
@@ -290,7 +290,7 @@ def test_parse_failure_rate_needs_approval(rows_factory):
     assert {c["code"] for c in res.codes} == {"parse_failure_rate"}
 
 
-# --------------------------------------------------------------------------- 동결 holdout(A1)
+# holdout 동결
 
 
 def _provisional(rows_factory):

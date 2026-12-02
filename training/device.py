@@ -1,4 +1,4 @@
-"""장치 선택 · 동기화 · peak memory 기록(구현 규약 계산량 기록)."""
+"""학습 장치 선택, 동기화, 최대 메모리 기록."""
 
 from __future__ import annotations
 

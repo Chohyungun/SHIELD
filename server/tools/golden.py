@@ -1,10 +1,10 @@
-"""골든 이벤트(X1) — 학습 모듈의 golden_detections_v0.json(모델 출력 → 경계 어댑터 결과) 을 검출 목록으로 담은
-고정 이벤트를 만든다. 데이터 · 학습 · 모바일 · 서버 가 같은 fixture 로 (model_id, model_version, artifact_sha256,
-class_map_version) 과 검출(원본 픽셀 xywh) 보존을 시험한다.
+"""학습 모듈의 golden_detections_v0.json으로 골든 이벤트를 만든다. 같은 fixture를 써서
+model_id, model_version, artifact_sha256, class_map_version과 원본 픽셀 xywh 검출이
+데이터, 학습, 모바일, 서버에서 보존되는지 확인한다.
 
     python -m server.tools.golden            # 대역 입력(stand-in) 으로 golden_event_v0.json 을 다시 만든다
 
-입력 꼴 두 가지를 읽는다(1026a):
+입력 형식은 두 가지다.
 - 학습 모듈의 실제 형식(configs/train/golden_detections_v0.json): {model_io_version, synthetic, …, cases[]},
   case = {name, image_wh, input_wh, identifiers, class_map_version, precision, postprocess,
   expected_record{…, detections[{det_index, aihub_id, score, bbox_xywh}]}}. 이벤트에는 expected_record 를
@@ -30,14 +30,14 @@ VECTORS = Path(__file__).resolve().parent.parent / "schemas" / "vectors"
 STAND_IN_PATH = VECTORS / "golden_detections_v0.stand_in.json"
 GOLDEN_EVENT_PATH = VECTORS / "golden_event_v0.json"
 GOLDEN_META_PATH = VECTORS / "golden_event_v0.meta.json"
-# 정본 위치는 학습 모듈이 configs/train/model_io_v0.yaml 의 golden 키로 공표한다(지금 configs/train/).
+# configs/train/model_io_v0.yaml의 golden 키에 원본 경로가 있다.
 B_GOLDEN_CANDIDATES = (
     REPO_ROOT / "configs" / "train" / "golden_detections_v0.json",
     REPO_ROOT / "training" / "golden" / "golden_detections_v0.json",
 )
 GOLDEN_EVENT_ID = "6f1d2c3b-0000-4000-8000-000000000001"
 REQUIRED = ("model", "image", "postprocess", "detections")
-# 검출 대조 허용오차 — C1 규칙(export/configs/tolerances_v0.yaml phone 표, provisional):
+# 잠정 검출 허용오차는 export/configs/tolerances_v0.yaml의 phone 항목을 따른다.
 # fp32 는 정규화 반올림 단위까지 같아야 하고(좌표 0.0005 px · 점수 5e-7), fp16 은 cpu_fp16 의
 # max|Δ|/max|ref| ≤ 1e-3, int8 은 주 산출물(float I/O) 기준 int8_float_io ≤ 2e-2.
 # 정수 I/O 의 양자화 step 규칙은 원출력 대조용이라 레코드 대조에 쓰지 않는다.

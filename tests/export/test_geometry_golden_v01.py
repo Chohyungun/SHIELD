@@ -117,7 +117,7 @@ def test_read_label_frame_matches_orientation_map(golden, tmp_path, o):
 
 @pytest.mark.parametrize("o", [None, 0, 9])
 def test_out_of_range_orientation_is_identity(tmp_path, o):
-    # B 문서 §2 현재 동작(1~8 밖 = 항등)을 C 쪽에서 고정한다. 골든에는 이 값이 없다.
+    # configs/train/model_io_v01.md의 EXIF 규칙대로 1~8 밖의 방향값은 저장 방향을 유지한다. 이 값은 골든에 없다.
     assert realdata.exif_applied_size(o, 5, 3) == (5, 3)
     assert realdata.exif_map(o, 5, 3, 1, 0) == (1, 0)
     rgb, raw = realdata.read_label_frame(_marker_png(tmp_path / "x.png", 5, 3, 1, 0, o))

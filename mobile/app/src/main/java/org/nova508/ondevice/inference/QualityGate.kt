@@ -1,8 +1,8 @@
 package org.nova508.ondevice.inference
 
 /**
- * 블러 · 노출 판독 보류(스펙 2판 §3-3). 임계값은 제안값(provisional) — 지상 수동 촬영 표본으로 정하고
- * 판본을 남긴다. 판정 사유 이름은 서버 스키마 v0 hold.reasons 와 맞춘다(overexposed 는 서버 에 추가 제안).
+ * 흐림과 노출로 판독 보류를 결정한다. 임계값은 잠정값이다. 지상 수동 촬영 표본으로 정하고 판본을 기록한다.
+ * 사유 이름은 서버 스키마의 hold.reasons에 맞춘다.
  */
 data class QualityThresholds(
     val version: String = "qg-v0-provisional",

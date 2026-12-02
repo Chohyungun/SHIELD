@@ -1,4 +1,4 @@
-"""Local · Pooled 실행(구현 규약 §3-5): Flower 없이 같은 엔진 · 같은 평가 함수.
+"""Local과 Pooled 학습은 같은 엔진과 평가 함수를 쓴다.
 
 한 라운드 = E epoch(FedAvg 1 라운드와 같은 노출). 라운드마다 val 평가 → best 갱신 → 체크포인트 · 지표 게시.
 `--stop-after-round k` 는 k 라운드를 마치고 멈춘다(Colab 첫 실행 dry-run). 같은 run_id 로 다시 부르면 재개.
@@ -80,7 +80,7 @@ def val_marks(val: dict) -> dict:
 def default_evaluator(
     cfg: TrainConfig, root: Path, val_sets: dict, device: torch.device
 ) -> EvaluateRound:
-    """사일로 val 각각 → mAP50:95 비가중 평균(§3-4)."""
+    """사일로별 val의 mAP50:95를 같은 가중치로 평균한다."""
 
     def evaluate_round(model, r):
         per = {}

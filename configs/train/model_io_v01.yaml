@@ -1,12 +1,12 @@
 # nova508.model_io/v0.1 — 모델 입출력 · 전처리 · 후처리 계약(기계 판독본)
 name: nova508.model_io
 version: v0.1
-status: draft  # C · E 확인, 승인 전
+status: draft  # 앱과 서버 호환성 확인 및 승인 전
 
 frame:
-  definition: exif_applied  # EXIF Orientation 을 적용한 프레임 = 라벨 프레임(D19). 상자는 다시 회전하지 않는다
+  definition: exif_applied  # EXIF 방향을 적용한 프레임이 라벨 기준이다. 상자를 다시 회전하지 않는다
   swap_orientations: [5, 6, 7, 8]  # 이 값이면 적용 프레임 (w, h) = (h_s, w_s)
-  out_of_range_orientation: identity  # 1~8 밖 값은 회전 없이 그대로(현재 동작 기술, 거부 규칙 아님 — Q3)
+  out_of_range_orientation: identity  # EXIF 방향값이 1~8 밖이면 원본 방향을 사용한다
 
 letterbox:
   size_rule: binary64  # 정본(검증 규칙)
@@ -25,14 +25,14 @@ transform:
 input:
   color: RGB
   decode_dtype: uint8
-  layout: {pytorch: NCHW, onnx: NCHW, tflite: NHWC}  # tflite 는 선언값 — B 코드는 만들지 않는다
+  layout: {pytorch: NCHW, onnx: NCHW, tflite: NHWC}  # tflite 는 선언값 — 학습 코드는 만들지 않는다
   normalize: {dtype: float32, scale: "1/255", mean: null, std: null}
 
 raw_output:
   shape: [1, "4+nc", "A"]
   anchors: "A = (H/8)(W/8) + (H/16)(W/16) + (H/32)(W/32)"
   rows: "0-3 = cx, cy, w, h; 4.. = 시그모이드 클래스 점수(objectness 없음)"
-  box_units: [input_px, normalized_input]  # 변환물마다 C 가 선언. normalized_input 이면 x · w 에 W, y · h 에 H 를 한 번만 곱한다
+  box_units: [input_px, normalized_input]  # 변환 파일마다 sidecar에서 선언. normalized_input 이면 x · w 에 W, y · h 에 H 를 한 번만 곱한다
   end2end: reject_as_raw  # 끝단 NMS 포함 모델을 raw 로 읽지 않는다
 
 postprocess:
@@ -52,12 +52,12 @@ profiles:
     class_map: e01-scratch-nc1-v1
     postprocess:
       eval: {conf: 0.001, iou: 0.7, max_det: 300}
-      deploy: {conf: 0.25, iou: 0.7, max_det: 300}  # max_det 300 은 이 profile 에만(R4)
+      deploy: {conf: 0.25, iou: 0.7, max_det: 300}  # E01 배포만 검출 상한 300을 사용한다
   base:
     configs: [configs/train/base.yaml]
     postprocess:
       eval: {conf: 0.001, iou: 0.7, max_det: 300}
-      deploy: {conf: 0.25, iou: 0.7, max_det: 100}  # v0 · 합성 smoke 그대로(R4)
+      deploy: {conf: 0.25, iou: 0.7, max_det: 100}  # v0와 합성 시험의 배포 상한 100을 유지한다
 
 class_map:
   name: e01-scratch-nc1-v1
@@ -67,12 +67,12 @@ class_map:
   training_provenance_format: "<서브셋 classes.yaml class_map_version>+select[302]"  # 학습 출처 문자열, 배포 맵 이름 아님
 
 record:
-  model_io_version_string: nova508.model_io/v0  # B 레코드 문자열은 그대로(Q5). 기하는 이 판본 frame · letterbox · transform 과 같다
+  model_io_version_string: nova508.model_io/v0  # 학습 레코드 문자열 유지. 기하는 이 판본 frame · letterbox · transform 과 같다
   field_map: {det_index: class_index, aihub_id: category_id}  # det_index 는 사건 detection_index 가 아니다
   bbox_decimals: 3
   score_decimals: 6
   rounding: "binary64 값의 소수 3자리 동점 짝수(B). 서버는 HALF_UP — 골든 값은 경계에서 2·coords_abs_px 보다 멀다"
-  order: [score desc, det_index asc, x asc, y asc]  # B 레코드 순서. 사건 배열은 C 후처리 순서(M05)
+  order: [score desc, det_index asc, x asc, y asc]  # 학습 레코드 순서. 사건 배열은 앱 후처리 순서
 
 golden_geometry:
   path: configs/train/geometry_golden_v01.json

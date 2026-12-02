@@ -1,4 +1,4 @@
-"""모델 등록 · 현재 배포 모델 지정(장면 ⑤ 의 서버 쪽 바탕)."""
+"""모델 등록과 배포, 교체 전후 이벤트 표시 시험."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_current_none_then_set(client):
 
 
 def test_model_status_after_switch(client):
-    """장면 ⑤: 모델 교체 전 이벤트는 stale, 뒤 이벤트는 current."""
+    """모델 교체 전 이벤트는 stale, 교체 후 이벤트는 current다."""
     _register(client, SYNTH_MODEL)
     _register(client, NEW_MODEL)
     _deploy(client, SYNTH_MODEL)

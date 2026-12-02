@@ -1,5 +1,5 @@
-"""최종 평가 실행 준비(검증 규칙 · 게이트 검증 규칙): reopen 1회 · 원장 해시 사슬 · open 표지 ·
-preflight(test 전 동결) · test 동결 대조 · holdout 이어 하기 · 지표 출력 0. 합성 실행만(실데이터 열람 0)."""
+"""합성 데이터로 최종 평가의 동결, 해시 사슬, 중단 복구, holdout 재개를 확인한다.
+결과 표 앞에서는 시험 지표를 출력하지 않는지도 확인한다."""
 
 import dataclasses
 import json
@@ -40,7 +40,7 @@ def _boom(monkeypatch):
 
 
 def _fz(work):
-    """검증 규칙: 작업 폴더의 유일한 동결(합성 격자 2 실행). preflight 와 같은 경로."""
+    """preflight와 같이 두 합성 실행을 작업 폴더의 단일 목록에 동결한다."""
     p = work / "frozen.json"
     if not p.exists():
         fe.freeze_runs(work, ["loc-s1", "pooled"], p, expect_n=2)
@@ -59,7 +59,7 @@ def _interrupt(work, data, monkeypatch, rid="pooled", **kw):
             _test(work, data, rid, **kw)
 
 
-# ---- 정상 1회 · 중단 뒤 reopen 1회 · 두 번째 거부 · 게시 뒤 거부 ---------------------------------------
+# 정상 1회 · 중단 뒤 reopen 1회 · 두 번째 거부 · 게시 뒤 거부
 
 
 def test_normal_once_then_everything_refused(env):
@@ -137,7 +137,7 @@ def test_partial_publish_refuses_reopen_and_rerun(env, monkeypatch):
     assert [r["event"] for r in _rows(work)] == ["freeze", "open"]
 
 
-# ---- 원장 변조 · 표지 대조 -----------------------------------------------------------------------
+# 원장 변조 · 표지 대조
 
 
 def _two_runs_done(work, data):
@@ -168,7 +168,7 @@ def test_ledger_tampering_is_detected(env, how):
 
 
 def test_lost_tail_lines_are_detected(env, monkeypatch):
-    """Drive 동기화로 원장 끝 줄이 사라진 경우(게이트 a): open 줄 유실은 표지 수, done 줄 유실은 결과 파일로 잡는다."""
+    """Drive 동기화가 원장 끝 줄을 잃으면 open 유실은 표지 수로, done 유실은 결과 파일로 찾는다."""
     work, data = env
     _interrupt(work, data, monkeypatch)
     lines = _log_lines(work)
@@ -211,7 +211,7 @@ def test_markers_do_not_count_as_published(env, monkeypatch):
     assert names == ["ledger_test_open_1.json"] and not any(n.startswith("final_") for n in names)
 
 
-# ---- reopen 의 체크포인트 · 동결 대조(게이트 b) ------------------------------------------------------
+# reopen 시 체크포인트와 동결 대조
 
 
 def test_reopen_requires_frozen_and_checks_identity(env, monkeypatch):
@@ -264,7 +264,7 @@ def test_reopen_checks_checkpoint_and_frozen(env, monkeypatch):
     assert [r["event"] for r in _rows(work)][-1] == "reopen"
 
 
-# ---- preflight · test 동결 ---------------------------------------------------------------------
+# preflight · test 동결
 
 
 def test_preflight_refuses_incomplete_without_writing(env, capsys):
@@ -344,7 +344,7 @@ def test_test_after_freeze_records_frozen_sha(env, monkeypatch):
         _test(work, data, "loc-s1", frozen=fz)
 
 
-# ---- holdout 이어 하기 ---------------------------------------------------------------------------
+# holdout 이어 하기
 
 
 def test_holdout_resume_rules(env, monkeypatch):
@@ -367,7 +367,7 @@ def test_holdout_resume_rules(env, monkeypatch):
     assert all(o["skipped"] == "done" for o in again)
 
 
-# ---- 지표 출력 0(게이트 d) · 요약의 reopen 표기 ---------------------------------------------------------
+# 지표 출력 제한과 요약의 reopen 표기
 
 
 def test_cli_prints_no_metrics(env, capsys, monkeypatch):
@@ -422,7 +422,7 @@ def test_summary_carries_reopen_count_and_reason(env, monkeypatch):
     assert len(s["ledger_lines_sha256"]) == 64
 
 
-# ---- 노트북 2개 · Colab 진입점(smoke · stage) -----------------------------------------------------
+# 노트북 2개 · Colab 진입점(smoke · stage)
 
 ROOT = Path(__file__).resolve().parents[2]
 NB = {s: ROOT / f"training/colab/final_{s}.ipynb" for s in ("test", "holdout")}
@@ -467,7 +467,7 @@ def test_final_notebooks_clean_and_guarded(split):
         ast.parse("\n".join(x for x in _src(c).splitlines() if not x.lstrip().startswith("!")))
     used = set(re.findall(r'"(--[a-z0-9-]+)"', text))
     assert used and used <= _cli_flags(), used - _cli_flags()
-    # 게이트 d: 결과 표 셀 앞의 어떤 셀도 지표 이름을 쓰지 않는다
+    # 결과 표 앞에 있는 셀은 지표 이름을 쓰지 않는다.
     table = next(i for i, c in enumerate(code) if "결과 표" in _src(c))
     before = "".join(_src(c) for c in code[:table]).lower()
     assert not any(w in before for w in ("map50", "recall", "precision", "scores", 'contract"]'))
@@ -489,7 +489,7 @@ def test_test_notebook_never_touches_holdout_and_holdout_needs_frozen():
     assert "assert FROZEN_SHA256" in _src(setup) and "fsha == FROZEN_SHA256" in _src(setup)
     intro = "".join(nb["cells"][0]["source"])
     assert "승인 기록" in intro and "사용자 승인 뒤에만" in intro
-    for split in ("test", "holdout"):  # 검증 규칙: 단일 작성자 전제 · smoke 범위 표기
+    for split in ("test", "holdout"):  # 노트북은 단일 작성자 조건과 smoke 범위를 밝혀야 한다.
         first = "".join(json.loads(NB[split].read_text(encoding="utf-8"))["cells"][0]["source"])
         assert "단일 작성자" in first and "보장하는지는 확인하지 않는다" in first
         assert "작업 폴더당 하나" in first
@@ -508,7 +508,7 @@ def test_ledger_smoke_and_cli(tmp_path, capsys):
     assert res["mount"]["ok"] and res["ledger"]["ok"]
 
 
-# ---- 검증 규칙: 독립 검토 재현(M1 · M2) · 동결 1개 · 프로세스 경합(m1) ------------------------------------------
+# 동결 파일 하나와 프로세스 경합
 
 
 def test_d_missing_frozen_is_refused(env):

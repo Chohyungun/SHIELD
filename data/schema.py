@@ -1,7 +1,7 @@
 """AI Hub 71447 라벨 JSON(MS COCO 준용) 파서.
 
 문서 꼴을 가정하지 않는다: 이미지당 JSON(images 1개)과 클래스당 COCO(images 여러 개)를 같은
-경로로 읽는다. 파서는 문서 하나 안에서 판정할 수 있는 구조 문제(A01 · A04 일부)만 기록하고,
+경로로 읽는다. 파서는 디코딩 실패나 문서 안의 참조 오류처럼 한 문서에서 판정할 수 있는 것만 기록하고,
 클래스 맵 · 좌표 · 속성 같은 의미 검사는 data.audit 가 한다. 문제는 예외가 아니라 ParseIssue 로
 남긴다 — 문서 하나 때문에 전체 감사가 멈추지 않게.
 """
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
-# 확장자는 대소문자를 가리지 않는다(실데이터 42 % 가 .JPG — 1024e 감사).
+# 확장자는 대소문자를 가리지 않는다. 감사 자료의 42%가 .JPG였다.
 FNAME_RE = re.compile(r"^(\d{3})_(\d+)_([0-9a-f-]{36})\.(?i:jpg)$")
 
 REQUIRED_TOP = ("annotations", "categories", "images")

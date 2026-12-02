@@ -9,7 +9,7 @@ import java.math.BigInteger
  * 거치지 않으므로 지수가 커도 넘치지 않는다. 값 = sign × unscaled × 10^exponent.
  *
  * Python `Decimal` 은 지수가 약 2×10^18 를 넘으면 만들지 못한다(InvalidOperation). 그 근처는 정본 대조 자료가
- * 고정하지 않으므로 지수 자릿수가 [MAX_EXPONENT_DIGITS] 를 넘으면 C 진단으로 거부한다(검증 규칙 수정 3, 보류).
+ * 고정하지 않으므로 지수 자릿수가 [MAX_EXPONENT_DIGITS] 를 넘으면 앱 진단으로 거부한다(검증 규칙 수정 3, 보류).
  */
 class DecimalLexeme private constructor(val negative: Boolean, val unscaled: BigInteger, val exponent: BigInteger) :
     Comparable<DecimalLexeme> {

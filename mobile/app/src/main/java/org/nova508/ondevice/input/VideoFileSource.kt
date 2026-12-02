@@ -15,12 +15,11 @@ import java.time.Instant
 
 /**
  * 영상 파일 재생(MediaExtractor + MediaCodec 동기 모드). 수신 = readSampleData 전→후(압축 샘플 1개),
- * decode = 그 pts 의 출력 버퍼 확보 + YUV→RGB + 회전 적용 끝까지(스펙 §3-4).
+ * decode = 그 pts 의 출력 버퍼 확보 + YUV→RGB + 회전을 적용할 때까지 걸린 시간이다.
  *
- * 프레임 = 컨테이너 회전 메타데이터(`MediaFormat.KEY_ROTATION`, 시계 방향 도)를 한 번 적용한 프레임(사람이 보는
- * 방향, D19 와 같은 쪽 — C 규칙, 검증 규칙). 허용값 0 · 90 · 180 · 270, 그 밖은 생성자가 거부한다
- * (세션 거부). 대응은 [Orientation.fromRotationDegrees](JVM 시험) → [Orientation.matrixValues], filter=false.
- * ByteBuffer/Image 출력(Surface 없음)의 디코더가 이미 회전한 화소를 내는지는 실기 미확인이다(Q14).
+ * 프레임은 `MediaFormat.KEY_ROTATION`의 시계 방향 회전을 한 번 적용한 좌표계를 쓴다. 생성자는 0, 90, 180, 270도만 받는다.
+ * 회전 행렬은 [Orientation.fromRotationDegrees]와 [Orientation.matrixValues]로 만들고 filter=false로 적용한다.
+ * Surface 없이 ByteBuffer/Image로 출력하는 디코더가 화소를 이미 회전하는지는 실기에서 확인하지 않았다.
  */
 class VideoFileSource(
     private val file: File,

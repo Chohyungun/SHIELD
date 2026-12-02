@@ -134,7 +134,7 @@ class KnowledgeAdapter:
     ) -> dict:
         rows = json.loads(self.entries_json)
         byid = {r["payload"]["entry_id"]: r for r in rows}
-        # D가 검증한 Selection bucket/전이 조건 사유를 그대로 소비한다.
+        # 지식 로더가 검증한 Selection bucket/전이 조건 사유를 그대로 소비한다.
         # depth_observation은 사건 관찰이며 D 적용 조건으로 변환하지 않는다.
         context = {k: v for k, v in context.items() if k in SCOPE_KEYS}
         states, issues = {}, {}

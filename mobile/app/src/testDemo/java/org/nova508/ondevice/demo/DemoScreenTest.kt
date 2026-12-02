@@ -1,13 +1,40 @@
 package org.nova508.ondevice.demo
 
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.nova508.ondevice.demo.delivery.DemoEventChoice
 import org.nova508.ondevice.inference.Detection
+import org.nova508.ondevice.input.FrameSource
 import org.nova508.ondevice.model.ClassMaps
+import org.nova508.ondevice.session.sessionStopReason
 
-/** 단계 F: 화면에 보이는 값의 계산(상태 줄 해석 · 표기 · 좌표 맞춤). 그리기 자체는 시험하지 않는다. */
+/** 상태 줄 해석, 표시 형식, 화면에 맞춘 좌표 계산을 시험한다. */
 class DemoScreenTest {
+    @Test fun demoWarnsAtThreeAndStopsAtFourWhileMainStillStopsAtThree() {
+        val severe = JSONObject().put("thermal_status", 3).put("battery_temp_c", 37.8)
+        val critical = JSONObject().put("thermal_status", 4).put("battery_temp_c", 37.8)
+        assertNull(sessionStopReason(false, severe, 1.0, 0.0, DemoThermal.STOP_STATUS))
+        assertEquals("safety_stop", sessionStopReason(false, critical, 1.0, 0.0, DemoThermal.STOP_STATUS))
+        assertEquals("safety_stop", sessionStopReason(false, severe, 1.0, 0.0))
+        assertNull(DemoThermal.warning(JSONObject().put("thermal_status", 2)))
+        assertEquals("폰 발열 높음 — 잠시 쉬었다 찍기", DemoThermal.warning(severe))
+        assertEquals("보호 정지: 폰 발열(단계 4)", DemoThermal.stopDetail(critical))
+    }
+
+    @Test fun hotStartIsBlockedAtFourOrFortyFiveDegrees() {
+        assertFalse(DemoThermal.blocksStart(JSONObject().put("thermal_status", 3).put("battery_temp_c", 44.9)))
+        assertTrue(DemoThermal.blocksStart(JSONObject().put("thermal_status", 4).put("battery_temp_c", 37.8)))
+        val hotBattery = JSONObject().put("thermal_status", 0).put("battery_temp_c", 45.0)
+        assertTrue(DemoThermal.blocksStart(hotBattery))
+        assertEquals("보호 정지: 배터리 온도 45.0°C", DemoThermal.stopDetail(hotBattery))
+    }
+
+    @Test fun gpuChipNamesThePhoneAcceleratorInEitherState() {
+        assertEquals("폰 GPU 가속 켜짐", DemoFormat.chip(DemoFormat.PHONE_GPU, true))
+        assertEquals("폰 GPU 가속 꺼짐", DemoFormat.chip(DemoFormat.PHONE_GPU, false))
+    }
+
     @Test fun progressLineYieldsFramesTemperatureAndBattery() {
         val p = DemoStatus.parse("flight flight 처리 3450 · 큐 22 · 온도 32.0 · 배터리 74%") as DemoStatus.Progress
         assertEquals("flight", p.phase)
@@ -51,9 +78,13 @@ class DemoScreenTest {
         assertEquals("–", DemoFormat.battery(null))
         assertEquals("28", DemoFormat.fps(27.9))
         assertEquals("–", DemoFormat.fps(null))
-        assertEquals("87", DemoFormat.score(0.866))
-        assertEquals("100", DemoFormat.score(1.7))
-        assertEquals("0", DemoFormat.score(-0.2))
+        assertEquals("87%", DemoFormat.score(0.866))
+        assertEquals("100%", DemoFormat.score(1.7))
+        assertEquals("0%", DemoFormat.score(-0.2))
+        assertEquals("13.2", DemoFormat.inferenceMs(13.246))
+        assertEquals("–", DemoFormat.inferenceMs(null))
+        assertEquals("지금 화면 3개\n검출된 프레임 12 / 처리 30", DemoFormat.frameSummary(3, 12, 30))
+        assertEquals("지금 화면 –\n검출된 프레임 0 / 처리 0", DemoFormat.frameSummary(null, 0, 0))
     }
 
     @Test fun endReasonsReadAsPlainWords() {
@@ -62,6 +93,50 @@ class DemoScreenTest {
         assertEquals("보호 정지", DemoFormat.endReason("safety_stop"))
         assertEquals("한도 도달", DemoFormat.endReason("budget_stop"))
         assertEquals("other_reason", DemoFormat.endReason("other_reason"))
+    }
+
+    @Test fun displayThresholdUsesInclusiveUnroundedModelScore() {
+        val threshold = DemoDisplayThreshold.SEVENTY
+        assertFalse(threshold.includes(0.69))
+        assertFalse(threshold.includes(0.699))
+        assertTrue(threshold.includes(0.70))
+        assertTrue(threshold.includes(0.70f.toDouble()))
+        assertTrue(DemoDisplayThreshold.FIFTY.includes(0.69))
+        assertFalse(DemoDisplayThreshold.FIFTY.includes(0.49))
+        assertFalse(DemoDisplayThreshold.TWENTY_FIVE.includes(0.249))
+        assertTrue(DemoDisplayThreshold.TWENTY_FIVE.includes(0.25))
+    }
+
+    @Test fun thresholdSelectionRestoresFromStoredValue() {
+        var storedPercent = -1
+        fun settings() = DemoDisplaySettings({ storedPercent }, { storedPercent = it })
+        val buildDefault = System.getProperty("nova508DemoDefaultThreshold", "70").toInt()
+        assertEquals(buildDefault, DemoDisplayThreshold.DEFAULT.percent)
+        assertEquals(buildDefault, settings().threshold.percent)
+        assertEquals(-1, storedPercent)
+        assertEquals((listOf(25, 50, 70) + buildDefault).distinct().sorted(), DemoDisplayThreshold.options.map { it.percent })
+        for (threshold in DemoDisplayThreshold.options) {
+            settings().threshold = threshold
+            assertEquals(threshold.percent, storedPercent)
+            assertEquals(threshold, settings().threshold)
+        }
+    }
+
+    @Test fun sessionInputRecordsThresholdAtStartAndEnd() {
+        var stored = 50
+        val settings = DemoDisplaySettings({ stored }, { stored = it })
+        val source = settings.recordThreshold(object : FrameSource {
+            override val captureSource = "file_replay"
+            override fun next(timeoutMs: Long) = null
+            override fun info() = JSONObject().put("kind", "validation_video")
+            override fun close() {}
+        })
+        val headerInput = source.info()
+        settings.threshold = DemoDisplayThreshold.TWENTY_FIVE
+        val finalInput = source.info()
+        assertEquals(50, headerInput.getInt("display_threshold_percent"))
+        assertEquals(25, finalInput.getInt("display_threshold_percent"))
+        assertEquals("validation_video", finalInput.getString("kind"))
     }
 
     @Test fun fpsNeedsTwoReadingsAndIgnoresStalledOrBackwardCounts() {
@@ -135,12 +210,27 @@ class DemoScreenTest {
         assertFalse(DemoFlight.BADGE.contains("\n"))
     }
 
-    @Test fun scratchMapIsNamedAndOtherMapsAreNot() {
-        assertEquals("긁힘", DemoFormat.label(ClassMaps.E01_SCRATCH_NC1_V1.version))
-        // 합성 대역 맵의 분류에는 결함 이름을 붙이지 않는다.
-        assertEquals("검출", DemoFormat.label(ClassMaps.SYNTH_CMAP_0.version))
-        assertEquals("검출", DemoFormat.label("unknown-map"))
-        assertEquals("검출", DemoFormat.label(null))
+    @Test fun e01KeepsScratchColorAndSingleTotal() {
+        val e01 = DemoDetectionTypes(ClassMaps.E01_SCRATCH_NC1_V1)
+        assertEquals("긁힘", e01.style(0).label)
+        assertEquals(DemoPalette.ACCENT, e01.style(0).color)
+        assertEquals("검출", e01.style(1).label)
+        assertNull(e01.summary(emptyList()))
+        assertEquals("검출", DemoDetectionTypes(ClassMaps.SYNTH_CMAP_0).style(0).label)
+        assertEquals("검출", DemoDetectionTypes().style(0).label)
+    }
+
+    @Test fun e02NamesBothClassesAndCountsTheCurrentFilteredFrame() {
+        val e02 = DemoDetectionTypes(ClassMaps.E02_SCRATCH_FLAKING_NC2_V1)
+        assertEquals("긁힘", e02.style(0).label)
+        assertEquals("도막떨어짐", e02.style(1).label)
+        assertNotEquals(e02.style(0).color, e02.style(1).color)
+        val scratch = Detection(0, 0, 0.70, 1.0, 2.0, 3.0, 4.0)
+        val flaking = scratch.copy(classIndex = 1)
+        val hidden = scratch.copy(classIndex = 1, score = 0.69)
+        val visible = (List(61) { flaking } + scratch + hidden).filter { DemoDisplayThreshold.SEVENTY.includes(it.score) }
+        assertEquals("긁힘 1개 · 도막떨어짐 61개", e02.summary(visible))
+        assertEquals("긁힘 0개 · 도막떨어짐 0개", e02.summary(emptyList()))
     }
 
     @Test fun labelsGoToTheHighestScoresOnly() {
@@ -151,5 +241,16 @@ class DemoScreenTest {
         assertEquals((0 until BoxLabels.MAX).toList(), BoxLabels.pick(List(100) { 0.53 }))
         assertEquals(listOf(7, 0), BoxLabels.pick(List(8) { if (it == 7) 0.9 else 0.4 }, max = 2))
         assertEquals(emptyList<Int>(), BoxLabels.pick(listOf(0.5), max = -1))
+    }
+
+    @Test fun labelsMoveInsideAndAvoidStatusAndEarlierLabels() {
+        val frame = Fit.Box(0f, 0f, 200f, 200f)
+        val box = Fit.Box(20f, 4f, 100f, 125f)
+        val status = Fit.Box(16f, 16f, 110f, 44f)
+        val high = BoxLabels.place(box, frame, 80f, 24f, 2f, listOf(status))!!
+        assertEquals(Fit.Box(20f, 46f, 100f, 70f), high)
+        val next = BoxLabels.place(box, frame, 80f, 24f, 2f, listOf(status, high))!!
+        assertEquals(Fit.Box(20f, 72f, 100f, 96f), next)
+        assertNull(BoxLabels.place(box.copy(bottom = 90f), frame, 80f, 24f, 2f, listOf(status, high)))
     }
 }

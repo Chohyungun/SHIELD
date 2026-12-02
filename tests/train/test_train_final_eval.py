@@ -1,4 +1,4 @@
-"""E01 최종 평가 경로(training/final_eval.py, 검증 규칙 · 평가 계약 v1 §4).
+"""E01 최종 평가의 분할 접근과 결과 게시를 확인한다.
 
 학습 중 차단 · 미완료 거부 · 해시 불일치 거부 · 중복 거부 · 정상 1회 · 접근 기록 · 동결 뒤 holdout.
 """
@@ -65,7 +65,7 @@ def env(base, tmp_path, monkeypatch):
 
 
 def _fz(work):
-    """검증 규칙: test 는 작업 폴더의 유일한 동결 뒤에만 — 합성 격자(2 실행)를 먼저 동결한다."""
+    """합성 실행 두 개를 먼저 하나의 목록에 동결한 뒤 test를 연다."""
     p = work / "frozen.json"
     if not p.exists():
         fe.freeze_runs(work, ["loc-s1", "pooled"], p, expect_n=2)
@@ -81,7 +81,7 @@ def _log(work):
     return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
 
 
-# ---- 학습 · 튜닝 경로 차단 ---------------------------------------------------------------------
+# 학습 · 튜닝 경로 차단
 
 
 def test_training_paths_cannot_open_eval_assets(env):
@@ -130,7 +130,7 @@ def test_holdout_needs_frozen_manifest(env):
     assert _log(work) == []
 
 
-# ---- test: 미완료 · 해시 · 중복 · 정상 1회 · 기록 ----------------------------------------------------
+# test: 미완료 · 해시 · 중복 · 정상 1회 · 기록
 
 
 def test_incomplete_run_is_refused(env):
@@ -195,7 +195,7 @@ def test_access_log_is_append_only(env):
     assert fe.access_log_path(work).read_bytes().startswith(before)
 
 
-# ---- freeze · holdout ---------------------------------------------------------------------------
+# freeze · holdout
 
 
 def test_freeze_requires_complete_grid(env, tmp_path):
@@ -240,7 +240,7 @@ def test_freeze_then_holdout_once(env, tmp_path):
     doc = json.loads(frozen.read_text())
     assert [r["run_id"] for r in doc["runs"]] == ["loc-s1", "pooled"]
     assert doc["runs"][1]["checkpoint"]["sha256"] == fe.verify_run(work, "pooled").checkpoint_sha256
-    with pytest.raises(EvalAssetDenied, match="이미 동결"):  # 작업 폴더당 하나(검증 규칙)
+    with pytest.raises(EvalAssetDenied, match="이미 동결"):  # 작업 폴더마다 동결 파일은 하나다.
         fe.freeze_runs(work, ["pooled", "loc-s1"], frozen, expect_n=2)
 
     outs = fe.final_holdout(work, frozen, data=data, approval=None, device="cpu")
@@ -251,7 +251,7 @@ def test_freeze_then_holdout_once(env, tmp_path):
     assert all(
         r["split"] == "holdout" and r["frozen_manifest_sha256"] == info["sha256"] for r in opens
     )
-    # 검증 규칙: 이어 하기 — done 은 다시 열지 않고 건너뛴다(원장 open 줄 증가 0)
+    # 재개할 때 완료 실행을 건너뛰면 원장에 open이 늘지 않는다.
     again = fe.final_holdout(work, frozen, data=data, approval=None, device="cpu")
     assert all(o.get("skipped") == "done" for o in again)
     assert len([r for r in _log(work) if r["event"] == "open"]) == len(opens)

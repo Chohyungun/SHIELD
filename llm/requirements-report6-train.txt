@@ -1,0 +1,9 @@
+torch==2.10.0
+torchvision==0.25.0
+transformers==5.5.4
+tokenizers==0.22.2
+jinja2==3.1.6
+peft==0.19.1
+accelerate==1.13.0
+safetensors==0.7.0
+huggingface-hub==1.7.2

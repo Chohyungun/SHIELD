@@ -1,4 +1,4 @@
-"""이미 있는 합성 벡터·토큰 기록의 가벼운 대조. 추론/다운로드 없음."""
+"""수집해 둔 합성 벡터와 토큰 기록을 비교한다."""
 
 from __future__ import annotations
 
@@ -54,8 +54,14 @@ def retrieval(matrix: list[list[float]], *, normalize: bool = True) -> dict:
 def rank_agreement(a: list[int], b: list[int]) -> dict:
     if (len(a) != len(b) or not a or set(a) != set(b) or len(set(a)) != len(a)):
         raise GateError("서로 다른 검색 후보 목록")
-    return {f"top{k}": {"overlap_fraction": len(set(a[:k]) & set(b[:k])) / k,
-                        "ordered_match": a[:k] == b[:k]} for k in range(1, len(a) + 1)}
+    agreement = {}
+    for cutoff in range(1, len(a) + 1):
+        left, right = a[:cutoff], b[:cutoff]
+        agreement[f"top{cutoff}"] = {
+            "overlap_fraction": len(set(left).intersection(right)) / cutoff,
+            "ordered_match": left == right,
+        }
+    return agreement
 
 
 def pair(a: list[list[float]], b: list[list[float]]) -> dict:
@@ -66,23 +72,25 @@ def pair(a: list[list[float]], b: list[list[float]]) -> dict:
 
 
 def token_comparison(reference: dict, probe: dict) -> list[dict]:
-    if len(reference["input_ids"]) != len(probe["rows"]):
+    reference_ids = reference["input_ids"]
+    probe_rows = probe["rows"]
+    if len(reference_ids) != len(probe_rows):
         raise GateError("토크나이저 행 수 불일치")
     out = []
-    for ids, row in zip(reference["input_ids"], probe["rows"], strict=True):
+    for ids, row in zip(reference_ids, probe_rows, strict=True):
         variants = row["variants"]
         if (row.get("vocab_only") is not True or len(variants) != 3
                 or [(v["add_special"], v["parse_special"]) for v in variants] !=
                 [(True, True), (False, True), (False, False)]):
             raise GateError("어휘 전용 토큰 실험 조건 불일치")
-        old, aligned, literal = [v["input_ids"] for v in variants]
-        out.append({"hf_tokens": len(ids), "native_tokens": len(old),
-                    "native_tail": old[-2:], "hf_eos_id": reference["eos_id"],
+        legacy_ids, manual_ids, literal_ids = (variant["input_ids"] for variant in variants)
+        out.append({"hf_tokens": len(ids), "native_tokens": len(legacy_ids),
+                    "native_tail": legacy_ids[-2:], "hf_eos_id": reference["eos_id"],
                     "native_eos_id": row["eos_id"], "native_add_bos": row["add_bos"],
                     "native_add_eos": row["add_eos"],
-                    "same_ids_without_auto_special": aligned == ids,
-                    "legacy_equals_hf_plus_native_eos": old == ids + [row["eos_id"]],
-                    "literal_special_token_ids_match": literal == ids})
+                    "same_ids_without_auto_special": manual_ids == ids,
+                    "legacy_equals_hf_plus_native_eos": legacy_ids == ids + [row["eos_id"]],
+                    "literal_special_token_ids_match": literal_ids == ids})
     return out
 
 
@@ -101,7 +109,6 @@ def main() -> None:
     matrices = {"hf": ref["vectors"], "colab_q4": q4["vectors"], "android_q4": android["vectors"]}
     if any(len(m) != 3 or any(len(v) != 1024 for v in m) for m in matrices.values()):
         raise GateError("기존 3행×1024 합성 임베딩만 허용")
-    # Android의 실제 프롬프트 bytes를 HF decode와 대조한다.
     prompt_matches = [(args.android / f"embedding-{i}.prompt.txt").read_bytes() == text.encode()
                       for i, text in enumerate(ref["prompts_with_eos"])]
     result = {"scope": "one_synthetic_query_two_documents_not_retrieval_quality",

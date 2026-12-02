@@ -1,14 +1,15 @@
 package org.nova508.ondevice
 
+import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.json.JSONException
 import org.nova508.ondevice.model.ModelSidecar
 import java.io.File
 
-/** 게이트 X1: sidecar → header → 서버 이벤트 model 블록이 export/manifest.py 와 같다. */
+/** sidecar에서 측정 헤더와 서버 사건의 model 블록을 만들고 export/manifest.py의 결과와 대조한다. */
 class SidecarIdentityTest {
     @Test fun matchesPythonMapping() {
         val cases = Fixtures.load("sidecar_identity_cases.json").getJSONArray("cases")
@@ -43,26 +44,31 @@ class SidecarIdentityTest {
         }
     }
 
-    @Test fun readsSupportedCoordinates() {
-        for (coords in listOf("input_pixels", "normalized")) {
-            val sidecar = Fixtures.load("sidecar_identity_cases.json").getJSONArray("cases")
-                .getJSONObject(0).getJSONObject("sidecar")
-            sidecar.getJSONObject("output").put("coords", coords)
-            assertEquals(coords, ModelSidecar.parse(sidecar.toString()).outputCoords)
+    @Test fun matchesSharedCoordinateCases() {
+        val cases = Fixtures.load("sidecar_coords_cases.json").getJSONArray("cases")
+        val fixture = Fixtures.load("sidecar_identity_cases.json").getJSONArray("cases")
+            .getJSONObject(0).getJSONObject("sidecar")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val id = case.getString("id")
+            val sidecar = JSONObject(fixture.toString())
+            sidecar.put("sidecar_version", case.getInt("sidecar_version"))
+            val output = sidecar.getJSONObject("output")
+            output.remove("coords")
+            output.remove("box_units")
+            val coordinates = case.getJSONObject("output")
+            for (key in coordinates.keys()) {
+                output.put(key, coordinates.getString(key))
+            }
+
+            if (case.isNull("expect")) {
+                val failure = assertThrows(id, Exception::class.java) {
+                    ModelSidecar.parse(sidecar.toString())
+                }
+                assertTrue(id, failure is IllegalArgumentException || failure is JSONException)
+            } else {
+                assertEquals(id, case.getString("expect"), ModelSidecar.parse(sidecar.toString()).outputCoords)
+            }
         }
-    }
-
-    @Test fun rejectsMissingCoordinatesAtParseTime() {
-        val sidecar = Fixtures.load("sidecar_identity_cases.json").getJSONArray("cases")
-            .getJSONObject(0).getJSONObject("sidecar")
-        sidecar.getJSONObject("output").remove("coords")
-        assertThrows(JSONException::class.java) { ModelSidecar.parse(sidecar.toString()) }
-    }
-
-    @Test fun rejectsUnknownCoordinatesAtParseTime() {
-        val sidecar = Fixtures.load("sidecar_identity_cases.json").getJSONArray("cases")
-            .getJSONObject(0).getJSONObject("sidecar")
-        sidecar.getJSONObject("output").put("coords", "pixels")
-        assertThrows(IllegalArgumentException::class.java) { ModelSidecar.parse(sidecar.toString()) }
     }
 }

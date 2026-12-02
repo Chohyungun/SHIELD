@@ -60,7 +60,7 @@ def test_every_code_cell_compiles_and_params_cell_executes(tmp_path):
     code = [c for c in doc["cells"] if c["cell_type"] == "code"]
     assert nb.compile_cells(doc) == len(code) == 4
     namespace = {}
-    exec(compile("".join(code[0]["source"]), "<cell 1>", "exec"), namespace)  # C4 r1 failed here: NameError 'true'
+    exec(compile("".join(code[0]["source"]), "<cell 1>", "exec"), namespace)  # JSON booleans in a Python cell would raise NameError.
     params = namespace["PARAMS"]
     assert params["scope_dry_run"] is True and params["watchdog_seconds"] == 60
     assert namespace["SUPPORT"]["sha256"] == out["support"]["sha256"]

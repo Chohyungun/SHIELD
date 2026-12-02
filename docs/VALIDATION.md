@@ -1,18 +1,20 @@
 # 공개본 검증 기록
 
-검증일: 2026-11-11. 환경: macOS arm64, Python 3.11, JDK 17.
+## 2026년 11월 11일 공개본 검증 기록
+
+환경은 macOS arm64, Python 3.11, JDK 17입니다.
 
 | 확인 항목 | 결과 |
 |---|---|
-| Python 회귀 시험 | 1,388 통과 · 13 건너뜀 · 자원 사용이 큰 시험 8개 제외 |
-| Android 단위시험 | 30 통과 · 실패 0 |
+| Python 회귀 시험 | 1,388건 통과, 13건 건너뜀, 자원 사용이 큰 시험 8개 제외 |
+| Android 단위시험 | 30건 통과, 실패 0건 |
 | Android 앱 빌드 | `assembleDebug` 성공 |
 | 서버 설치 | 새 가상환경에서 `uv sync --locked --extra server --extra dev` 성공 |
 | 합성 시연 | full·roi·metadata 각 6건, 총 18건 처리 |
 | 웹 조회 | 검사 목록과 보고서 18건 모두 HTTP 200 |
 | 설계 문서 | SVG 3개와 시퀀스 다이어그램 렌더 확인 |
 
-Python 시험 명령은 `python -m pytest tests -q --disable-warnings`입니다. 전체 회귀 시험은 학습·변환 의존성이 설치된 개발 환경에서, 서버 설치와 합성 시연은 별도의 새 가상환경에서 확인했습니다.
+Python 시험 명령은 `python -m pytest tests -q --disable-warnings`입니다. 전체 회귀 시험은 학습과 변환에 필요한 패키지를 설치한 개발 환경에서 실행했습니다. 서버 설치와 합성 시연은 별도의 새 가상환경에서 확인했습니다.
 
 건너뛴 시험은 별도 학습 소비자 경로 1개, 공통 계약 fixture 경로 1개, 실데이터 골든 프레임 1개, Android 네이티브 probe 5개, 로컬 선별 설정 5개입니다. 모델을 내려받거나 실제 평가 자료를 읽어 이 시험들을 채우지는 않았습니다. 기본 pytest 설정은 `resource_heavy` 시험을 제외합니다.
 

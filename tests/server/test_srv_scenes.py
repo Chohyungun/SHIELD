@@ -1,7 +1,6 @@
-"""데모 다섯 장면의 서버 쪽 통과 조건(구현 규약, 연구설계 §11 · 1024b 운용 전제).
+"""합성 이벤트를 프로세스 안에서 돌린 서버에 보내 데모 동작을 확인한다.
 
-합성 이벤트 · in-process 서버로만 확인한다. 폰 앱 · 실제 비행 · 실제 통신 단절의 시연이 아니다.
-장면 ④ 의 폰 큐는 모바일 앱에 있어 여기서는 §8 계약대로 움직이는 시험용 대역(QueueSim) 을 쓴다.
+통신이 끊겼다 다시 연결되는 경우는 QueueSim에 요청을 쌓아 재현한다.
 """
 
 from __future__ import annotations
@@ -36,7 +35,7 @@ def test_scene1_normal_surface_recorded_without_alert(client):
     assert rep["status"] == "draft"
     assert "검출 없음" in rep["revision"]["sections"]["observations"]
     assert "결함이 없다는 판정이 아니다" in rep["revision"]["sections"]["observations"]
-    assert _count(client, db.notifications) == 0  # 알림 규칙(D-3) 전에도 · 뒤에도 정상은 0
+    assert _count(client, db.notifications) == 0  # 정상 이벤트에는 알림이 없다.
     assert "검출 없음" in client.get("/").text
 
 
@@ -70,11 +69,9 @@ def test_scene3_blur_hold_then_retake_request(client):
     assert client.get("/", params={"hold": "true"}).text.count('class="event-row"') == 1
 
 
-# ---- 장면 ④: 비행 중 통신 단절(1024b 기본 전제) → 재접속 · 착륙 뒤 동기화 -----------------
-
 @dataclass
 class QueueSim:
-    """§8 계약대로 움직이는 시험용 폰 큐 대역(모바일 구현이 아니다).
+    """폰 전송 큐를 흉내 낸 시험용 객체.
     본문 바이트를 그대로 저장하고 delivery 블록만 바꿔 다시 보낸다."""
     pending: list[dict] = field(default_factory=list)
     dead: list[dict] = field(default_factory=list)
@@ -130,14 +127,14 @@ def test_scene4_comms_outage_then_sync_exactly_once_rows(make_config, tmp_path):
     with TestClient(create_app(cfg), raise_server_exceptions=False) as c:
         svc = c.app.state.services
         q = QueueSim()
-        # (1) 비행 중: 통신 없음 — 폰은 추론 · 저장만 한다(요청 0)
+        # 비행 중 통신이 없으면 폰은 추론과 저장만 한다.
         flight = [make_event(seed=310, index=i, policy="metadata", n_det=i % 3,
                              hold=(i % 7 == 6)).event for i in range(20)]
         for ev in flight[:5]:
             q.enqueue(ev)
         assert _count(c, db.ingest_requests) == 0
 
-        # (2) 셀룰러가 잠깐 붙음: 첫 시도는 서버 오류(주입) → 다시 보내 성공
+        # 셀룰러가 잠깐 연결된다. 첫 서버 오류 뒤 같은 대기 항목을 다시 보낸다.
         real_store = svc.ingest.store
         failed_once: set[str] = set()
 
@@ -154,7 +151,7 @@ def test_scene4_comms_outage_then_sync_exactly_once_rows(make_config, tmp_path):
         assert q.pending == [] and _count(c, db.events) == 5
         svc.ingest.store = real_store
 
-        # (3) 다시 끊김 → 나머지 15건은 착륙 뒤 묶음 동기화. 첫 묶음 응답이 유실돼 한 번 더 보낸다
+        # 재차 끊긴 뒤 남은 15건은 착륙 후 전송한다. 첫 묶음 응답이 유실되어 한 번 더 보낸다.
         for ev in flight[5:]:
             q.enqueue(ev)
         q.flush_batch(c, "post_landing_sync", lose_ack=True)
@@ -167,8 +164,8 @@ def test_scene4_comms_outage_then_sync_exactly_once_rows(make_config, tmp_path):
         assert _count(c, db.reports, db.reports.c.status == "draft") == 20
         assert _count(c, db.report_revisions) == 20
         assert _count(c, db.sync_conflicts) == 0
-        # 알림 행(D-3): 같은 20건을 새 서버에 같은 순서로 한 번씩만 보낸 결과와 같아야 한다
-        # (재시도 · 응답 유실 재전송이 알림 행을 늘리지 않는다 — DB 행 기준, 외부 전달 보장 아님)
+        # 반복 전송으로 알림 DB 행이나 dry-run 로그가 늘지 않는지 센다.
+        # 전달 검증 범위는 DB와 로컬 로그까지다.
         got = _notif_set(c)
         assert got and len({(e, r) for e, r, _ in got}) == len(got)
         lines = [json.loads(x) for x in cfg.notify_log_path.read_text(encoding="utf-8").splitlines()]
@@ -211,8 +208,6 @@ def test_scene4_conflicting_resend_goes_dead_letter(client):
     assert len(q.dead) == 1 and _count(client, db.sync_conflicts) == 1
     assert "동기화 충돌" in client.get("/ops").text
 
-
-# ---- 장면 ⑤: 검증된 FL 모델 갱신 ---------------------------------------------------
 
 NEW_MODEL = {**SYNTH_MODEL, "model_version": "0.1.0-fedavg-r20", "artifact_sha256": "b" * 64}
 

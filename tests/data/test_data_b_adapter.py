@@ -98,7 +98,7 @@ def test_adapter_refuses_unverified_source(subsets, tmp_path):
         adapt_for_b(copy, tmp_path / "b", synthetic=True)
 
 
-# --------------------------------------------------------------------------- 경로 검사
+# 경로 검사
 
 
 def test_real_mode_is_refused_without_approval_before_any_write(subsets, tmp_path):
@@ -149,7 +149,7 @@ def test_synthetic_marker_requires_verified_synthetic_source(subsets, tmp_path):
     assert not (tmp_path / "b").exists()
 
 
-# --------------------------------------------------------------------------- 학습 통합(코드 수정 없이)
+# 학습 통합(코드 수정 없이)
 
 
 def _b_root():

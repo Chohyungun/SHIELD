@@ -19,7 +19,7 @@ import org.nova508.ondevice.inference.Detection
 
 /**
  * 시연 화면의 가운데 영역. 마지막 분석 프레임을 자르지 않고 맞춰 그리고 그 위에 검출 상자, 상태 표,
- * 주장 범위 한 줄, 읽기 값(경과 · fps · 온도 · 배터리)을 얹는다. 글자도 여기서 직접 그리므로 프레임마다
+ * 주장 범위 한 줄과 경과 · fps · 온도 · 배터리 · 추론 시간을 얹는다. 글자도 여기서 직접 그리므로 프레임마다
  * 값이 바뀌어도 화면 구조(접근성 트리)는 조용하다.
  */
 class DemoStageView(context: Context) : View(context) {
@@ -36,6 +36,7 @@ class DemoStageView(context: Context) : View(context) {
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = dp(3f); color = DemoPalette.ACCENT
     }
+    private val boxHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = white }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = white; textSize = sp(13f); typeface = Typeface.DEFAULT_BOLD
@@ -64,24 +65,48 @@ class DemoStageView(context: Context) : View(context) {
     private var fps: Double? = null
     private var tempC: Double? = null
     private var batteryPct: Int? = null
+    private var inferenceMs: Double? = null
     private var readouts = false
     private var titleLayout: StaticLayout? = null
     private var detailLayout: StaticLayout? = null
+    private var thresholdNotice = ""
+    private var thermalNotice: String? = null
 
-    /** 상자 옆 이름(등록된 스크래치 맵만 "긁힘"). */
-    var boxLabel: String = "검출"
+    internal var detectionTypes = DemoDetectionTypes()
 
     val current: Text get() = text
 
     fun setText(value: Text) {
         text = value
-        contentDescription = listOf(value.tag, value.title, value.detail).filter { it.isNotBlank() }.joinToString(". ")
+        updateDescription()
         layoutMessage()
         invalidate()
     }
 
+    fun setThresholdNotice(percent: Int) {
+        thresholdNotice = "$percent% 이상 표시"
+        updateDescription()
+        invalidate()
+    }
+
+    fun setThermalNotice(value: String?) {
+        if (thermalNotice == value) return
+        thermalNotice = value
+        updateDescription()
+        invalidate()
+    }
+
+    private fun updateDescription() {
+        contentDescription = listOfNotNull(text.tag, text.title, text.detail, thresholdNotice, thermalNotice)
+            .filter { it.isNotBlank() }.joinToString(". ")
+    }
+
     fun show(bitmap: Bitmap, detections: List<Detection>) {
         frame = bitmap
+        setDetections(detections)
+    }
+
+    fun setDetections(detections: List<Detection>) {
         dets = detections
         labelled = BoxLabels.pick(detections.map { it.score })
         invalidate()
@@ -101,11 +126,13 @@ class DemoStageView(context: Context) : View(context) {
         invalidate()
     }
 
-    fun readouts(visible: Boolean, fpsValue: Double? = null, temp: Double? = null, battery: Int? = null) {
+    fun readouts(visible: Boolean, fpsValue: Double? = null, temp: Double? = null, battery: Int? = null,
+                 modelMs: Double? = null) {
         readouts = visible
         fps = fpsValue
         tempC = temp
         batteryPct = battery
+        inferenceMs = modelMs
         updateScrim()
         invalidate()
     }
@@ -143,27 +170,43 @@ class DemoStageView(context: Context) : View(context) {
             rect.set(fit.left, fit.top, fit.left + fit.width, fit.top + fit.height)
             canvas.drawBitmap(shown, null, rect, bitmapPaint)
             boxPaint.strokeWidth = dp(if (dets.size > BoxLabels.CROWDED) 1.5f else 3f)
-            for (d in dets) fit.box(d).let { canvas.drawRect(it.left, it.top, it.right, it.bottom, boxPaint) }
-            for (i in labelled) dets.getOrNull(i)?.let { drawLabel(canvas, fit, it) }
+            boxHalo.strokeWidth = boxPaint.strokeWidth + dp(2f)
+            for (d in dets) {
+                val box = fit.box(d)
+                if (detectionTypes.hasBreakdown) canvas.drawRect(box.left, box.top, box.right, box.bottom, boxHalo)
+                boxPaint.color = detectionTypes.style(d.classIndex).color
+                canvas.drawRect(box.left, box.top, box.right, box.bottom, boxPaint)
+            }
+            val occupied = mutableListOf<Fit.Box>()
+            if (text.tag.isNotBlank()) occupied.add(tagBounds())
+            for (i in labelled) drawLabel(canvas, fit, dets[i], occupied)
         } else drawMessage(canvas)
         canvas.drawRect(0f, height - scrimHeight(), width.toFloat(), height.toFloat(), scrimPaint)
         drawTag(canvas)
         drawFooter(canvas, onFrame = shown != null && fit != null)
     }
 
-    private fun drawLabel(canvas: Canvas, fit: Fit, d: Detection) {
+    private fun drawLabel(canvas: Canvas, fit: Fit, d: Detection, occupied: MutableList<Fit.Box>) {
         val box = fit.box(d)
-        val label = "$boxLabel ${DemoFormat.score(d.score)}"
+        val style = detectionTypes.style(d.classIndex)
+        val label = "${style.label} ${DemoFormat.score(d.score)}"
         val padX = dp(7f)
         val h = dp(24f)
         val w = tagPaint.measureText(label) + padX * 2
-        val half = boxPaint.strokeWidth / 2
-        // 표는 상자 왼쪽 위 바깥에 붙인다. 프레임 위쪽을 벗어나면 상자 안쪽으로 내린다.
-        val top = if (box.top - h >= fit.top) box.top - h else box.top
-        val left = (box.left - half).coerceAtMost(fit.left + fit.width - w).coerceAtLeast(fit.left)
-        fillPaint.color = DemoPalette.ACCENT
-        canvas.drawRect(left, top, left + w, top + h, fillPaint)
-        canvas.drawText(label, left + padX, top + h / 2 - (tagPaint.ascent() + tagPaint.descent()) / 2, tagPaint)
+        val frame = Fit.Box(fit.left, fit.top, fit.left + fit.width, fit.top + fit.height)
+        val labelBox = BoxLabels.place(box, frame, w, h, dp(2f), occupied) ?: return
+        occupied.add(labelBox)
+        fillPaint.color = style.color
+        canvas.drawRect(labelBox.left, labelBox.top, labelBox.right, labelBox.bottom, fillPaint)
+        canvas.drawText(label, labelBox.left + padX, labelBox.top + h / 2 - (tagPaint.ascent() + tagPaint.descent()) / 2, tagPaint)
+    }
+
+    private fun tagBounds(): Fit.Box {
+        val dot = if (text.live) dp(13f) else 0f
+        val w = tagPaint.measureText(text.tag) + dp(20f) + dot
+        val left = dp(16f)
+        val top = dp(16f)
+        return Fit.Box(left, top, left + w, top + dp(28f))
     }
 
     private fun drawTag(canvas: Canvas) {
@@ -171,11 +214,11 @@ class DemoStageView(context: Context) : View(context) {
         val padX = dp(10f)
         val h = dp(28f)
         val dot = if (text.live) dp(13f) else 0f
-        val w = tagPaint.measureText(text.tag) + padX * 2 + dot
-        val left = dp(16f)
-        val top = dp(16f)
+        val bounds = tagBounds()
+        val left = bounds.left
+        val top = bounds.top
         fillPaint.color = if (text.live) DemoPalette.ACCENT else 0x33FFFFFF
-        rect.set(left, top, left + w, top + h)
+        rect.set(left, top, bounds.right, bounds.bottom)
         canvas.drawRoundRect(rect, dp(4f), dp(4f), fillPaint)
         if (text.live) {
             fillPaint.color = white
@@ -207,21 +250,29 @@ class DemoStageView(context: Context) : View(context) {
             val numberBase = captionBase - dp(18f)
             val elapsed = frozenMs ?: startMs?.let { SystemClock.elapsedRealtime() - it }
             val values = arrayOf(elapsed?.let(DemoFormat::elapsed) ?: DemoFormat.NONE, DemoFormat.fps(fps),
-                DemoFormat.temp(tempC), DemoFormat.battery(batteryPct))
+                DemoFormat.temp(tempC), DemoFormat.battery(batteryPct), DemoFormat.inferenceMs(inferenceMs))
             val step = (width - left * 2) / values.size
             for (i in values.indices) {
                 val x = left + step * i
+                val room = (step - dp(4f)).coerceAtLeast(1f)
+                numberPaint.textScaleX = (room / numberPaint.measureText(values[i])).coerceAtMost(1f)
                 canvas.drawText(values[i], x, numberBase, numberPaint)
+                numberPaint.textScaleX = 1f
                 canvas.drawText(CAPTIONS[i], x, captionBase, captionPaint)
             }
             noticeBase = numberBase - dp(36f)
         }
-        if (text.notice.isNotBlank()) canvas.drawText(text.notice, left, noticeBase, noticePaint)
-        // 프레임이 보일 때는 가운데 안내 대신 결과 한 줄만 주장 범위 위에 적는다.
-        if (onFrame && text.detail.isNotBlank()) canvas.drawText(text.detail, left, noticeBase - dp(20f), linePaint)
+        canvas.drawText(thresholdNotice, left, noticeBase, noticePaint)
+        if (text.notice.isNotBlank()) canvas.drawText(text.notice, left, noticeBase - dp(17f), noticePaint)
+        var detailBase = noticeBase - dp(37f)
+        thermalNotice?.let {
+            canvas.drawText(it, left, detailBase, linePaint)
+            detailBase -= dp(18f)
+        }
+        if (onFrame && text.detail.isNotBlank()) canvas.drawText(text.detail, left, detailBase, linePaint)
     }
 
     private companion object {
-        val CAPTIONS = arrayOf("경과", "fps", "온도", "배터리")
+        val CAPTIONS = arrayOf("경과", "fps", "온도", "배터리", "추론 ms")
     }
 }

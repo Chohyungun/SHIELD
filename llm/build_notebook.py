@@ -142,7 +142,7 @@ def notebook_inputs(repo: Path, drive_work_relative: str) -> tuple[dict, dict]:
         "runtime_protocol_revision": 4, "native_cuda_required": True,
         "runtime_cache_required": True,
         "runtime_build_policy": build_policy(),
-        "clearance_basis": "사용자 수동 smoke 실행 승인: 검토 책임자 지정 별도 슬롯·E01 자원 우선순위 준수",
+        "clearance_basis": "사용자가 시작을 승인한 짧은 검증이며, E01 학습·변환과 분리한 런타임에서만 실행",
         "source_approvals": {tag: json.loads((approvals / (tag + ".json")).read_text())
                              for tag in hashes},
     }
@@ -175,7 +175,8 @@ def create_notebook(repo: Path, drive_work_relative: str, *, resume=None, notebo
         program = ("PAYLOAD = json.loads(" + repr(json.dumps(payload, sort_keys=True)) + ")\n"
                    + textwrap.dedent(RESUME_BOOTSTRAP).lstrip())
         digest = hashlib.sha256(program.encode()).hexdigest()
-        launcher = ("# 첫 셀: 기존 rev3 탭의 scratch cell에 이 셀 전체를 복사해 실행합니다.\n"
+        launcher = ("# 첫 셀: 실패한 실행의 T4 런타임에 임시 코드 셀을 열고 전체를 붙여넣습니다.\n"
+                    "# 아래 오류의 rev3는 이 런타임에 남아 있는 원래 환경을 가리킵니다.\n"
                     "import base64, hashlib, json, os, platform\nfrom pathlib import Path\n"
                     "RESUME_PARAMS = json.loads(" + repr(json.dumps(params, ensure_ascii=False, sort_keys=True))
                     + ")\n"
@@ -196,35 +197,35 @@ def create_notebook(repo: Path, drive_work_relative: str, *, resume=None, notebo
             "metadata": {"colab": {"provenance": []},
                          "kernelspec": {"name": "python3", "display_name": "Python 3"},
                          "nova508_resume": {"program": program, "program_sha256": digest}},
-            "cells": [cell("markdown", "# 기존 T4 런타임에서 smoke 재개\n\n"
-                           "1. 이 노트북에서는 런타임에 연결하지 말고 아래 **코드 셀 전체를 복사**합니다.\n"
-                           "2. **기존 rev3 탭**에서 **삽입 → 스크래치 코드 셀(Insert → Scratch code cell)**을 열어 붙여넣고 실행합니다.\n"
-                           "3. 새 실행 폴더의 `RESUME_INPUTS.json`, `BUILD_CACHE.json`, `SUMMARY.json` 또는 `FAILED.json`을 확인합니다.\n\n"
-                           "인증·설치·소스 수신·모델 수신·CUDA 재빌드·SFT 반복을 하지 않습니다. "
-                           "원격 고정 해시와 보존된 파일을 검증하고 실패한 vl2b 프로브부터 재개합니다. "
-                           "스크래치 셀은 노트북에 저장하지 않습니다. "
-                           "기존 VM 빌드를 우선 사용하며 빌드가 없으면 검증된 Drive 캐시만 새 VM 폴더에 복원합니다. "
-                           "중복 JSON 키는 실패로 유지합니다. 기존 Drive/VM 파일은 덮어쓰지 않습니다. "
-                           "필요한 기존 상태가 없거나 검증이 실패하면 중단합니다.\n"), cell("code", launcher)],
+            "cells": [cell("markdown", "# 실패한 T4 실행의 합성 생성 검사 재개\n\n"
+                           "실패한 노트북의 T4 런타임이 살아 있고 Drive 마운트와 작업 파일이 남아 있어야 합니다. "
+                           "여기서 런타임에 연결하지 말고 아래 코드 셀 전체를 복사합니다. "
+                           "원래 탭의 삽입 메뉴에서 스크래치 코드 셀을 열어 붙여넣고 실행하세요. 이 임시 셀은 노트북에 저장하지 않습니다.\n\n"
+                           "저장된 파일과 SHA-256을 대조한 뒤 실패한 Qwen3-VL-2B-Instruct의 Q4 생성 검사부터 재개합니다. "
+                           "기존 VM 빌드를 우선 사용하고, 빌드가 없으면 검증된 Drive 캐시를 새 VM 폴더에 복원합니다. "
+                           "필요한 상태가 없거나 검증이 실패하면 중단합니다. 새 인증·설치·소스와 모델 수신·CUDA 재빌드·SFT 반복은 없습니다.\n\n"
+                           "새 실행 폴더에서 `RESUME_INPUTS.json`, `BUILD_CACHE.json`, `SUMMARY.json` 또는 `FAILED.json`을 확인합니다. "
+                           "중복 JSON 키는 실패로 기록하고 기존 Drive와 VM 파일은 덮어쓰지 않습니다.\n"), cell("code", launcher)],
         }
 
     return {
         "nbformat": 4, "nbformat_minor": 5,
         "metadata": {"accelerator": "GPU", "colab": {"provenance": [], "gpuType": "T4"},
                      "kernelspec": {"name": "python3", "display_name": "Python 3"}},
-        "cells": [cell("markdown", "# 경량 언어모델 합성 기술 smoke\n\n"
+        "cells": [cell("markdown", "# 합성 입력으로 언어모델 실행 확인\n\n"
                        "1. 런타임 유형을 **T4 GPU**로 선택합니다.\n"
                        "2. **모두 실행**을 누르고 프로젝트 계정의 Drive 연결을 허용합니다.\n"
                        "3. `nova508_work/llm/`의 새 실행 폴더에서 결과를 확인합니다.\n\n"
-                       "두 후보 각각 합성 2-step LoRA→병합→Q4와 임베딩 기준/양자화를 검사합니다. "
-                       "개정 4: libllama offload INFO 기록을 위해 verbosity 4를 사용합니다. "
+                       "생성 후보 두 개를 합성 입력으로 각각 2-step LoRA 학습하고 병합한 뒤 Q4로 변환해 출력을 검사합니다. "
+                       "임베딩 모델은 기준 벡터와 양자화 벡터를 비교합니다.\n\n"
+                       "libllama가 GPU에 올린 레이어를 INFO 로그에서 확인하도록 verbosity 4를 사용합니다. "
                        "기존 자체 빌드 캐시가 호환되지 않으면 재빌드 없이 중단합니다. "
                        "T4 전용 CUDA 75·FlashAttention 끄기·nproc 병렬 빌드를 유지합니다. "
                        "필수 CLI 3개만 빌드하고 빌드 제한은 2시간, 전체 실행 제한은 "
                        + str(NOTEBOOK_TIMEOUT // 3600) + "시간입니다. "
                        "성공한 자체 빌드를 새 Drive 캐시 폴더에 저장하고 다음 실행에서 "
                        "동일 도구 체인·설정과 파일별 SHA-256을 검증해 재사용합니다. "
-                       "사전 빌드 바이너리는 자동 다운로드하지 않습니다. "
+                       "사전 빌드 바이너리는 자동 다운로드하지 않습니다.\n\n"
                        "모델 다운로드 전에 CUDA build·CUDA0을 확인하고 실제 GPU layer offload를 기록합니다. "
                        "본학습·실데이터·결제·E01 실행은 하지 않습니다. E01과 동시 사용하지 마세요. "
                        "다운로드는 Colab VM 안에서만 하며 원본 가중치를 Drive에 복사하지 않습니다. "

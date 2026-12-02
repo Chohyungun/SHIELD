@@ -345,7 +345,7 @@ def test_normal_pairs_follow_positive_parts():
     assert check(v1, holdout=True) == []
 
 
-# --------------------------------------------------------------------------- 증분 묶음(1103a-2, 구현 규약)
+# 증분 묶음
 
 def _increment_inputs(tmp_path, *, engine_groups=(30, 12, 80, 7, 25, 18, 9, 40, 14, 22)):
     from data.e01_subset import read_selection

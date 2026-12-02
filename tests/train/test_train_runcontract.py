@@ -1,4 +1,4 @@
-"""실행 계약(실행 조건): RNG 저장 · 복원, last 보고, batch · 갱신 수 · 라운드 벽시계, RSS 증가분."""
+"""난수 복원, 마지막 체크포인트 보고, 배치·갱신·시간·메모리 기록을 확인한다."""
 
 import json
 from pathlib import Path
@@ -91,7 +91,7 @@ def test_report_last_and_throughput_records(imported_subset, tmp_path):
     assert res["scorer"]["contract"]["source_sha256"]
 
 
-# ---- 실행 조건: 체크포인트 보존 · Colab 가중치 내려받기 ---------------------------------------
+# 체크포인트 보존과 Colab 가중치 다운로드
 
 
 def _ckpt_rounds(d):

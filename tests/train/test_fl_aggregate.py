@@ -64,5 +64,5 @@ def test_yolo11n_transfer_size_matches_spec():
     model = build_model("yolo11n", 8, LossCfg(), total_epochs=1)
     st = float_state(model)
     ints = [k for k, v in model.state_dict().items() if not v.is_floating_point()]
-    assert nbytes_calc(st) == 10_427_104  # 구현 규약 §3-3 계산 근거(라운드당 클라이언트 1곳 · 한 방향)
+    assert nbytes_calc(st) == 10_427_104  # 클라이언트 한 곳의 라운드당 단방향 전송량이다.
     assert len(ints) == 81 and all(k.endswith("num_batches_tracked") for k in ints)

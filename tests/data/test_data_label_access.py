@@ -1,4 +1,4 @@
-"""1024c 예외 시험 — 이 Mac 에서 승인된 라벨 ZIP 만 읽는다(원천 이미지 ZIP 은 여전히 거부)."""
+"""Mac 라벨 감사가 승인된 라벨 ZIP만 열고 원천 이미지 ZIP을 거부하는지 확인한다."""
 
 import json
 from pathlib import Path
@@ -20,7 +20,7 @@ from data.run_label_audit import main
 
 def _approval(tmp_path, roots, **over):
     raw = {"approved": True, "approved_label_roots": [str(r) for r in roots],
-           "approval_ref": "docs/local/2026-10-24-kickoff/data_access_policy sha256 efbfd2cd"}
+           "approval_ref": "synthetic-label-access-approval"}
     raw.update(over)
     path = tmp_path / "data.yaml"
     path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")

@@ -1,4 +1,7 @@
-"""고정 기대값에 생산 UTF-8 원문을 대조한다. 실행마다 임시 DB와 TestClient만 사용한다."""
+"""Kotlin 앱에서 만든 v0.2 요청의 원문을 고정 기대값과 대조한다.
+
+요청을 검증하고 저장한 결과를 임시 DB와 TestClient에서 확인한다.
+"""
 from __future__ import annotations
 
 import argparse
@@ -170,8 +173,9 @@ def verify_manifest(path: Path, *, allow_stand_in: bool = False) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest', type=Path, required=True)
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--manifest', type=Path, required=True,
+                        help='Kotlin이 만든 요청 파일의 상대 경로와 SHA-256이 담긴 JSON')
+    parser.add_argument('--output', type=Path, required=True, help='검증 결과를 쓸 JSON 파일')
     args = parser.parse_args()
     try:
         result = verify_manifest(args.manifest)

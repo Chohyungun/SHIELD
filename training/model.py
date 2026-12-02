@@ -1,9 +1,9 @@
-"""모델 레지스트리 · 오프라인 생성 · 초기 state · 부동소수 state 입출력(구현 규약).
+"""오프라인 모델 생성과 가중치 입출력.
 
 ultralytics 는 `DetectionModel` 과 `model.loss` 만 쓰고 trainer 는 쓰지 않는다. import 전에 오프라인을
 강제한다 — `ultralytics.utils` 는 import 때 `is_online()` 으로 외부 연결을 시도한다. 이미 온라인 상태로
 import 됐으면 멈추고(fail-closed), AMP 사전검사(`check_amp`, 검사용 가중치를 내려받는다)는 내려받기 없는
-판정으로 바꾼다. 환경변수 하나만으로 차단됐다고 보지 않는다(D14 #9, 실행 조건).
+판정으로 바꾼다. 환경변수 설정에 더해 Ultralytics의 온라인 상태도 검사한다.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from training.hashing import sha256_bytes
 from training.pretrained import APPROVED_PRETRAINED  # 승인 해시와 같을 때만 신뢰 로드
 
 ULTRALYTICS_VERSION = "8.4.184"
-ARCH_YAML = {"yolo11n": "yolo11n.yaml", "yolo26n": "yolo26n.yaml"}
+ARCH_YAML = {arch: f"{arch}.yaml" for arch in ("yolo11n", "yolo11s", "yolo11m", "yolo26n")}
 
 
 class UltralyticsVersionError(RuntimeError):
@@ -183,12 +183,15 @@ def _pretrained_state(data: bytes, arch: str) -> dict[str, torch.Tensor]:
     }
 
 
-def load_state_file(path: Path, expected_sha256: str) -> dict[str, torch.Tensor]:
+def load_state_file(
+    path: Path, expected_sha256: str, *, approved_asset: tuple[str, int] | None = None
+) -> dict[str, torch.Tensor]:
     data = Path(path).read_bytes()
     if sha256_bytes(data) != expected_sha256:
         raise ValueError(f"init 파일 해시 불일치: {Path(path).name}")
-    if expected_sha256 in APPROVED_PRETRAINED:
-        arch, size = APPROVED_PRETRAINED[expected_sha256]
+    pin = APPROVED_PRETRAINED.get(expected_sha256, approved_asset)
+    if pin is not None:
+        arch, size = pin
         if len(data) != size:
             raise ValueError("승인 체크포인트 바이트 수 불일치")
         return _pretrained_state(data, arch)
@@ -205,13 +208,19 @@ def load_init_state(model: torch.nn.Module, path: Path, expected_sha256: str) ->
     model.load_state_dict(load_state_file(path, expected_sha256), strict=True)
 
 
-def transfer_backbone(model: DetectionModel, path: Path, expected_sha256: str) -> dict:
+def transfer_backbone(
+    model: DetectionModel,
+    path: Path,
+    expected_sha256: str,
+    *,
+    approved_asset: tuple[str, int] | None = None,
+) -> dict:
     """사전학습 state 에서 백본 · 넥만 이식하고 head 는 현재(시드 고정) 초기값을 유지한다(B-Q1).
 
     expected_sha256 이 승인 목록에 있으면 원본 ultralytics 체크포인트를 메모리에서 변환한다 — 설정에는
     원본 해시를 고정하고, 이식 결과는 init state 해시(init_state_sha256)로 남는다.
     """
-    src = load_state_file(path, expected_sha256)
+    src = load_state_file(path, expected_sha256, approved_asset=approved_asset)
     sd = model.state_dict()
     head = f"model.{len(model.model) - 1}."
     body = [k for k in sd if not k.startswith(head)]
@@ -227,7 +236,7 @@ def transfer_backbone(model: DetectionModel, path: Path, expected_sha256: str) -
     return {
         "file_sha256": expected_sha256,
         "source_format": "ultralytics_checkpoint"
-        if expected_sha256 in APPROVED_PRETRAINED
+        if expected_sha256 in APPROVED_PRETRAINED or approved_asset is not None
         else "state_dict",
         "head_prefix": head,
         "transferred": len(body),

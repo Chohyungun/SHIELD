@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.Proxy
 import java.net.URL
 
-/** 호스트를 받지 않는다. 자격값은 요청 수명 동안의 메모리 사본이며 출력·직렬화하지 않는다. */
+/** 요청 주소는 127.0.0.1로 고정한다. close에서 메모리에 복사한 토큰을 지운다. */
 class LoopbackConnection(val port: Int, token: CharArray) : AutoCloseable {
     private val secret = token.copyOf()
     init {
@@ -48,7 +48,7 @@ class LoopbackHttp(private val open: (URL) -> HttpURLConnection = {
             connection.setFixedLengthStreamingMode(bytes.size)
             connection.outputStream.use { it.write(bytes) }
             val code = connection.responseCode
-            // 오류 메시지에는 토큰·본문 반사가 있을 수 있으므로 아예 읽거나 보관하지 않는다.
+            // 서버가 받은 토큰이나 요청 본문을 오류 응답에 돌려줄 수 있다.
             if (code != 200 && code != 201) return HttpReply(code, byteArrayOf())
             val out = ByteArrayOutputStream()
             connection.inputStream.use { stream ->

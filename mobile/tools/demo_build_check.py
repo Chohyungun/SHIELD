@@ -1,7 +1,4 @@
-"""단위시험·assemble 뒤 병합 매니페스트와 JUnit XML을 검사한다. 폰·서버·네트워크는 사용하지 않는다.
-
-python -m mobile.tools.demo_build_check --build-dir mobile/app/build
-"""
+"""Gradle이 생성한 병합 매니페스트와 JUnit XML을 확인한다."""
 
 import argparse
 import xml.etree.ElementTree as ET
@@ -9,8 +6,11 @@ from pathlib import Path
 
 A = "{http://schemas.android.com/apk/res/android}"
 DEMO_ACTIVITY = "org.nova508.ondevice.demo.DemoActivity"
-# 실제 병합에서 확인된 라이브러리 내부 화면만 허용한다. exported/intent-filter는 별도 검사한다.
-PRIVATE_DEPENDENCY_ACTIVITIES = {"com.google.android.play.core.common.PlayCoreDialogWrapperActivity"}
+# 내부 화면 후보 목록이다. 외부 공개 여부와 앱 소속 activity 목록을 따로 검사한다.
+PRIVATE_DEMO_ACTIVITIES = {
+    "com.google.android.play.core.common.PlayCoreDialogWrapperActivity",
+    "org.nova508.ondevice.demo.report.ReportActivity",
+}
 DEMO_TEST_CLASS = "org.nova508.ondevice.demo.DemoBundleTest"
 DEBUG_ONLY_TEST_CLASSES = {
     "org.nova508.ondevice.s1.ProbeLifecycleTest",
@@ -58,7 +58,7 @@ DEMO_SUITES = {
         "changedBodyShowsOldReceiptAsHistoryOnly",
         "changedHistoryStaysSelectableWhenJsonOrSessionIsGone",
     },
-    # 단계 E: 직접 촬영 운용의 모델 선택 · 세션 설정
+    # 직접 촬영의 모델 선택과 세션 설정
     "org.nova508.ondevice.demo.DemoFlightTest": {
         "exactlyOneVerifiedRealModelPairIsReady",
         "missingEmptyOrAmbiguousFolderIsUnavailable",
@@ -67,7 +67,7 @@ DEMO_SUITES = {
         "sessionIsOwnCaptureCameraFlightWithChosenOptions",
         "badgeNamesOwnCaptureAndMakesNoAccuracyClaim",
     },
-    # 단계 F: 화면에 보이는 값의 계산(상태 줄 해석 · 표기 · 좌표 맞춤)
+    # 화면 값과 좌표 계산
     "org.nova508.ondevice.demo.DemoScreenTest": {
         "progressLineYieldsFramesTemperatureAndBattery",
         "endLineYieldsReasonFramesAndSession",
@@ -79,8 +79,18 @@ DEMO_SUITES = {
         "boxFollowsTheFrameAndStaysInsideIt",
         "eventRowsSayWhatWasFound",
         "noticesKeepTheScopeStatement",
-        "scratchMapIsNamedAndOtherMapsAreNot",
+        "e01KeepsScratchColorAndSingleTotal",
+        "e02NamesBothClassesAndCountsTheCurrentFilteredFrame",
         "labelsGoToTheHighestScoresOnly",
+    },
+    "org.nova508.ondevice.demo.report.ReplayContractTest": {
+        "acceptsMp4WithAbsentCameraTags",
+        "acceptsJpegWithOneBundleOnePhotoAndNoRepeatedCountsInExplanation",
+        "rejectsSourceOutsideDcim",
+        "rejectsJpegDeviceMismatch",
+        "rejectsMissingReplayObject",
+        "rejectsWrongTimeBasis",
+        "noPackAllowsPhotoEvidenceAndSendsAnExplicitMissingReason",
     },
 }
 
@@ -109,7 +119,7 @@ def check_demo_activities(app: ET.Element, package: str) -> None:
                 categories = {e.get(A + "name") for e in f.findall("category")}
                 if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
                     launchers.append(name)
-        elif name not in PRIVATE_DEPENDENCY_ACTIVITIES or activity.get(A + "exported") != "false" or filters:
+        elif name not in PRIVATE_DEMO_ACTIVITIES or activity.get(A + "exported") != "false" or filters:
             raise ValueError("only known private dependency activities without entry points are allowed")
     own = [n for n in names if n.startswith("org.nova508.ondevice.")]
     if len(names) != len(set(names)) or own != [DEMO_ACTIVITY] or \
@@ -154,6 +164,11 @@ def check_unit_test_results(build_dir: Path) -> dict[str, int]:
     counts = {}
     common_cases = {}
     demo_methods = {name: set() for name in DEMO_SUITES}
+    demo_specific = set()
+
+    def is_demo_test(classname: str) -> bool:
+        return classname.startswith("org.nova508.ondevice.demo.")
+
     for variant in ("debug", "demo"):
         paths = sorted((build_dir / f"test-results/test{variant.title()}UnitTest").glob("TEST-*.xml"))
         if not paths:
@@ -173,25 +188,27 @@ def check_unit_test_results(build_dir: Path) -> dict[str, int]:
                 if not all(identity) or identity in cases:
                     raise ValueError(f"{variant}: missing or duplicate testcase identity")
                 cases.append(identity)
-                if identity[0] in DEMO_SUITES:
+                if is_demo_test(identity[0]):
                     if variant != "demo":
                         raise ValueError("demo tests must not enter the debug suite")
-                    demo_methods[identity[0]].add(identity[1])
+                    demo_specific.add(identity)
+                    if identity[0] in demo_methods:
+                        demo_methods[identity[0]].add(identity[1])
         counts[variant] = len(cases)
         common_cases[variant] = {identity for identity in cases
-                                 if identity[0] not in DEMO_SUITES and identity[0] not in DEBUG_ONLY_TEST_CLASSES}
+                                 if not is_demo_test(identity[0]) and identity[0] not in DEBUG_ONLY_TEST_CLASSES}
         if variant == "demo" and any(identity[0] in DEBUG_ONLY_TEST_CLASSES for identity in cases):
             raise ValueError("debug-only tests must not enter demo")
-    if counts["debug"] < 287 or demo_methods != DEMO_SUITES:
-        raise ValueError("debug baseline 287 tests and all demo A/B/E/F test methods are required")
+    if counts["debug"] < 287 or any(not methods <= demo_methods[suite] for suite, methods in DEMO_SUITES.items()):
+        raise ValueError("debug baseline 287 tests and all required demo test methods are required")
     if len(common_cases["debug"]) < 276 or common_cases["demo"] != common_cases["debug"]:
         raise ValueError("demo common testcases must match debug common testcases (baseline 276)")
-    return {**counts, "demo_specific": sum(map(len, demo_methods.values())), "demo_common": len(common_cases["demo"])}
+    return {**counts, "demo_specific": len(demo_specific), "demo_common": len(common_cases["demo"])}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--build-dir", type=Path, required=True)
+    parser.add_argument("--build-dir", type=Path, required=True, help="Gradle 빌드 결과 폴더(예: mobile/app/build)")
     args = parser.parse_args()
     for variant in ("debug", "release", "demo"):
         path = args.build_dir / f"intermediates/merged_manifests/{variant}/process{variant.title()}Manifest/AndroidManifest.xml"

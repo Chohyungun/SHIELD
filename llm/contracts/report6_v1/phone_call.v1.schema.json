@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova508:llm:report6-call:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "request_id", "asset_manifest_sha256", "class_map_version",
+    "detector_sha256", "bundle_sha256", "verified_scope_ids", "mode"
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "properties": {
+    "schema_version": {"const": "nova508.llm.report6-call.v1"},
+    "request_id": {"type": "string", "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"},
+    "asset_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "mode": {"enum": ["production", "internal_rehearsal"]},
+    "class_map_version": {"const": "e02-scratch-flaking-nc2-v1"},
+    "detector_sha256": {"const": "0c5fe5694e04d6309d00e7f9293c741dc78f4ac85b67a41ba290c116b8151f1f"},
+    "bundle_sha256": {"$ref": "#/$defs/sha256"},
+    "verified_scope_ids": {
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

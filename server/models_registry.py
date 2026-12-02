@@ -1,4 +1,4 @@
-"""모델 등록과 현재 배포 모델 지정(append-only 배포 이력). 장면 ⑤: 교체 전후 식별자 비교."""
+"""배포 이력에 행을 추가해 현재 모델을 지정한다."""
 
 from __future__ import annotations
 

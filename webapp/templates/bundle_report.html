@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}촬영 묶음 보고서 {{ rep.report_id }}{% endblock %}
+{% block body_class %}report-workspace{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/bundle.css"><script src="/static/bundle.js" defer></script>{% endblock %}
+{% block main %}
+{% set b = manifest.bundle %}
+{% set source = report_fields.source %}
+{% set replay = source.kind == 'phone_dcim_replay' %}
+{% set still = source.still %}
+{% set e = manifest.explanation %}
+{% set reasons = {
+  'model_mismatch':'모델 불일치 · 보고서 서버에 이 모델의 체크포인트가 등록되지 않음',
+  'checkpoint_missing':'지정된 체크포인트를 열 수 없음',
+  'checkpoint_mismatch':'체크포인트 지문 불일치',
+  'photo_unavailable':'대표 사진을 읽을 수 없거나 지문 불일치',
+  'unmatched_detection':'대응 검출 미확인',
+  'empty_heatmap':'양의 활성값 없음',
+  'nonfinite_heatmap':'유한한 활성값을 계산할 수 없음',
+  'cam_failed':'Grad-CAM 계산 실패'
+} %}
+<div class="report-content">
+  <nav class="breadcrumbs" aria-label="현재 위치"><a href="/bundles">촬영 묶음 보고서</a></nav>
+  <div class="report-heading"><div>
+    <h1>{{ '기본 카메라 재분석 보고서' if replay else '직접 촬영 검사 보고서' }} {{ rep.report_id }}</h1>
+    {% if replay %}
+    <p class="report-subtitle bundle-digest">{{ source.label }} · 원본 {{ source.filename }} · 촬영 시각 {{ source.captured_at or '기록 없음' }} · 분석 시각 <time>{{ b.start_wall }}</time> ~ <time>{{ b.end_wall }}</time> · {{ REPORT_STATUS_KO[rep.status] }}</p>
+    {% else %}
+    <p class="report-subtitle">{{ source.label }}</p>
+    <p class="report-subtitle"><time>{{ b.start_wall }}</time> ~ <time>{{ b.end_wall }}</time> · {{ REPORT_STATUS_KO[rep.status] }}</p>
+    {% endif %}
+  </div><a class="report-button secondary" href="{{ report_url }}/history">수정·검토 이력</a></div>
+  {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+  {% if rep.status == 'pending' %}
+    <p role="status">보고서와 Grad-CAM을 준비하고 있습니다. <a href="{{ report_url }}">새로고침</a></p>
+  {% elif rep.status == 'failed' %}
+    <p role="alert">{{ rep.last_error }}</p>
+    {% if can_modify %}<form method="post" action="{{ report_url }}/regenerate"><button class="report-button">다시 생성</button></form>{% endif %}
+  {% endif %}
+
+  <section class="report-card">
+    <div class="report-card-heading"><h2>종류와 관측 수</h2></div>
+    <div class="report-card-body">
+      {% if still %}<p>사진 1장</p>{% else %}<p>검출 프레임 {{ b.detection_frames }}장 · 판독 보류가 함께 기록된 프레임 {{ b.quality.held_detection_frames }}장</p>{% endif %}
+      <div class="table-wrap"><table class="report-data-table">
+        <thead><tr><th scope="col">결함 종류</th><th scope="col">한 화면 최대</th>
+          {% if not still %}<th scope="col">누적 관측 (같은 결함 반복 관측 포함)</th>{% endif %}<th scope="col">최고 점수</th></tr></thead>
+        <tbody>{% for row in report_fields.classes %}
+        <tr><th scope="row">{{ row.name }}</th><td>한 화면 최대 {{ row.peak }}개</td>
+        {% if not still %}<td>누적 관측 {{ b.cumulative_detections_by_class[row.id] }}회</td>{% endif %}
+        <td>{% if b.max_score_by_class[row.id] is not none %}{{ '%.3f' | format(b.max_score_by_class[row.id]) }}{% else %}없음 · 검출 없음{% endif %}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section class="report-card">
+    <div class="report-card-heading"><h2>대표 사진과 상자별 Grad-CAM</h2></div>
+    <div class="report-card-body">
+      <p class="bundle-digest">폰 검출 모델 {{ b.model_id }} · <code>{{ b.model_sha }}</code></p>
+      {% if b.quality.missing_photos or b.quality.invalid_photos %}
+        <p>대표 후보 사진 누락 {{ b.quality.missing_photos }}장 · 무결성 오류 {{ b.quality.invalid_photos }}장</p>
+      {% endif %}
+      {% for f in report_fields.photos %}
+        {% set src = report_url ~ '/frames/' ~ f.frame_sha256 %}
+        {% set maps = facts.get('cams', {}).get(f.frame_sha256, []) %}
+        <article class="bundle-frame">
+          <h3>사진 {{ loop.index }} · <time>{{ f.wall }}</time></h3>
+          <div class="bundle-photo" data-bundle-boxes="{{ f.boxes | tojson | forceescape }}">
+            <img src="{{ src }}" alt="{{ '재분석 대표 사진' if replay else '직접 촬영 대표 사진' }} {{ loop.index }}" width="{{ f.width }}" height="{{ f.height }}" loading="lazy">
+            <canvas aria-hidden="true"></canvas>
+            <p class="bundle-image-missing" hidden>없음 · 사진을 읽을 수 없음</p>
+          </div>
+          <p><a href="{{ src }}">{{ '재분석 대표 JPEG 열기' if replay else '대표 JPEG 원본 열기' }}</a></p>
+          {% set computed = maps | selectattr('png_sha256') | first %}
+          {% if computed %}
+            <p class="bundle-digest">같은 학습본의 Mac Grad-CAM · {{ computed.method or cam_method }} · 체크포인트 SHA-256 <code>{{ computed.checkpoint_sha256 or legacy_checkpoint or '기록 없음' }}</code></p>
+            <p class="report-help">저장된 JPEG를 다시 디코딩해 PyTorch FP32로 계산했습니다.</p>
+          {% endif %}
+          <ol class="bundle-cams">
+          {% for box in f.boxes %}
+            {% set index = loop.index0 %}
+            {% set cam = maps[index] if index < maps | length else none %}
+            <li><details>
+              <summary>상자 {{ loop.index }} · {{ bundle_classes[box.class | string] }} · {{ '%.3f' | format(box.score) }}
+                {% if not cam or not cam.png_sha256 %} · {% if rep.status == 'pending' %}처리 중{% else %}없음{% endif %}{% endif %}
+              </summary>
+              {% if cam and cam.png_sha256 %}
+                <img class="bundle-cam" src="{{ src }}/cam/{{ index }}" alt="상자 {{ loop.index }}의 Grad-CAM 히트맵" width="{{ f.width }}" height="{{ f.height }}" loading="lazy">
+                <p class="report-help bundle-digest">{{ cam.backend | upper }} · 층 {{ cam.layer }} · IoU {{ '%.3f' | format(cam.iou) }} · 맵 SHA-256 <code>{{ cam.pixels_sha256 }}</code>{% if cam.fallback %} · {{ 'MPS 사용 불가' if cam.fallback == 'mps_unavailable' else 'MPS 연산 실패' }}{% endif %}</p>
+              {% elif rep.status == 'pending' %}<p>처리 중</p>
+              {% else %}<p>없음 · {{ reasons.get(cam.reason, 'Grad-CAM 자료 없음') if cam else 'Grad-CAM 자료 없음' }}</p>{% endif %}
+            </details></li>
+          {% endfor %}
+          </ol>
+        </article>
+      {% else %}
+        <p>대표 사진과 상자 없음 · {{ b.quality.photo_issue }}</p>
+        <p>Grad-CAM 없음 · 대표 사진 없음</p>
+        <p>대표 사진 미보관으로 시연 확인 대상에서 제외합니다.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="report-card" id="phone-evidence">
+    <div class="report-card-heading"><h2>폰 판정 근거</h2></div>
+    <div class="report-card-body">
+      {% if e %}
+        {% if e.status == 'failed' %}<p>없음 · 폰 설명 생성 또는 검증 실패</p>{% endif %}
+        {% if e.status == 'no_kb_hit' %}<p class="bundle-evidence-status">검색 근거 없음 · 휴대폰에서 관련 문헌 근거를 찾지 못함</p>{% endif %}
+        <h3>관측 요약 원문</h3>
+        <p class="bundle-original">{{ e.text_summary or '없음 · 관측 요약 미제공' }}</p>
+        <h3>판정 근거</h3>
+        <p class="bundle-original">{{ evidence.rationale or '없음 · 판정 근거 미제공' }}</p>
+        {% if evidence.rationale != e.text_rationale %}
+        <details class="bundle-evidence-original">
+          <summary>폰 설명 원문</summary>
+          <p class="bundle-original">{{ e.text_rationale }}</p>
+        </details>
+        {% endif %}
+        {% if e.generator %}
+          <dl class="bundle-digest">
+            <dt>폰이 기록한 생성 모델</dt><dd>{{ e.generator.model_id }}</dd>
+            <dt>GGUF SHA-256</dt><dd><code>{{ e.generator.gguf_sha256 }}</code></dd>
+            <dt>SFT 실행</dt><dd>{{ e.generator.sft_run_id or '없음 · SFT 실행 ID 미제공' }}</dd>
+            <dt>프롬프트 SHA-256</dt><dd><code>{{ e.generator.prompt_template_sha }}</code></dd>
+          </dl>
+        {% else %}<p>생성 지문 없음 · 생성 모델 정보 미제공</p>{% endif %}
+        <h3>검색 출처 대조</h3>
+        {% if evidence.sources %}
+        <ul class="bundle-evidence-sources">{% for hit in evidence.sources %}
+          <li class="bundle-digest">
+            <strong>{{ hit.label }}</strong>
+            {% if hit.unreviewed %}
+              <span class="bundle-evidence-badge">미검수 근거</span>
+              <div class="report-help">폰이 보낸 위치 · 검수 지식표에서 출처 확인 실패</div>
+            {% else %}<div class="report-help">{{ hit.citation }}</div>{% endif %}
+          </li>
+        {% endfor %}</ul>
+        {% elif rep.status == 'pending' and e.retrieved %}<p>출처 대조 중</p>
+        {% else %}<p>없음 · 대조된 검색 출처 없음</p>{% endif %}
+      {% else %}<p class="bundle-evidence-status">설명 없음 · {{ manifest.explanation_missing_reason }}</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="report-card">
+    <div class="report-card-heading"><h2>가능한 원인과 조치</h2></div>
+    <div class="report-card-body">
+      {% for kind, label in [('cause', '가능한 원인'), ('action', '조치 후보')] %}
+      <h3>{{ label }}</h3>
+      {% set rows = facts.get('candidates', {}).get(kind, []) %}
+      {% if rows %}<ul>{% for row in rows %}
+        <li>{{ row.category }} · {{ row.text }}<br><small>{{ row.citation }}</small></li>
+      {% endfor %}</ul>
+      {% elif rep.status == 'pending' %}<p>출처 대조 중</p>
+      {% else %}<p>{{ '미상' if kind == 'cause' else '보류' }} · 대조된 검수 항목 없음</p>{% endif %}
+      {% endfor %}
+      {% if facts.get('knowledge_sha256') %}
+        <p class="bundle-digest">검수 지식표 SHA-256 <code>{{ facts.knowledge_sha256 }}</code></p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if rep.revision %}
+  <section class="report-card">
+    <div class="report-card-heading"><h2>사람 검토 · {{ rep.head_revision }}판</h2></div>
+    <div class="report-card-body">
+      {% if mode == 'edit' and can_modify and rep.status == 'draft' %}
+        <form class="bundle-form" method="post" action="{{ report_url }}/edit">
+          <input type="hidden" name="base_revision" value="{{ rep.head_revision }}">
+          {% for key in SECTION_KEYS %}
+            <label>{{ SECTION_TITLES[key] }}<textarea name="section_{{ key }}" rows="4">{{ form_values.get('section_' ~ key, rep.revision.sections[key]) }}</textarea></label>
+          {% endfor %}
+          <label>검토자 <input name="editor" maxlength="64" value="{{ form_values.get('editor', '') }}" required></label>
+          <label>변경 사유 <input name="note" maxlength="1000" value="{{ form_values.get('note', '') }}" required></label>
+          <button class="report-button">수정 저장</button>
+        </form>
+      {% else %}
+        {% if rep.head_revision > 1 %}{% for key in SECTION_KEYS %}
+          <h3>{{ SECTION_TITLES[key] }}</h3><p class="bundle-original">{{ rep.revision.sections[key] }}</p>
+        {% endfor %}{% endif %}
+        {% if can_modify and rep.status == 'draft' %}<p><a class="report-button secondary" href="{{ report_url }}?mode=edit">초안 수정</a></p>{% endif %}
+      {% endif %}
+      {% if can_modify and actions and mode != 'edit' %}
+        <form class="bundle-form" method="post" action="{{ report_url }}/review">
+          <input type="hidden" name="revision" value="{{ rep.head_revision }}">
+          <label>검토 결과 <select name="action" required>{% for action in actions %}
+            <option value="{{ action }}"{% if form_values.get('action') == action %} selected{% endif %}>{{ ACTION_KO[action] }}</option>
+          {% endfor %}</select></label>
+          <label>검토자 <input name="reviewer" maxlength="64" value="{{ form_values.get('reviewer', '') }}" required></label>
+          <label>검토 메모 <textarea name="note" maxlength="1000" rows="3" required>{{ form_values.get('note', '') }}</textarea></label>
+          <button class="report-button">검토 결과 저장</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
-# E01 YOLO26n — 게이트 Important 3: export 출력 꼴을 모바일 와의 export smoke 로 확정하기 전에는 E01 학습에 넣지 않는다.
+# E01 YOLO26n은 변환 출력 형식을 모바일과 함께 시험해 확인한 뒤 학습 후보에 넣는다.
 # 실데이터(승인 경로)에서는 model.export_shape_confirmed 가 true 가 아니면 실행이 거부된다(training/run.py).
-# 확정 기록(모바일 의 export smoke 보고 경로 · sha256)이 생긴 뒤 검토 책임자 승인으로만 true 로 바꾼다. 합성 smoke 는 지금도 된다.
+# 모바일 변환 시험 보고서의 경로와 SHA-256을 기록하고 승인받은 뒤에만 true로 바꾼다. 합성 시험은 먼저 실행할 수 있다.
 # 레시피 · 예산은 YOLO11n 과 같다(후보 비교 공정성).
 experiment: E01
 arm: pooled

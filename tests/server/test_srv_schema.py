@@ -1,4 +1,4 @@
-"""검사 이벤트 스키마 v0 — 유효 · 무효 예제와 JSON Schema 내보내기 일치."""
+"""검사 이벤트 v0의 입력 검증과 저장된 JSON Schema 대조."""
 
 from __future__ import annotations
 
@@ -33,8 +33,7 @@ def test_hold_event_is_valid():
 
 @pytest.mark.parametrize("source", ["phone_camera_airborne", "phone_camera_handheld",
                                     "file_replay", "synthetic"])
-def test_capture_sources_1024b(source):
-    """1024b: 드론 탑재 폰 촬영 · 손에 든 지상 촬영을 구분한다."""
+def test_phone_capture_sources(source):
     ev = copy.deepcopy(make_event(seed=1, policy="metadata", n_det=0).event)
     ev["capture"]["source"] = source
     assert parse_event(_raw(ev)).capture.source == source
@@ -170,7 +169,7 @@ def test_exported_json_schema_is_current():
     ("capture.frame_index", 10**30),
 ])
 def test_out_of_range_numbers_rejected(path, value):
-    """1024d M6: 스키마가 허용한 큰 수가 정규화(Decimal) · SQLite INTEGER 에서 500 이 되지 않게 범위를 둔다."""
+    """Decimal 정규화와 SQLite INTEGER에 담을 수 있는 범위를 검사한다."""
     ev = copy.deepcopy(make_event(seed=5, policy="metadata", n_det=1).event)
     _set(path, value)(ev)
     with pytest.raises(ValidationError):

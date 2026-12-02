@@ -1,5 +1,6 @@
 """Android에 넣는 실제 전달 DB DDL과 데모 전용 저장/네트워크 경계를 오프라인에서 검사한다."""
 
+import re
 import sqlite3
 from pathlib import Path
 
@@ -106,7 +107,15 @@ def test_demo_storage_is_separate_and_token_ui_is_ephemeral():
     assert "Proxy.NO_PROXY" in transport and "instanceFollowRedirects = false" in transport
     for p in CODE.rglob("*.kt"):
         text = p.read_text()
-        assert "SharedPreferences" not in text and "Log." not in text
+        if p.name == "DemoActivity.kt":
+            assert set(re.findall(r'getSharedPreferences\("([^"]+)"', text)) == {"demo-display", "demo-live"}
+        else:
+            assert "SharedPreferences" not in text
+        if p.name == "PhoneExplanation.kt":
+            assert set(re.findall(r'\bLog\.\w+\("([^"]+)"', text)) == {"NovaReport6"}
+            assert "token" not in "\n".join(line for line in text.splitlines() if re.search(r'\bLog\.', line)).lower()
+        else:
+            assert "android.util.Log" not in text and not re.search(r'\bLog\.\w+\(', text)
         assert "WorkManager" not in text and "AlarmManager" not in text
     assert not any((Path("mobile/app/src") / v / "assets/demo_delivery_schema.sql").exists()
                    for v in ("main", "debug", "release"))

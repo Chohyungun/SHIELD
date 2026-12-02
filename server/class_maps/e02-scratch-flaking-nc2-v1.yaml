@@ -1,0 +1,7 @@
+# 서버용 클래스 대응표. APK sidecar의 출력 순서와 부모 맵의 한국어 명칭을 사용한다.
+class_map_version: e02-scratch-flaking-nc2-v1
+producer_class_map_sha256: 8705d93abbe211a0ffb2e3d08b7b5bfbd4ec7f3e5d592397e5fa2f56461e9376
+synthetic: false
+classes:
+  - {aihub_id: 302, det_index: 0, name_ko: 스크래치, name_en: scratch}
+  - {aihub_id: 303, det_index: 1, name_ko: 도막떨어짐, name_en: flaking}

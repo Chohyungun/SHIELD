@@ -1,4 +1,4 @@
-"""골든 이벤트(X1) — 학습 의 golden_detections 를 담은 이벤트가 식별자 4요소 · 검출을 보존하는지."""
+"""학습 골든을 수집해도 모델 식별자 4개와 검출이 보존되는지 확인한다."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_golden_event_hash_is_recorded():
 
 
 def test_b_golden_round_trip(make_client):
-    """1026a: 학습 의 실제 golden(cases[].expected_record) 을 모든 case 순회해 이벤트로 담고 서버에 넣은 뒤
+    """학습 골든의 cases[].expected_record를 모두 이벤트로 만들어 서버에 넣은 뒤
     저장된 검출이 expected_record 와 같은지(precision 별 허용오차) 확인한다. 클래스 맵은 데이터 형식의 합성
     사본 fixture(golden-cmap-v0) — 데이터 의 실제 맵 병합 여부와 상관없이 실행된다."""
     b_path = golden.find_b_golden()

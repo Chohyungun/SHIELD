@@ -285,7 +285,7 @@ class EmulatorCheckActivity : ProbeAnalysisScreen() {
                 } finally { pool.shutdownNow(); pool.awaitTermination(30, TimeUnit.SECONDS) }
                 check("one_reservation", wins == 1)
                 check("duplicate_reservation", !db.reserve(id, event, null, clock()))
-                // DB 트랜잭션 층만 시험하는 합성 바이트다. L 레코드 계약 통과로 세지 않는다.
+                // DB 트랜잭션 층만 시험하는 합성 바이트다. 레코드 계약 검증은 별도 시험에서 다룬다.
                 val raw = "{\"synthetic_db_probe\":true}".toByteArray()
                 fun receipt(request: String) = Receipt(request, 1, "persist", "pass", request, Hex.sha256(raw), raw.size.toLong(), null, null, clock())
                 fun state(request: String) = db.readableDatabase.rawQuery("SELECT state FROM reservations WHERE request_id=?", arrayOf(request)).use { if (it.moveToFirst()) it.getString(0) else null }

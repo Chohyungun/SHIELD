@@ -1,16 +1,17 @@
-"""단계 9: Mac 쪽 측정 도구 — 로그 스키마 · 요약기(p50/p95 · 에너지 규칙) · 합성 입력 · adb 세션(mock)."""
+"""호스트 측정의 로그 스키마, 요약기, 합성 입력과 가짜 adb 세션을 시험한다."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from mobile.tools import phone_session, summarize, synth_media
+from mobile.tools import phone_candidates, phone_gate, phone_session, summarize, synth_media
 
-# --- 합성 세션 로그 fixture ---------------------------------------------------------------
+# 합성 세션 로그 fixture
 
 def _write_session(d: Path, *, n_warm=5, n_meas=40, energy_mode="vi_integral", unit="uA", sign=-1,
                    plugged_in_measure=False, current=-500_000, idle_current=-200_000, voltage=4000,
@@ -46,7 +47,7 @@ def _write_session(d: Path, *, n_warm=5, n_meas=40, energy_mode="vi_integral", u
     res = []
     t_meas0 = 1_000_000_000 + n_warm * 100_000_000
     t_end = 1_000_000_000 + (n_warm + n_meas) * 100_000_000
-    # idle 2 s, warmup, measure — 200 ms 간격
+    # 200 ms 간격으로 표본을 만든다. idle은 첫 1초다.
     for k, tt in enumerate(range(0, t_end + 1, 200_000_000)):
         phase = "idle" if tt < 1_000_000_000 else ("warmup" if tt < t_meas0 else "measure")
         cur = idle_current if phase == "idle" else current
@@ -74,6 +75,97 @@ def test_schema_accepts_valid_and_rejects_broken(tmp_path):
     (d / "header.json").write_text(json.dumps(bad))
     with pytest.raises(summarize.SchemaError):
         summarize.validate(summarize.load_session(d))
+
+
+def test_candidate_gate_checks_gpu_temperature_and_three_session_medians(tmp_path):
+    paths = []
+    for index, offset in enumerate((80, 110, 130)):
+        path = _write_session(tmp_path / str(index), n_meas=100)
+        paths.append(path)
+        header_path, footer_path = path / "header.json", path / "footer.json"
+        header, footer = json.loads(header_path.read_text()), json.loads(footer_path.read_text())
+        header["session_id"] = footer["session_id"] = f"session-{index}"
+        header["device"].update(model="SM-S906N", is_emulator=False)
+        header["model"].update(input_hw=[960, 960], precision="fp16")
+        header["conditions"]["thermal_status_start"] = 0
+        header["runtime"].update(accelerator_requested="gpu", accelerator_create_ok="gpu", fallback_reason=None)
+        header_path.write_text(json.dumps(header))
+        footer_path.write_text(json.dumps(footer))
+        frames_path = path / "frames.jsonl"
+        frames = [json.loads(line) for line in frames_path.read_text().splitlines()]
+        for frame in frames:
+            if not frame["warmup"]:
+                frame["ms"]["model"] += offset
+        frames_path.write_text("\n".join(json.dumps(frame) for frame in frames) + "\n")
+        (path / "logcat_filtered.txt").write_text(
+            "Replacing 10 out of 10 node(s) with delegate (GPU) node, yielding 1 partitions\n"
+        )
+    result = phone_candidates.score("11s-960", "a" * 64, paths, 1)
+    assert result["session_p50_median_ms"] == 124.5
+    assert result["pass"]
+    assert not phone_candidates.score("11s-960", "a" * 64, paths, 2)["pass"]
+    header["conditions"]["thermal_status_start"] = 1
+    header_path.write_text(json.dumps(header))
+    with pytest.raises(ValueError, match="thermal status 0"):
+        phone_candidates.score("11s-960", "a" * 64, paths, 1)
+
+
+@pytest.mark.parametrize("include_640", [None, False, True])
+def test_phone_gate_uses_three_measured_sessions_per_approved_candidate(tmp_path, include_640):
+    names = ["11s-960", "11m-960", "11m-1280"]
+    if include_640:
+        names.insert(0, "11s-640")
+    runs = []
+    for index, name in enumerate(names, start=1):
+        size = int(name.split("-")[1])
+        sha = str(index) * 64
+        group = [name, sha]
+        for run in range(3):
+            session = _write_session(tmp_path / f"{name}-{run}", n_meas=100)
+            head = json.loads((session / "header.json").read_bytes())
+            foot = json.loads((session / "footer.json").read_bytes())
+            head["session_id"] = foot["session_id"] = session.name
+            head["device"].update(model="SM-S906N", is_emulator=False)
+            head["model"].update(input_hw=[size, size], precision="fp16", artifact_sha256=sha)
+            head["runtime"].update(accelerator_requested="gpu", accelerator_create_ok="gpu")
+            head["conditions"]["thermal_status_start"] = 0
+            (session / "header.json").write_text(json.dumps(head))
+            (session / "footer.json").write_text(json.dumps(foot))
+            (session / "logcat_filtered.txt").write_text(LOGCAT_GPU)
+            group.append(str(session))
+        runs.append(group)
+    output = tmp_path / "phone_gate_20261130.json"
+    args = [arg for group in reversed(runs) for arg in ("--run", *group)]
+    if include_640 is not None:
+        approval = tmp_path / "approval.json"
+        approval.write_text(json.dumps({"include_11s_640": include_640}))
+        args.extend(["--approval", str(approval)])
+    phone_gate.main(["--output", str(output), "--reference-image-size", "1080", "1920", *args])
+    doc = json.loads(output.read_bytes())
+    assert doc["schema"] == "nova508.e02v2.phone-gate/v1"
+    assert doc["reference_image_size"] == [1080, 1920]
+    assert list(doc["candidates"]) == (names if include_640 else sorted(names))
+    if not include_640:
+        # Frozen output from the original nine-session producer and this deterministic fixture.
+        assert hashlib.sha256(output.read_bytes()).hexdigest() == (
+            "b3ce1afa5d12161859812550369e978653fc92fb6865e7497be5408246c02416"
+        )
+    for name, row in doc["candidates"].items():
+        assert row["tile_count"] == {"11s-640": 8, "11s-960": 6, "11m-960": 6, "11m-1280": 2}[name]
+        assert row["p50_ms"] == 14.5
+        assert row["session_p50_ms"] == [14.5] * 3
+    with pytest.raises(ValueError, match="each gate candidate"):
+        phone_gate.gate(runs[:-1], 1080, 1920, include_11s_640=bool(include_640))
+    with pytest.raises(ValueError, match="each gate candidate"):
+        phone_gate.gate(runs, 1080, 1920, include_11s_640=not include_640)
+    with pytest.raises(ValueError, match="each gate candidate"):
+        phone_gate.gate(runs + [runs[0]], 1080, 1920, include_11s_640=bool(include_640))
+
+
+@pytest.mark.parametrize("value", ["false", "true", None, 0, 1])
+def test_phone_gate_requires_a_boolean_opt_in(value):
+    with pytest.raises(ValueError, match="include_11s_640"):
+        phone_gate.gate([], 1080, 1920, include_11s_640=value)
 
 
 def test_stage_stats_exclude_warmup_and_use_numpy_linear(tmp_path):
@@ -106,7 +198,7 @@ def test_energy_refused_when_unsupported_or_plugged(tmp_path):
 
 
 def test_energy_never_uses_battery_percent(tmp_path):
-    # 배터리 % 만 변하고 전류 원값이 없으면 J/frame 을 내지 않는다(불변조건 4).
+    # 배터리 % 만 변하고 전류 원값이 없으면 J/frame 을 내지 않는다.
     d = _write_session(tmp_path / "s", energy_mode="charge_counter_only", pct_drop=True)
     s = summarize.summarize(d)
     assert s["energy"]["j_per_frame"] is None
@@ -127,7 +219,7 @@ def test_long_run_windows_and_first_last(tmp_path):
 
 
 def _with_headroom(d, nan_at=(0,)):
-    # 1111a 앱 꼴: 50 샘플(10 s) 에 한 번만 호출, 그 사이 null · not_sampled. nan_at 번째 호출은 NaN.
+    # 200 ms 표본 50개마다 호출로 표시한다. 사잇값은 null/not_sampled이며 nan_at은 NaN을 낼 호출 인덱스다.
     res = [json.loads(x) for x in (d / "resources.jsonl").read_text().splitlines()]
     calls = 0
     for k, r in enumerate(res):
@@ -184,7 +276,7 @@ def test_summary_written_with_provenance(tmp_path):
     assert doc["labels"]["emulator"] is True  # 에뮬레이터 수치는 논리 확인용 표시
 
 
-# --- 합성 입력 ----------------------------------------------------------------------------
+# 합성 입력
 
 def test_synth_images_deterministic(tmp_path):
     a = synth_media.write_images(tmp_path / "a", n=3, w=160, h=72, seed=1)
@@ -204,7 +296,7 @@ def test_synth_video_readback(tmp_path):
     assert frames == 12 and info["frames"] == 12 and info["fourcc"] in {"avc1", "mp4v"}
 
 
-# --- adb 세션(외부 호출은 mock) --------------------------------------------------------------
+# adb 세션(외부 호출은 mock)
 
 class FakeRunner:
     def __init__(self, outputs=None):
@@ -272,6 +364,15 @@ LOGCAT_GPU = """\
 """
 
 
+def test_preserve_logcat_reads_only_the_session_process_and_time(tmp_path):
+    runner = FakeRunner({"pidof -s": "4304\n", "logcat -d": LOGCAT_GPU})
+    path = phone_session.logcat(phone_session.Adb(runner=runner), tmp_path / "session.log",
+                                since="1796000000.000")
+    assert runner.calls[-1][-4:] == ["-T", "1796000000.000", "--pid", "4304"]
+    assert not any("-c" in cmd for cmd in runner.calls)
+    assert phone_session.parse_delegation(path.read_text())["effective"] == "gpu"
+
+
 def test_delegation_parsed_from_logcat():
     # NPU 를 요청해도 생성은 성공하고 실제로는 XNNPACK(CPU) 이 맡는다 — 이 근거로 "실제 가속기" 를 적는다.
     d = phone_session.parse_delegation(LOGCAT_NPU_REQ)
@@ -304,7 +405,7 @@ def test_wait_and_pull_session(tmp_path):
 
 
 def test_push_images_flat_into_app_inputs(tmp_path):
-    # 앱이 만든 inputs/ 에 평면으로 넣는다(adb 가 하위 디렉터리를 만들면 앱이 못 읽는다 — 9-2 EACCES).
+    # 앱이 만든 inputs/ 에 평면으로 넣는다(adb 가 하위 디렉터리를 만들면 앱이 못 읽는다. EACCES).
     fr = FakeRunner()
     adb = phone_session.Adb(runner=fr)
     files = [tmp_path / "a.jpg", tmp_path / "b.jpg"]

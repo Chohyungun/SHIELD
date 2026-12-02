@@ -2,13 +2,13 @@
 # sha256 31f2cadf…) 고정값. 합치는 순서: base.yaml → e01_v1.yaml → e01_{local|pooled|fedavg}.yaml → --set seed=<0|1|2>
 # (Local 은 local_silo=<s1|s2|s3> 도). 비교군끼리 다른 것은 arm · local_silo · 예산 분할(E×R = 100 epoch 동등)뿐이다.
 #
-# 실행 계약(계약 §4): epochs 100 · patience 0(조기 종료 없음) · 보고 = 마지막 라운드 체크포인트(last, val 선택 금지).
+# 100 epoch, 조기 종료 없음(patience 0). 보고에는 마지막 라운드 체크포인트(last)를 쓴다.
 # val 은 라운드마다 감시용으로만 잰다. test · 공통 보류는 열지 않는다(evaluate.open_eval_set 이 E01 을 거부).
 # 체크포인트: 라운드마다 checkpoints/<run_id>/round_XXXX.pt(모델 · optimizer · 계수 · RNG)를 --mirror(Drive)에 게시,
 # 같은 run_id 로 다시 부르면 마지막 완료 라운드부터 재개. Local · Pooled 는 라운드 = 1 epoch 이라 에포크마다 저장.
 # 보존은 매 5 라운드 + 마지막 2 — 나머지는 이 실행이 만든 파일만 지운다(라운드 지표 · result 는 전부 남는다).
 #
-# D12 내보내기 호출 지점: result.json 게시(status complete) 뒤 selection.reported 체크포인트(= last) 하나를
+# export/colab/README-e01.md의 변환 절차: result.json이 complete이면 selection.reported의 last 체크포인트 하나를
 # FP32 · FP16 · INT8 로 내보낸다(모듈 export 단계, Colab). 셋 다 같은 검증 입력 · 같은 채점기(training.scoring).
 # INT8 보정 = 이 실행의 train 128장 · 시드 0. 저하 한도 INT8 ≤ 2 pt mAP50(넘으면 보고 + FP16 배포).
 experiment: E01
@@ -26,10 +26,10 @@ io:
   checkpoint_keep_last: 2
 eval:
   conf_eval: 0.001        # mAP 용
-  nms_iou: 0.7            # 계약 §1(ultralytics 기본)
+  nms_iou: 0.7            # 클래스별 NMS 기준(ultralytics 기본)
   max_det_eval: 300
-  conf_deploy: 0.25       # 운영점(계약 §1)
-  max_det_deploy: 300     # 계약 §1 최대 검출 300
+  conf_deploy: 0.25       # 배포 시 쓰는 점수 문턱
+  max_det_deploy: 300     # 배포 시 이미지당 검출 상한
   match_iou: 0.5
   report_checkpoint: last
 budget:

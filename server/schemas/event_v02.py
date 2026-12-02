@@ -1,4 +1,4 @@
-"""신규 사건 v0.2. 기존 v0 모델과 검증 의미는 수정하지 않는다."""
+"""검사 이벤트 v0.2의 데이터 모델과 strict 파서."""
 from __future__ import annotations
 
 from typing import Literal

@@ -16,7 +16,7 @@ import org.nova508.ondevice.s1.json.JObj
 import org.nova508.ondevice.s1.json.JStr
 import org.nova508.ondevice.s1.json.JsonValue
 
-/** admission 통과 결과(L `admit` 반환 dict). */
+/** 호출 봉투를 검사하고 얻은 요청과 자산 참조. */
 data class Admitted(
     val requestId: String,
     val eventId: String,
@@ -25,7 +25,7 @@ data class Admitted(
     val requestSha256: String,
 )
 
-/** admission v0.2 의 결과: 통과, 또는 몇 번째 단계(1~15)에서 어떤 실패로 거부됐는지(L `AdmissionRejection.step`). */
+/** 호출 봉투 검사 결과. 거부할 때는 1~15 중 처음 실패한 단계와 그 사유를 남긴다. */
 sealed class AdmissionOutcome {
     class Accepted(val admitted: Admitted) : AdmissionOutcome()
     class Rejected(val step: Int, val failure: StrictFailure) : AdmissionOutcome() {
@@ -35,10 +35,10 @@ sealed class AdmissionOutcome {
 }
 
 /**
- * 호출 봉투 `nova508.llm.s1-call.v0.2` 생산(미니스펙 §6-1)과 admission v0.2(언어모델 5a4f1ae `s1_phone_contract_v02.admit`, L 설계 §2.7).
+ * `nova508.llm.s1-call.v0.2` 호출 봉투를 만들고 검사한다. Python 쪽은 `s1_phone_contract_v02.admit`을 쓴다.
  * artifact 바이트는 메모리의 `artifact_id → ByteArray` 표로 같은 호출에 넘긴다. artifact_id는 임의 내부 식별자다.
  * 이 생산 함수는 event/request/snapshot을 선택하지만 admission은 Ref에 적힌 실제 ID를 읽는다. 경로·URL이 아니다.
- * admission 은 순수 판정이다: ID 예약 · 묶음 적재를 하지 않는다(예약은 저장소가 원자적으로 한다, §9-3).
+ * admission은 건네받은 바이트만 본다. 요청 ID는 저장소에서 원자적으로 예약한다.
  */
 object CallEnvelope {
     private const val STAGE = "admission"
@@ -105,7 +105,7 @@ object CallEnvelope {
     }
 
     /**
-     * admission v0.2 15단계, 첫 실패만(L 설계 §2.7): 1 봉투 읽기(v1) → 2 닫힌 키 → 3 판본 · profile → 4 request_id UUID →
+     * admission v0.2의 15단계 중 첫 실패를 반환한다. 1 봉투 읽기(v1) → 2 닫힌 키 → 3 판본 · profile → 4 request_id UUID →
      * 5 부모 UUID · 부모 ≠ 자기 → 6 재사용 → 7 schema → 8 봉투 정규 바이트 → 9 artifact(event_body → request → snapshot, 각각 없음 →
      * 해시 · 크기) → 10 사건 읽기 · 투영 → 11 파생 = snapshot → 12 요청 읽기 · 정규 바이트 → 13 코어 request() → 14 내부 생성 pin →
      * 15 외부 신뢰 pin 다섯. 읽기 실패는 stage parse, 그 밖은 admission.
@@ -117,7 +117,7 @@ object CallEnvelope {
         classMap: ClassMapArg,
         usedRequestIds: Set<String>,
         phoneCallSchema: ContractSchema,
-        /** 13단계 요청 검사 본문의 판: v0.2 는 채택 코어(b23d8dc), v0.3 은 코어 r2(L `s1_phone_contract_v04.admit`). 봉투 판은 둘 다 v0.2 다. */
+        /** 13단계에서 레코드 v0.2는 기존 코어를, v0.3은 코어 r2를 쓴다. 봉투 판은 둘 다 v0.2다. */
         edition: RecordEdition = RecordEdition.V02,
     ): AdmissionOutcome {
         var step = 0

@@ -1,10 +1,10 @@
-"""Colab Pro+ 단일 진입점(구현 규약 §8-1). 이 모듈은 google.colab 을 import 하지 않는다 — 마운트는
-노트북 셀(training/colab/runner.ipynb)이 하고, 여기서는 마운트된 Drive 작업 폴더 경로만 받는다.
-Drive API · rclone 을 쓰지 않는다(마운트 파일 입출력만).
+"""Colab Pro+ 학습 진입점. Drive는 `training/colab/runner.ipynb`에서 마운트한다.
+이 모듈은 마운트된 작업 폴더 경로를 받아 파일을 읽고 쓴다.
+`google.colab`이나 Drive API, rclone은 쓰지 않는다.
 
-    # 저장소(Mac)에서 코드 스냅샷 만들기 — 커밋의 blob 에서 바로, 허용 목록만, 옆에 .sha256
+    # 저장소에서 커밋의 허용된 파일을 묶고 .sha256을 함께 기록한다.
     python -m training.colab_entry snapshot --commit <SHA> --out <SHA>.tar
-    # Colab VM 에서(노트북 셀이 부른다)
+    # Colab 노트북에서 호출하는 명령
     python -m training.colab_entry extract --tar <Drive>/nova508_work/code/<SHA>.tar --sha256 <hex> --dst <폴더>
     python -m training.colab_entry run --drive-work <Drive>/nova508_work --vm-root /content/nova508_vm \
         --code-dir <추출 폴더> --code-commit <SHA> --code-sha256 <hex> --subset-id <id> \
@@ -12,10 +12,10 @@ Drive API · rclone 을 쓰지 않는다(마운트 파일 입출력만).
         [--stop-after-round 1]
     python -m training.colab_entry cost --drive-work <…> --run-id <id> --phase before --compute-units <잔량>
 
-run 순서: ① 마운트 smoke(고유 이름 쓰기 · 다시 읽기 · 해시) ② 실행 코드 = 스냅샷 대조 ③ 환경 기록
-④ Drive 서브셋 → VM 복사 → importer(B2) ⑤ 학습 하위 프로세스(--mirror = Drive), stdout · stderr 를
-주기마다 조각으로 게시.
-Drive 의 기존 파일은 덮어쓰거나 지우지 않는다(게시는 training.store 의 append-only 규칙).
+실데이터 서브셋의 승인 파일은 `--approval`로 지정한다.
+학습은 서브셋을 복사한 VM에서 실행하고 결과는 Drive에 미러링한다.
+표준 출력과 표준 오류는 일정 간격으로 나눠 새 파일로 게시한다.
+Drive의 기존 파일은 덮어쓰거나 지우지 않는다.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def _stamp() -> str:
     return datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + "-" + secrets.token_hex(3)
 
 
-# ---- ① 마운트 smoke ---------------------------------------------------------
+# 마운트 확인
 def mount_smoke(drive_work: Path) -> dict:
     drive_work = Path(drive_work)
     if not drive_work.is_dir():
@@ -84,7 +84,7 @@ def mount_smoke(drive_work: Path) -> dict:
 
 
 def ledger_smoke(drive_work: Path) -> dict:
-    """최종 평가 원장과 같은 경로(flock · append · fsync · 해시 사슬)를 마운트 아래 새 파일로 시험한다(검증 규칙).
+    """마운트의 새 파일에서 최종 평가와 같은 잠금(flock), 추가 쓰기, fsync, 해시 사슬을 시험한다.
 
     실제 원장(final_eval/access_log.jsonl)은 건드리지 않는다."""
     from training.evaluate import append_access_row, read_ledger
@@ -98,7 +98,7 @@ def ledger_smoke(drive_work: Path) -> dict:
     return {"ok": ok, "path": str(path), "line_sha256": shas}
 
 
-# ---- ② 코드 스냅샷 -----------------------------------------------------------
+# 코드 스냅샷
 def _git(repo: Path, *args: str) -> bytes:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, check=True).stdout
 
@@ -193,7 +193,31 @@ def verify_code_dir(tar: Path, expected_sha256: str, code_dir: Path) -> None:
             raise CodeIntegrityError(f"코드 폴더가 스냅샷과 다르다: {name}")
 
 
-# ---- ③ 환경 기록 -------------------------------------------------------------
+def snapshot_manifest(tar: Path, expected_sha256: str) -> dict:
+    """검사를 통과한 스냅샷의 SNAPSHOT.json(커밋 · 파일별 sha256)."""
+    return json.loads(dict(_members(Path(tar), expected_sha256))[SNAPSHOT_MANIFEST])
+
+
+def code_dir_files(code_dir: Path) -> dict[str, str]:
+    """코드 폴더에서 스냅샷 허용 목록에 드는 파일의 sha256. 파이썬 캐시 폴더는 뺀다."""
+    code_dir = Path(code_dir)
+    found = {}
+    for entry in SNAPSHOT_ALLOW:
+        base = code_dir / entry
+        if base.is_symlink():
+            raise CodeIntegrityError(f"코드 폴더에 심볼릭 링크가 있다: {entry}")
+        for path in sorted(base.rglob("*")) if entry.endswith("/") else [base]:
+            relative = path.relative_to(code_dir)
+            if "__pycache__" in relative.parts:
+                continue
+            if path.is_symlink():
+                raise CodeIntegrityError(f"코드 폴더에 심볼릭 링크가 있다: {relative}")
+            if path.is_file():
+                found[relative.as_posix()] = sha256_file(path)
+    return found
+
+
+# 환경 기록
 def env_record() -> dict:
     gpu = None
     if shutil.which("nvidia-smi"):
@@ -226,7 +250,7 @@ def env_record() -> dict:
     }
 
 
-# ---- ④ 데이터 -----------------------------------------------------------------
+# 데이터
 def stage_subset(drive_work: Path, subset_id: str, vm_root: Path, approval: Path | None):
     """Drive 서브셋을 VM 로컬로 한 번에 복사한 뒤 importer 로 검증 · 해제. Drive 로 되돌려 쓰지 않는다."""
     from training.e02_subset import BASE_REFS, copy_with_base_shards
@@ -276,11 +300,11 @@ def stage_subset(drive_work: Path, subset_id: str, vm_root: Path, approval: Path
         raise
 
 
-# ---- ⑤ 실행 · 기록 -------------------------------------------------------------
+# 실행과 기록
 class _LogParts:
     """VM 로그를 주기마다 새 이름의 조각으로 Drive 에 게시한다(앞 조각을 고치지 않는다).
 
-    게시가 실패하면 학습은 계속하고 다음 주기에 같은 위치부터 다시 시도한다(§8-2).
+    게시가 실패하면 학습을 계속하고 다음 주기에 같은 위치부터 다시 게시한다.
     """
 
     def __init__(self, src: Path, dst_dir: Path, base: str):
@@ -305,7 +329,7 @@ class _LogParts:
 
 
 def fetch_weights(arch: str, dst_dir: Path, *, opener=None) -> Path:
-    """승인 URL 에서 VM 로컬로 1회 내려받고 sha256 · bytes 를 대조한다(결정 1102b Q-E).
+    """승인 URL에서 VM 로컬로 내려받아 SHA-256과 바이트 수를 대조한다.
 
     이미 같은 해시 파일이 있으면 다시 받지 않는다. Drive(/content/drive) 아래로는 쓰지 않는다 — VM 밖 복사 0.
     대조에 실패한 내려받기는 .part 로 남기고 실패한다(로드 0).
@@ -336,12 +360,14 @@ def fetch_weights(arch: str, dst_dir: Path, *, opener=None) -> Path:
     return dst
 
 
-def _wait_child(proc, streams, log_sync_s, stop_marker=None):
+def _wait_child(proc, streams, log_sync_s, stop_marker=None, on_tick=None):
     import signal
     import time
 
     next_sync = time.monotonic() + log_sync_s
     while True:
+        if on_tick is not None:
+            on_tick()
         if stop_marker is not None and stop_marker.is_file():
             if proc.poll() is None:
                 try:
@@ -358,12 +384,14 @@ def _wait_child(proc, streams, log_sync_s, stop_marker=None):
                     proc.wait()
             return proc.returncode, True
         wait = (
-            log_sync_s if stop_marker is None else min(10, max(0.01, next_sync - time.monotonic()))
+            log_sync_s
+            if stop_marker is None and on_tick is None
+            else min(10, max(0.01, next_sync - time.monotonic()))
         )
         try:
             return proc.wait(timeout=wait), False
         except subprocess.TimeoutExpired:
-            if stop_marker is None or time.monotonic() >= next_sync:
+            if time.monotonic() >= next_sync:
                 for stream in streams:
                     stream.flush()
                 next_sync = time.monotonic() + log_sync_s
@@ -394,6 +422,7 @@ def run_entry(
     init_file: Path | None = None,
     cache_images: bool = False,
     e02_campaign: str | None = None,
+    on_round_commit=None,
 ) -> dict:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -480,7 +509,7 @@ def run_entry(
                     pool.submit(_copy_redacted, source, target, drive_work)
                     for source, target in ((proc.stdout, out), (proc.stderr, log))
                 ]
-                code, stopped = _wait_child(proc, streams, log_sync_s, stop_marker)
+                code, stopped = _wait_child(proc, streams, log_sync_s, stop_marker, on_round_commit)
                 for reader in readers:
                     reader.result()
         else:
@@ -488,6 +517,8 @@ def run_entry(
                 code, stopped = _wait_child(proc, streams, log_sync_s)
     for s in streams:
         s.flush()
+    if on_round_commit is not None:
+        on_round_commit()
     if stopped:
         publish_bytes(pretty_json_bytes(halted), colab_dir, f"stopped_{stamp}.json", exclusive=True)
         return halted
@@ -508,7 +539,7 @@ def run_entry(
     }
     if e02:
         result["log_sync_errors"] = [redact_mount(e, drive_work) for e in result["log_sync_errors"]]
-    if stop_after_round:  # 게이트 Important 2: 첫 실행은 round 1 dry-run 뒤 보고
+    if stop_after_round:  # 지정한 라운드에서 중단하면 마지막 라운드 지표를 보고한다.
         name = f"metrics_round_{summary['rounds_done']:04d}.json"
         m = json.loads((drive_work / "runs" / run_id / name).read_text())
         keys = ("round", "peak_memory", "segment", "counters", "extra")
@@ -528,7 +559,7 @@ def run_entry(
 def record_cost(
     drive_work: Path, run_id: str, phase: str, compute_units: float, note: str = ""
 ) -> Path:
-    """Colab UI 의 compute unit 잔량을 사람이 옮겨 적은 값(§8-4). 조회 경로 미확인 · 단가는 적지 않는다."""
+    """Colab 화면에서 확인한 compute unit 잔량을 사람이 기록한다. 자동 조회와 단가는 다루지 않는다."""
     if phase not in ("before", "after"):
         raise ValueError("phase 는 before 또는 after")
     rec = {

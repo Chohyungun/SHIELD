@@ -1,14 +1,11 @@
-"""Read-only HTTP session wrapper for Drive (fixes 072b H1).
+"""Read-only HTTP session for Drive.
 
-072b's ``ReadOnly`` exposed only ``get``/``post``; the pinned restorer hands the same
-object to ``collect_from_index.HttpDrive`` which calls ``session.request(...)`` and
-therefore failed with AttributeError. ``ReadOnlySession`` exposes ``request`` but
-allows only GET/HEAD. Every other verb raises ``PermissionError``.
+``collect_from_index.HttpDrive`` calls ``session.request(...)``. The wrapper allows
+GET and HEAD through that method and raises ``PermissionError`` for other verbs.
 
-``identity_encoding=True`` adds ``Accept-Encoding: identity`` to every request that does
-not set it. The pinned ``old607_launcher._control`` reads ``response.raw`` without that
-header; with the requests default (``gzip, deflate``) Drive may return compressed bytes,
-so its byte/SHA pin fails (C4 r2: "Control payload or stable metadata pin differs").
+``identity_encoding=True`` sets ``Accept-Encoding: identity`` when the caller supplies
+no encoding. The loader for the archived 607-image scratch pool hashes bytes from
+``response.raw``, so a compressed response would fail its byte and SHA checks.
 
 Non-paid Drive reads that hit a rate limit (429, or 403 with a rate-limit reason) are
 retried with exponential backoff, at most ``max_rate_retries`` times. Nothing here
@@ -97,7 +94,7 @@ class ReadOnlySession:
         self.max_rate_retries, self.base_delay = max_rate_retries, base_delay
         self.identity_encoding = identity_encoding
 
-    # --- allowed -------------------------------------------------------------
+    # Read methods
     def request(self, method, url, **kwargs):
         verb = str(method).upper()
         if verb not in READ_METHODS:
@@ -133,7 +130,7 @@ class ReadOnlySession:
     def head(self, url, **kwargs):
         return self.request("HEAD", url, **kwargs)
 
-    # --- refused -------------------------------------------------------------
+    # Write methods
     def _refuse(self, *args, **kwargs):
         raise PermissionError("Read-only session: write verbs are not implemented")
 

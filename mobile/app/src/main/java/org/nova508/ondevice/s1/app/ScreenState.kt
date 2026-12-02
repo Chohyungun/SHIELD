@@ -13,7 +13,7 @@ import org.nova508.ondevice.s1.pipeline.Receipt
 import org.nova508.ondevice.s1.pipeline.RecordStore
 
 /**
- * 분석 화면 한 건의 표시 상태(검증 규칙, 미니스펙 §11). Android `AnalysisActivity` 는 이 값을 그리기만 한다.
+ * `AnalysisActivity`가 그리는 분석 화면 한 건의 상태.
  * 화면 문자열은 사건 · 레코드 바이트에 들어가지 않는다. 배지는 catalog 문장에 끼워 넣지 않는 별도 UI 요소다.
  */
 data class ScreenState(

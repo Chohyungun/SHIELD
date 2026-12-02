@@ -1,4 +1,4 @@
-"""단계 5: export CLI · manifest · 산출물별 sidecar(게이트 C2) · 모델 식별 4요소 일치(게이트 X1)."""
+"""export CLI와 sidecar v2의 모델 식별값을 확인한다."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pytest
 from export import cli, manifest, realdata
 
 CONFIG = Path("export/configs/standin_tiny.yaml")
-GOLDEN_DIR = Path("tests/fixtures/contracts")  # B · 지식 모듈 골든 fixture 배포 위치(검토 지정 전 가정)
+GOLDEN_DIR = Path("tests/fixtures/contracts")  # 공통 모델 계약 fixture
 
 
 @pytest.fixture(scope="module")
@@ -92,7 +92,7 @@ def test_manifest_has_no_absolute_paths(run_dir):
 
 
 def test_identity_carried_sidecar_to_header_to_event(run_dir):
-    # 게이트 X1: sidecar → 측정 세션 header → D 이벤트 model 블록이 4요소를 같은 값으로 나른다.
+    # sidecar, 측정 세션 헤더, 이벤트 모델 기록의 식별값 네 개가 같아야 한다.
     for art in _load(run_dir / "export_manifest.json")["artifacts"]:
         side = _load(run_dir / art["sidecar"])
         header = manifest.header_model_block(side, file_bytes=art["bytes"])
@@ -136,7 +136,7 @@ def test_cli_checkpoint_config_fails_closed_without_approval(tmp_path, monkeypat
 
 
 def test_cli_refuses_non_d19_frame_config(tmp_path, monkeypatch):
-    # D19(검증 규칙): M507 v3 설정(frame: stored_no_exif_rotation)은 다시 변환하지 않는다 — 승인이 있어도 거부.
+    # 승인이 있어도 옛 저장 프레임(stored_no_exif_rotation)을 쓰는 M507 v3 설정은 거부한다.
     import yaml
 
     cfg = tmp_path / "realdata.yaml"
@@ -155,7 +155,7 @@ def test_cli_refuses_existing_run_dir(run_dir):
 
 
 @pytest.mark.skipif(not (GOLDEN_DIR / "golden_event_v0.json").exists(),
-                    reason="B golden_detections_v0 · D golden_event_v0 미배포(게이트 X1 공용 fixture 대기)")
+                    reason="공통 검사 사건 샘플 golden_event_v0.json이 공개 시험 자료에 없음")
 def test_golden_event_identity_roundtrip():
     event = _load(GOLDEN_DIR / "golden_event_v0.json")
     assert len(manifest.identity(event["model"])) == 4

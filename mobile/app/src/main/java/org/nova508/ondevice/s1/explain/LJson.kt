@@ -20,8 +20,8 @@ import org.nova508.ondevice.s1.json.StrictJsonReader
  * 두 입구:
  *  - [read]: 언어모델 계약 v0.2 읽기 profile `nova508.s1.json-reader.v1`(5a4f1ae `s1_phone_contract_v02.read_json`) — 봉투 · 사건 ·
  *    요청 · 레코드 · stub 목록. 한도 위반은 `INVALID_JSON`/parse, 외톨이 서로게이트 escape 는 값에 남는다.
- *  - [parse]: 채택 코어(b23d8dc) 안의 parse. L 코어에는 읽기 한도가 없다(L v0.2 머리말: S2 항목) — C 는 한도 · 외톨이
- *    서로게이트를 C 진단([org.nova508.ondevice.s1.S1CFailure])으로 둔다(정본 결과 미고정 · 보류).
+ *  - [parse]: 채택 코어(b23d8dc) 안의 parse. 언어모델 코어에는 읽기 한도가 없다(계약 v0.2 머리말: S2 항목) — 앱은 한도 · 외톨이
+ *    서로게이트를 앱 진단([org.nova508.ondevice.s1.S1CFailure])으로 둔다(정본 결과 미고정 · 보류).
  */
 object LJson {
     fun parse(raw: ByteArray): JsonValue = mapped { StrictJsonReader.read(raw, StrictJsonReader.Profile.GUARDED) }

@@ -183,7 +183,7 @@ def test_macosx_members_are_skipped(tmp_path):
     assert res.summary["members"]["macosx_skipped"] == 2
 
 
-# --------------------------------------------------------------------------- 경계값
+# 경계값
 
 
 def _ann(seg, bbox, area, cid=204):

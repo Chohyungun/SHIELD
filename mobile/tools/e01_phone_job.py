@@ -413,6 +413,24 @@ def collect_session(adb, out, extras, inputs, model_sha, timeout):
         return {"end_reason": footer["end_reason"], "summary": summary, "provenance": provenance}
 
 
+def _bind_transfer_files(adb, files, inputs, bundle):
+    for path in files:
+        remote = f"{adb.roots[0]}/{path.name}"
+        adb.files[remote] = path
+        row = next(r for r in inputs["images"] if r["file"] == path.name)
+        expected_sha = row["sha256"]
+        if inputs["kind"] == "real":
+            expected_sha = next(r["image_sha256"] for r in bundle["selection"]["rows"]
+                                if r["alias"] == path.name)
+        adb.expected[remote] = {"sha256": expected_sha, "bytes": row["bytes"]}
+    for item in bundle["artifacts"].values():
+        for path, checksum in ((item["path"], item["sha256"]),
+                               (item["sidecar_path"], item["sidecar_sha256"])):
+            remote = f"{adb.roots[1]}/{path.name}"
+            adb.files[remote] = path
+            adb.expected[remote] = {"sha256": checksum, "bytes": path.stat().st_size}
+
+
 def run_job(args, *, runner=None):
     out = Path(args.out)
     if out.is_symlink() or out.resolve().is_relative_to(Path(args.publication).resolve()):
@@ -455,21 +473,7 @@ def run_job(args, *, runner=None):
         write_json(out / "input_manifest.json", inputs)
         adb = GuardedAdb(args.serial, args.job_id, runner=runner, adb=args.adb)
         result["device"] = preflight(adb, Path(args.apk))
-        for path in files:
-            remote = f"{adb.roots[0]}/{path.name}"
-            adb.files[remote] = path
-            row = next(r for r in inputs["images"] if r["file"] == path.name)
-            expected_sha = row["sha256"]
-            if args.kind == "real":
-                expected_sha = next(r["image_sha256"] for r in bundle["selection"]["rows"]
-                                    if r["alias"] == path.name)
-            adb.expected[remote] = {"sha256": expected_sha, "bytes": row["bytes"]}
-        for item in bundle["artifacts"].values():
-            for path, checksum in ((item["path"], item["sha256"]),
-                                   (item["sidecar_path"], item["sidecar_sha256"])):
-                remote = f"{adb.roots[1]}/{path.name}"
-                adb.files[remote] = path
-                adb.expected[remote] = {"sha256": checksum, "bytes": path.stat().st_size}
+        _bind_transfer_files(adb, files, inputs, bundle)
         binding = {
             "job_id": args.job_id, "publication_id": args.publication_id,
             "run_id": bundle["target"].run_id, "inputs": inputs}

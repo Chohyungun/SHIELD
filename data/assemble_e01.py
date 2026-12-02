@@ -1,17 +1,21 @@
-"""E01 서브셋 조립(Colab, 또는 승인된 Mac — 입력 접근 승인) — data.e01_subset 의 선택 목록 → 데이터 서브셋 형식 → 학습 어댑터 형식 ZIP.
+"""검증한 선택 목록으로 E01 학습 서브셋을 조립한다.
 
-흐름: 선택 폴더 SHA256SUMS 검증 → (v1) Collector 초기 part manifest 로 c156 후보 풀기(같은 묶음 상한 · 순위)
-→ 이미지 멤버 읽기(스크래치 = 선별본 part ZIP, sha256 대조 / 정상 · 원천 스크래치 = 원천 ZIP, CRC 대조)
-→ 프레임(D19, 1103a-5): 라벨 프레임 = EXIF 적용 프레임(결함 · 정상 모두). EXIF 적용 뒤 크기 ≠ 라벨 크기만 A10 으로
-제외하고, 바이트 · 상자는 바꾸지 않는다(로더가 EXIF 를 적용해 읽는다). frame_note = ok | exif_applied:<태그>
-→ (선택) 칸별 정상 비율 상한 트림: 보호 목록(v1) 밖 정상을 시드 순위 뒤에서 뺀다 → 라벨 멤버 sha256 대조 → 데이터 서브셋
-(tar shard · 표 · COMPLETE) → data.b_adapter.adapt_for_b → 한 개의 ZIP(STORED) + .sha256 을 새 파일로.
+선별 ZIP의 스크래치 이미지는 SHA-256을, 정상 이미지와 원천 스크래치는 원천 ZIP의
+CRC를 대조한다. 라벨 멤버도 각각 SHA-256을 대조한다. EXIF 방향을 적용한 크기가
+라벨과 다르면 A10으로 제외한다. 이미지 바이트와 상자는 그대로 두고 `frame_note`에
+방향을 기록한다. 정상 비율 상한을 적용할 때는 보호 목록 밖의 정상 이미지를
+시드 순서의 뒤에서부터 뺀다.
 
-이미지 바이트는 VM(staging)에만 있다. Mac(runtime=mac, 사용자 결정 D16)에서는 Drive 마운트의 image_root
-아래만 읽고, staging · 학습 폴더 · ZIP 은 모두 ~/nova508_data/subsets/ 아래에 두며 용량 상한(nova_data_cap)을
-먼저 확인한다. 디스크 정점을 줄이려고 중간 서브셋은 학습 폴더를 만든 뒤 지우고(같은 디스크면 하드링크),
-ZIP 은 staging 에서 출력 이름으로 링크한다. 출력 ZIP 은 기존 파일이면 거부한다. 골든 프레임 = EXIF 회전 표지가 있는
-상자 이미지 가운데 train split 의 첫 image_key(모바일 전달용, 평가 자산이 아닌 것 — D19 뒤에는 포함된 이미지).
+Colab에서는 VM에 이미지를 둔다. Mac CLI는 `configs/local/data.yaml`에서
+`mode: real`, `runtime: mac`, 승인 필드 `by`, `at`, `ref`를 읽는다. 선별본,
+정상·원천 이미지 ZIP, 라벨 ZIP 폴더는 승인된 194 데이터셋 `image_root` 안에 둔다.
+Mac에서 `--staging`과 `--b-out`은 `~/nova508_data/subsets/` 아래에 둔다.
+조립 전에 용량 상한을 확인한다. 최종 `--out-zip`과 해시 파일은 그 경로 아래나 원천 데이터셋 밖의
+`nova508_work/subsets/` 아래에 새 파일로 게시할 수 있다.
+
+shard와 표로 학습용 ZIP(STORED)을 만든다. 학습 폴더가 준비되면 중간 서브셋을
+지워 디스크 사용량을 줄인다.
+골든 프레임은 train에서 EXIF 회전 표시가 있는 상자 이미지 중 첫 `image_key`다.
 """
 
 from __future__ import annotations
@@ -49,9 +53,8 @@ from data.paths import (
 )
 from data.zipio import list_members, read_member
 
-ASSEMBLER_VERSION = "a-assemble-e01-v4"  # v4: D19 EXIF 적용 프레임 = 라벨 프레임 · 정상 비율 트림
-# (이전) v3  # v2: A10 은 상자 있는 이미지에만(1102e) · frame_note 열
-# v3: collect_source "source:" 스크래치 행은 원천 폴더에서 crc32 대조로 읽는다(1103a-3, 구현 규약)
+ASSEMBLER_VERSION = "a-assemble-e01-v4"  # 라벨 좌표는 EXIF 적용 프레임 기준
+# 원천 ZIP에서 읽는 스크래치 행에는 이 접두어가 붙는다.
 SOURCE_PREFIX = "source:"
 EXIF_SWAP = {5, 6, 7, 8}  # 90° 계열 — 적용 뒤 가로세로가 바뀐다
 SHARD_MAX_BYTES = 512 * 1024**2
@@ -102,7 +105,7 @@ def _boxes(sel: Path) -> dict:
     return out
 
 
-TRIM_SPLITS = ("train", "val")  # 1103a-6: ρ 는 학습 균형 규칙 — 공통 보류 · 사일로 test 는 정상을 빼지 않는다
+TRIM_SPLITS = ("train", "val")  # holdout과 사일로 test의 정상 이미지는 유지한다.
 
 
 def trim_normals(kept: dict, ratio: float, protect: set, seed: int,
@@ -268,8 +271,8 @@ def _assemble(sel, meta_sel, rows, boxes, parts_dir, normal_dir, labels, staging
                     raise AssembleError(f"{src}::{member} crc32 differs from listing")
                 with Image.open(io.BytesIO(data)) as im:
                     size, orient = im.size, im.getexif().get(0x0112)
-                # D19(1103a-5): 라벨 프레임 = EXIF 적용 프레임(결함 · 정상 모두). 바이트 · 상자는 그대로 두고
-                # EXIF 적용 뒤 크기 ≠ 라벨 크기만 제외한다.
+                # 정상과 결함 이미지 모두 EXIF 적용 크기를 라벨과 대조한다.
+                # 원본 이미지와 상자는 그대로 둔다.
                 applied = (size[1], size[0]) if orient in EXIF_SWAP else size
                 if applied != (int(r["width"]), int(r["height"])):
                     excluded[r["image_key"]] = "A10.size_mismatch_exif_applied"

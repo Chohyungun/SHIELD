@@ -58,3 +58,14 @@ def test_config_hash_is_stable_and_sensitive():
     assert config_sha256(a) == config_sha256(b)
     assert config_sha256(a) != config_sha256(c)
     assert len(config_sha256(a)) == 64
+
+
+@pytest.mark.parametrize(("scope", "limit"), [("run", 200), ("stage", 100)])
+def test_e02_mosaic_off_limit_depends_on_scope(scope, limit):
+    paths = [BASE, BASE.with_name("e02_v1.yaml")]
+    scope_override = f"e02_augment.mosaic_off_scope={scope}"
+    limit_override = "e02_augment.mosaic_off_epochs"
+    cfg = load_config(paths, [scope_override, f"{limit_override}={limit}"])
+    assert cfg.e02_augment.mosaic_off_epochs == limit
+    with pytest.raises(ValidationError, match="mosaic-off epochs|mosaic_off_epochs"):
+        load_config(paths, [scope_override, f"{limit_override}={limit + 1}"])

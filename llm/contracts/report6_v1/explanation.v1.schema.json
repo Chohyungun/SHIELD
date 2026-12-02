@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nova508:bundle_explanation:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bundle_id", "generator", "retrieved", "text_summary", "text_rationale",
+    "causes", "actions", "generated_at", "latency_ms", "status"
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["model_id", "gguf_sha256", "sft_run_id", "prompt_template_sha"],
+      "properties": {
+        "model_id": {"type": "string", "minLength": 1},
+        "gguf_sha256": {"$ref": "#/$defs/sha256"},
+        "sft_run_id": {"type": ["string", "null"], "minLength": 1},
+        "prompt_template_sha": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "reference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["entry_id", "doc_id", "page", "section"],
+      "properties": {
+        "entry_id": {"$ref": "#/$defs/sha256"},
+        "doc_id": {"type": "string", "minLength": 1},
+        "page": {"type": "string", "minLength": 1},
+        "section": {"type": ["string", "null"]}
+      }
+    },
+    "candidate": {
+      "type": "object", "additionalProperties": false, "required": ["text", "entry_id"],
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "entry_id": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  },
+  "properties": {
+    "bundle_id": {"type": "string", "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"},
+    "generator": {"oneOf": [{"$ref": "#/$defs/provenance"}, {"type": "null"}]},
+    "retrieved": {"type": "array", "maxItems": 4, "uniqueItems": true, "items": {"$ref": "#/$defs/reference"}},
+    "text_summary": {"type": "string"},
+    "text_rationale": {"type": "string"},
+    "causes": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/candidate"}},
+    "actions": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/candidate"}},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "latency_ms": {"type": "integer", "minimum": 0},
+    "status": {"enum": ["ok", "no_kb_hit", "failed"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "no_kb_hit"}}},
+      "then": {"properties": {"retrieved": {"maxItems": 0}, "causes": {"maxItems": 0}, "actions": {"maxItems": 0}}}
+    },
+    {
+      "if": {"properties": {"status": {"const": "failed"}}},
+      "then": {"properties": {"causes": {"maxItems": 0}, "actions": {"maxItems": 0}}}
+    }
+  ]
+}

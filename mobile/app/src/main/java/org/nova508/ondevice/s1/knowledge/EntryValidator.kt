@@ -11,8 +11,8 @@ import org.nova508.ondevice.s1.json.JStr
 import org.nova508.ondevice.s1.json.JsonValue
 
 /**
- * D `entry_hash` :52 · `unique` :85 · `dependency_order` :94 · `validate_entries` :196 이식.
- * 전역 손상은 예외(`K_*`), 보통의 부적격은 항목별 사유 목록으로 돌려준다(D 와 같음).
+ * Python의 `validate_entries`와 같은 항목 해시, 키 중복, 의존 순서 검사를 적용한다.
+ * 전역 손상은 예외(`K_*`), 보통의 부적격은 항목별 사유 목록으로 돌려준다.
  */
 object EntryValidator {
     const val MAX_ENTRIES = 4096

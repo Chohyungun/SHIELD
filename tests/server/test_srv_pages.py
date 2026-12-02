@@ -1,4 +1,4 @@
-"""웹 화면(D-5) — 화면 × 상태(data-state), 폼 검토 흐름, 같은 출처 확인, 이스케이프, 외부 URL 0."""
+"""화면 상태, 보고서 검토 폼, 같은 출처 검사와 HTML 이스케이프 시험."""
 
 from __future__ import annotations
 
@@ -30,8 +30,6 @@ def _register_and_deploy(client, model=SYNTH_MODEL):
         "model_id": model["model_id"], "model_version": model["model_version"],
         "artifact_sha256": model["artifact_sha256"], "set_by": "운영자"})
 
-
-# ---- 목록 ----------------------------------------------------------------------
 
 def test_list_empty_state(client):
     r = client.get("/")
@@ -99,8 +97,6 @@ def test_db_error_page_503(client, monkeypatch):
     assert "Traceback" not in r.text and "database is locked" not in r.text
 
 
-# ---- 상세 ----------------------------------------------------------------------
-
 def test_detail_metadata_not_sent(client):
     ev = make_event(seed=210, policy="metadata", n_det=2).event
     post_event(client, ev)
@@ -149,8 +145,6 @@ def test_detail_escapes_text(client):
     r = client.get("/")
     assert "<script>alert(1)</script>" not in r.text
 
-
-# ---- 보고서 검토 · 이력 ---------------------------------------------------------
 
 def _posted(client, seed=220, **kw):
     ev = make_event(seed=seed, policy="metadata", n_det=1, **kw).event
@@ -249,7 +243,7 @@ def test_form_post_requires_same_origin(client):
 
 
 def test_form_review_of_unseen_revision_409(client):
-    """1024d I1: 1판 화면의 승인 폼은 그 사이 2판이 생기면 409 + "새 판 있음" 안내."""
+    """1판을 보는 사이 2판이 생기면 409와 "새 판 있음" 안내를 반환한다."""
     ev = _posted(client, seed=227)
     page = client.get(f"/events/{ev['event_id']}/report?mode=review").text
     assert 'name="revision" value="1"' in page
@@ -280,8 +274,6 @@ def test_report_404(client):
     assert r.status_code == 404 and _state(r.text) == "error"
 
 
-# ---- 모델 · 운영 ----------------------------------------------------------------
-
 def test_models_page_states(client):
     r = client.get("/models")
     assert _state(r.text) == "empty" and "등록 모델 없음" in r.text
@@ -299,10 +291,8 @@ def test_ops_page_lists_conflicts(client):
     r = client.get("/ops")
     assert r.status_code == 200 and _state(r.text) == "ready"
     assert ev["event_id"] in r.text and "동기화 충돌" in r.text
-    assert "sync_conflict" in r.text  # D-3: 충돌 알림(dry-run)
+    assert "sync_conflict" in r.text  # 충돌 알림(dry-run)
 
-
-# ---- 공통 ----------------------------------------------------------------------
 
 def test_static_assets_and_security_headers(client):
     assert client.get("/static/app.css").status_code == 200
@@ -317,13 +307,13 @@ def test_static_assets_and_security_headers(client):
 @pytest.mark.parametrize("path", sorted(p for p in WEBAPP.rglob("*") if p.is_file()
                                         and p.suffix in {".html", ".css", ".js"}))
 def test_no_external_urls_in_webapp(path):
-    """CDN · 외부 폰트 등 외부 호출 0(1단계 규칙)."""
+    """CDN, 외부 글꼴 등의 URL을 페이지에 넣지 않는다."""
     text = path.read_text(encoding="utf-8")
     assert not re.search(r"https?://", text), path
 
 
 def test_refresh_target_exists_in_empty_states(client):
-    """1024d I2: 빈 목록 · 필터 결과 없음에도 갱신 대상(#events-table) 이 있어야 새 이벤트가 보인다."""
+    """목록이나 필터 결과가 비어도 새 이벤트를 표시할 #events-table이 있어야 한다."""
     r = client.get("/")
     assert _state(r.text) == "empty"
     assert 'id="events-table"' in r.text and 'data-list-state="empty"' in r.text

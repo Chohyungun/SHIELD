@@ -1,4 +1,4 @@
-# E01 배포 변환(E01 v1 의 보고 체크포인트 = last, Colab) — sidecar v2(검증 규칙), 사건 v0.2 생산 가능 판.
+# E01의 마지막 보고용 체크포인트를 변환한다. sidecar v2를 만들며 검사 사건 v0.2에 쓸 수 있다.
 # 체크포인트 · 보정 · 대조 이미지 경로와 sha, 그리고 run_id(비교군 · 시드마다 다름)는 명령 인수로만 준다.
 # 실데이터 경로는 configs/local/realdata.yaml(미추적) 의 approved_roots 아래만 허용된다.
 config_version: 1
@@ -8,20 +8,20 @@ model:
   kind: checkpoint        # ultralytics .pt, --checkpoint-sha256 대조 뒤 적재
   arch: yolo11n
   nc: 1
-  run_id: null            # --run-id 로 준다(E01 비교군 · 시드 — B 의 checkpoints/<run_id>)
+  run_id: null            # --run-id로 E01 비교군과 시드를 식별한다. 학습 체크포인트 폴더 이름과 같아야 한다.
   model_version: 0.1.0-e01
-  class_map_version: e01-scratch-nc1-v1   # E 등록 맵(index 0 ↔ category_id 302), export/class_maps/ 사본
-contract_version: nova508.model_io/v0     # B 레코드 문자열 그대로(Q6) — 기하 판은 sidecar model_io 블록이 v0.1 로 싣는다
-imgsz: [640, 640]         # [H, W] — B e01_v1 imgsz
+  class_map_version: e01-scratch-nc1-v1   # 서버 등록 맵의 사본. index 0은 category_id 302다.
+contract_version: nova508.model_io/v0     # 학습 레코드의 문자열을 유지한다. 좌표 규약은 sidecar model_io의 v0.1이다.
+imgsz: [640, 640]         # [H, W], E01 학습과 같은 입력 크기
 opset: 17
 precisions: [fp32, fp16, int8]
 quant_type: per-channel
-calibration: {source: image_dir, n: 128, seed: 0}   # B e01_v1 머리말 · 평가 계약 v1 D12: 이 실행의 train 128장 시드 0
+calibration: {source: image_dir, n: 128, seed: 0}   # E01 변환 안내: 이 실행의 train 128장을 시드 0으로 고른다.
 compare: {kinds: [image_dir], n: 8, seed: 0}         # val 이미지 대조(학습 · 선택 · 보정에 쓰지 않음)
 output:
   kind: raw
   box_format: cxcywh
-  box_units: normalized_input   # model_io v0.1 §6 이름. INT8 점수 보존(02_C_report §13-2)
+  box_units: normalized_input   # 좌표를 입력 크기로 나눠 INT8 출력에서 좌표와 점수의 범위 차이를 줄인다.
   score: sigmoid
 preprocess: {color: RGB, range: [0.0, 1.0], letterbox_pad: 114, resize: bilinear, frame: exif_applied}
-thresholds: {score: 0.25, iou: 0.7, max_det: 300, status: e01_contract_v1}  # model_io v0.1 §7 deploy profile(R4)
+thresholds: {score: 0.25, iou: 0.7, max_det: 300, status: e01_contract_v1}  # configs/train/model_io_v01.md의 E01 배포 상한

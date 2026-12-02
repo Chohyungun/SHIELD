@@ -8,7 +8,7 @@
         --calib-dir <yolo/train/images> --compare-dir <yolo/val/images>
 
 Mac(합성 · 소형) 과 Colab(실 체크포인트) 이 같은 명령을 쓴다. 실 체크포인트(model.kind=checkpoint) 는
-ultralytics .pt 를 sha256 대조 뒤 적재한다(1102a). 실데이터 경로(--calib-dir · --compare-dir) 는 로컬 승인
+Ultralytics .pt 파일의 SHA-256을 대조한 뒤 불러온다. 실데이터 경로(--calib-dir · --compare-dir) 는 로컬 승인
 설정(configs/local/realdata.yaml) 아래만 허용한다. 출력 디렉터리는 비어 있어야 한다(append-only, 덮어쓰기 없음).
 """
 
@@ -79,7 +79,7 @@ def build_model(cfg: dict, args: argparse.Namespace | None = None):
 
 
 def class_list(class_map_version: str, nc: int, sidecar_version: int = 1) -> list[dict]:
-    """sidecar classes. v2 는 E 등록 맵 사본의 행(category_id), 미등록 맵은 거부. v1 은 예전 꼴(측정 전용)."""
+    """sidecar v2는 서버 등록 클래스 맵의 category_id를 사용한다. v1은 측정용 형식을 사용한다."""
     if sidecar_version == 2:
         return manifest.sidecar_classes(class_map_version, nc)
     if class_map_version == "synth-cmap-0":  # v1(측정 전용) 예전 꼴 — 사건을 만들지 않는다
@@ -170,8 +170,8 @@ def convert(args: argparse.Namespace) -> int:
     approval = realdata.load_approval(realdata.LOCAL_CONFIG) if real else None
     frame = cfg.get("preprocess", {}).get("frame")
     if frame not in (None, "exif_applied"):
-        # D19: realdata.read_label_frame 은 EXIF 를 적용한다. 다른 프레임을 선언한 설정(예: M507 v3 의
-        # stored_no_exif_rotation)으로 다시 변환하면 sidecar 선언과 실제 입력이 어긋나므로 거부한다.
+        # realdata.read_label_frame은 EXIF 방향을 적용한다. 저장 방향을 그대로 쓰는 설정을 받으면
+        # sidecar의 입력 좌표와 실제 처리한 프레임이 달라지므로 거부한다.
         raise ValueError(f"preprocess.frame {frame!r} not supported since D19 (exif_applied only)")
     out = Path(args.out)
     if out.exists() and any(out.iterdir()):

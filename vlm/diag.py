@@ -1,4 +1,4 @@
-"""Diagnostic label (072c): fixed prompt rendering, response validation, JSONL records,
+"""Diagnostic labelling: fixed prompts, response validation, JSONL records,
 deterministic pilot sampling. Pure functions; no I/O except reading the prompt file."""
 from __future__ import annotations
 

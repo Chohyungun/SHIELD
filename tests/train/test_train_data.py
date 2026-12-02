@@ -120,7 +120,7 @@ def test_hflip_mirrors_boxes(imported_subset):
     assert torch.allclose(f["bboxes"][:, 1:], p["bboxes"][:, 1:], atol=1e-6)
 
 
-# 프레임 규약 D19(실행 조건): 라벨 크기 · 상자 = EXIF 적용 프레임. 적용 프레임 → 저장 프레임 역변환.
+# 라벨 크기와 상자는 EXIF 적용 프레임 기준이다. 시험 파일을 만들 때 저장 프레임으로 역변환한다.
 _STORE_FROM_APPLIED = {
     6: Image.Transpose.ROTATE_90,  # 저장 프레임을 시계 방향 90° 돌리면(표지 6) 적용 프레임
     8: Image.Transpose.ROTATE_270,
@@ -139,7 +139,7 @@ def _write_exif_image(path, applied: np.ndarray, orientation: int) -> None:
 
 
 def _applied_with_marker(w: int, h: int, box) -> np.ndarray:
-    x, y, bw, bh = (int(round(v)) for v in box)
+    x, y, bw, bh = (round(v) for v in box)
     arr = np.empty((h, w, 3), np.uint8)
     arr[:] = _BG
     arr[y : y + bh, x : x + bw] = _MARK
