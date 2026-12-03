@@ -8,9 +8,11 @@
 
 생산라인의 강판은 정해진 위치에서 촬영할 수 있지만, 작업자가 선박 외판을 찍을 때는 거리와 각도가 달라집니다. 공장별 사진을 한곳에 모으기도 어렵습니다. SHIELD는 이 조건에서 세 가지를 따로 묻습니다. 사진 대신 가중치를 공유하면 검출 성능이 얼마나 달라지는지, 학습한 모델을 휴대폰에 옮겨도 같은 부위를 찾는지, 문헌을 붙인 설명이 작업자의 수정을 줄이는지를 비교합니다. [고정 카메라를 사용한 조선소 도장 검사 연구](https://www.mdpi.com/2076-3417/12/5/2412)
 
-[![그림 1. 세 클라이언트와 글로벌 모델의 FedAvg 왕복, DeepSeek 근거 검토와 합성 문답 분할, 세 가지 SFT 비교, 실기기·사용자 평가, 드론·철판 시연 계획](docs/diagrams/experimental-design.png)](docs/diagrams/experimental-design.png)
+[![SHIELD 아키텍처. 세 공장의 학습 결과가 휴대폰 검출기에 모인다. 촬영한 영상에서 얻은 검출 기록과 문헌 검색 결과가 설명 모델의 입력이 되고, 보고서는 USB를 거쳐 작업자에게 전달된다.](docs/diagrams/experimental-design.png)](docs/diagrams/experimental-design.png)
 
-그림 1. (a) 남색 화살표를 따라가면 각 공장이 학습한 가중치가 글로벌 모델에 모인다. 서버는 표본 수로 가중 평균한 모델을 청록색 화살표를 따라 세 공장에 돌려보낸다. (b) DeepSeek가 검토한 문헌 근거에서 원인·조치 항목을 골라 합성 문답을 구성했다. 같은 기반 모델과 학습 자료로 LoRA·QLoRA·CAR-LoRA를 비교한 뒤 LoRA를 배포에 사용했다. (c–e)는 실물 폰 검출 시험, 사용자 검토, 드론으로 철판을 촬영하는 시연 계획이다. 삽화는 검사 장면을 설명하기 위해 그렸다. [큰 PNG](docs/diagrams/experimental-design.png) · [확대용 그림](docs/diagrams/experimental-design.svg)
+**그림 1. SHIELD의 학습과 현장 추론.** 가운데 검은 화살표를 따라가면 한 번의 검사가 보인다. 휴대폰의 YOLO가 찾은 종류·좌표·점수로 문헌을 검색하고, Qwen은 그 관찰값과 근거 문장을 함께 받아 설명을 쓴다. 작업자는 USB로 옮긴 보고서와 촬영 자료를 대조해 판정을 남긴다.
+
+검출기 위의 남색 선은 각 공장의 로컬 가중치가 글로벌 모델로 모이는 경로이고, 청록색 선은 가중 평균한 모델이 같은 공장으로 돌아가는 경로다. 오른쪽 보라색 선은 합성 문답으로 비교한 세 미세조정 방법 가운데 배포에 택한 LoRA가 Q4 설명 모델에 닿는 경로다. 점선은 시험 자료나 평가 대상을 해당 채점 절차에 연결한다. 도장면과 촬영 장면은 설명용 삽화다. [PNG 크게 보기](docs/diagrams/experimental-design.png) · [벡터 그림 확대](docs/diagrams/experimental-design.svg)
 
 <details>
 <summary>실험별 비교 조건과 방법의 근거</summary>
