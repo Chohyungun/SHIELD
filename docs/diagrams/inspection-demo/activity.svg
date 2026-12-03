@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" role="img" aria-labelledby="title desc"><title id="title">촬영에서 재촬영 요청까지</title><desc id="desc">활동을 맡는 사람과 장치를 열로 나누고, 검토 결과에 따라 어느 단계로 돌아가는지 표시했습니다.</desc><defs><marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M0,1 L11,6 0,11 z" fill="#54746e"/></marker></defs><g font-family="Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1440" height="810" rx="0" fill="#fafbf7" stroke="none" stroke-width="2"/>
+<text x="58" y="58" text-anchor="start" font-size="23" font-weight="700" fill="#167463">UML · 활동</text>
+<text x="58" y="124" text-anchor="start" font-size="52" font-weight="750" fill="#173834">촬영에서 재촬영 요청까지</text>
+<text x="60" y="176" text-anchor="start" font-size="26" font-weight="400" fill="#405c57">활동을 맡는 사람과 장치를 열로 나누고, 검토 결과에 따라 어느 단계로 돌아가는지 표시했습니다.</text>
+<polyline points="58,201 1382,201" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<rect x="60" y="252" width="388" height="423" rx="8" fill="#f2f5f0" stroke="#bfcec6" stroke-width="2"/>
+<text x="82" y="292" text-anchor="start" font-size="19" font-weight="600" fill="#167463">촬영자·폰</text>
+<rect x="527" y="252" width="388" height="423" rx="8" fill="#f2f5f0" stroke="#bfcec6" stroke-width="2"/>
+<text x="549" y="292" text-anchor="start" font-size="19" font-weight="600" fill="#167463">USB 수집기</text>
+<rect x="990" y="252" width="388" height="423" rx="8" fill="#f2f5f0" stroke="#bfcec6" stroke-width="2"/>
+<text x="1012" y="292" text-anchor="start" font-size="19" font-weight="600" fill="#167463">검토자</text>
+<circle cx="107" cy="336" r="10" fill="#173834"/>
+<polyline points="119,336 190,336" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<rect x="190" y="308" width="205" height="60" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="292.5" y="347.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">촬영 시작</text>
+<rect x="106" y="416" width="295" height="76" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="253.5" y="463.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">이벤트·사진 저장</text>
+<rect x="106" y="548" width="295" height="76" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="253.5" y="595.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">검사 묶음 전송</text>
+<polyline points="287,368 287,416" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="255,492 255,548" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<rect x="564" y="548" width="315" height="76" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="721.5" y="595.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">검증·보고서 생성</text>
+<polyline points="401,586 564,586" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<rect x="1020" y="548" width="325" height="76" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1182.5" y="595.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">사진 확대·판단 저장</text>
+<polyline points="879,586 1020,586" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polygon points="1183,363 1239,408 1183,453 1127,408" fill="#faf1e4" stroke="#54746e" stroke-width="2"/>
+<polyline points="1183,548 1183,455" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="1239,408 1319,408" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<circle cx="1340" cy="408" r="13" fill="#173834"/>
+<circle cx="1340" cy="408" r="18" fill="none" stroke="#173834" stroke-width="2"/>
+<text x="1283" y="386" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">종료</text>
+<polyline points="1127,408 954,408 954,336 397,336" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)" stroke-dasharray="8 7"/>
+<text x="710" y="327" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">재촬영 요청을 받은 촬영자가 새 검사 시작</text>
+<polyline points="58,733 1382,733" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="778" text-anchor="start" font-size="24" font-weight="500" fill="#405c57">재촬영 시 다른 촬영 기록이 생깁니다. 검토 이력에는 누가 어떤 판단을 저장했는지 남습니다.</text>
+</g></svg>

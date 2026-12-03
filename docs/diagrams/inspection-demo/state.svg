@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" role="img" aria-labelledby="title desc"><title id="title">검사 묶음의 설명 상태와 접수 상태</title><desc id="desc">앱은 두 상태를 따로 저장합니다. 접수할 내용이 고정되면 같은 내용으로 재시도합니다.</desc><defs><marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M0,1 L11,6 0,11 z" fill="#54746e"/></marker></defs><g font-family="Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1440" height="810" rx="0" fill="#fafbf7" stroke="none" stroke-width="2"/>
+<text x="58" y="58" text-anchor="start" font-size="23" font-weight="700" fill="#167463">상태 전이도</text>
+<text x="58" y="124" text-anchor="start" font-size="52" font-weight="750" fill="#173834">검사 묶음의 설명 상태와 접수 상태</text>
+<text x="60" y="176" text-anchor="start" font-size="26" font-weight="400" fill="#405c57">앱은 두 상태를 따로 저장합니다. 접수할 내용이 고정되면 같은 내용으로 재시도합니다.</text>
+<polyline points="58,201 1382,201" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="267" text-anchor="start" font-size="19" font-weight="600" fill="#167463">설명 상태</text>
+<circle cx="85" cy="357" r="10" fill="#173834"/>
+<polyline points="96,357 159,357" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<rect x="159" y="310" width="220" height="94" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="269.0" y="366.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">미생성</text>
+<polyline points="379,357 492,357" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<rect x="492" y="310" width="220" height="94" rx="14" fill="#eaf3ee" stroke="#9cb5ad" stroke-width="2"/>
+<text x="602.0" y="366.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">생성 중</text>
+<rect x="991" y="244" width="320" height="70" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1151.0" y="288.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">설명 완료</text>
+<rect x="991" y="339" width="320" height="70" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1151.0" y="383.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">검수 근거 없음</text>
+<rect x="991" y="434" width="320" height="70" rx="14" fill="#faf1e4" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1151.0" y="478.0" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">미완료·중단</text>
+<polyline points="712,357 851,357 851,279 991,279" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="712,357 851,357 851,374 991,374" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="712,357 851,357 851,469 991,469" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="60" y="536" text-anchor="start" font-size="19" font-weight="600" fill="#167463">USB 접수 상태</text>
+<rect x="60" y="566" width="295" height="83" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="207.5" y="616.5" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">USB 미접수</text>
+<rect x="507" y="566" width="323" height="83" rx="14" fill="#eaf3ee" stroke="#9cb5ad" stroke-width="2"/>
+<text x="668.5" y="616.5" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">접수 확인 대기</text>
+<rect x="993" y="566" width="321" height="83" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1153.5" y="616.5" text-anchor="middle" font-size="26" font-weight="650" fill="#173834">접수 완료</text>
+<polyline points="355,608 507,608" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="830,608 993,608" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="431" y="586" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">내용 고정</text>
+<text x="909" y="586" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">영수증</text>
+<polyline points="718,649 718,700 599,700 599,649" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="885" y="694" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">단절 시 같은 묶음 재전송</text>
+<polyline points="58,733 1382,733" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="778" text-anchor="start" font-size="24" font-weight="500" fill="#405c57">미완료 묶음을 보낼 때는 사용자가 별도로 선택합니다. 서버가 이미 접수한 묶음에는 기존 영수증을 돌려줍니다.</text>
+</g></svg>

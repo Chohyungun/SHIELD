@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" role="img" aria-labelledby="title desc"><title id="title">촬영 현장과 검토실은 USB로 이어집니다</title><desc id="desc">현장에서는 폰이 후보를 검출하고, 검토실에서는 검사자가 근거 사진을 열어 판단합니다.</desc><defs><marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M0,1 L11,6 0,11 z" fill="#54746e"/></marker></defs><g font-family="Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1440" height="810" rx="0" fill="#fafbf7" stroke="none" stroke-width="2"/>
+<text x="58" y="58" text-anchor="start" font-size="23" font-weight="700" fill="#167463">전체 아키텍처</text>
+<text x="58" y="124" text-anchor="start" font-size="52" font-weight="750" fill="#173834">촬영 현장과 검토실은 USB로 이어집니다</text>
+<text x="60" y="176" text-anchor="start" font-size="26" font-weight="400" fill="#405c57">현장에서는 폰이 후보를 검출하고, 검토실에서는 검사자가 근거 사진을 열어 판단합니다.</text>
+<polyline points="58,201 1382,201" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="253" text-anchor="start" font-size="19" font-weight="600" fill="#167463">촬영 현장</text>
+<text x="537" y="253" text-anchor="start" font-size="19" font-weight="600" fill="#167463">Android 폰</text>
+<text x="1010" y="253" text-anchor="start" font-size="19" font-weight="600" fill="#167463">검토실</text>
+<rect x="60" y="285" width="342" height="135" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="80" y="323" text-anchor="start" font-size="27" font-weight="700" fill="#173834">촬영 입력</text>
+<text x="80" y="362" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">거치·손 촬영 카메라</text>
+<text x="80" y="393" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">또는 저장한 사진·영상</text>
+<rect x="530" y="285" width="345" height="135" rx="14" fill="#eaf3ee" stroke="#9cb5ad" stroke-width="2"/>
+<text x="550" y="323" text-anchor="start" font-size="27" font-weight="700" fill="#173834">검출과 설명</text>
+<text x="550" y="362" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">LiteRT · YOLO11s FP16</text>
+<text x="550" y="393" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">문헌 검색 · Q4 설명</text>
+<rect x="1005" y="285" width="370" height="135" rx="14" fill="#eaf3ee" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1025" y="323" text-anchor="start" font-size="27" font-weight="700" fill="#173834">수집 서버</text>
+<text x="1025" y="362" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">사진 지문 확인</text>
+<text x="1025" y="393" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">검사 묶음 접수 · 보고서 생성</text>
+<polyline points="402,357 530,357" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="465" y="334" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">프레임</text>
+<polyline points="875,357 1005,357" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="940" y="334" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">USB</text>
+<rect x="60" y="507" width="342" height="138" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="80" y="545" text-anchor="start" font-size="27" font-weight="700" fill="#173834">별도 학습 환경</text>
+<text x="80" y="584" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">가상 공장별 학습·집계</text>
+<text x="80" y="615" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">배포용 모델 변환</text>
+<rect x="530" y="507" width="345" height="138" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="550" y="545" text-anchor="start" font-size="27" font-weight="700" fill="#173834">폰 저장소</text>
+<text x="550" y="584" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">검출 이벤트 · 대표 사진</text>
+<text x="550" y="615" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">설명 상태 · USB 영수증</text>
+<rect x="1005" y="507" width="370" height="138" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1025" y="545" text-anchor="start" font-size="27" font-weight="700" fill="#173834">검사자 웹 화면</text>
+<text x="1025" y="584" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">사진 확대 · 판독</text>
+<text x="1025" y="615" text-anchor="start" font-size="22" font-weight="400" fill="#405c57">승인·반려·재촬영 이력</text>
+<polyline points="402,550 460,550 460,459 655,459 655,420" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)" stroke-dasharray="8 7"/>
+<text x="548" y="452" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">모델 배포</text>
+<polyline points="751,420 751,507" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="1188,420 1188,507" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="58,733 1382,733" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="778" text-anchor="start" font-size="24" font-weight="500" fill="#405c57">드론 기록과 촬영 시각의 대조는 별도 경로입니다. 기체 위치만으로 결함의 절대좌표를 정할 수 없습니다.</text>
+</g></svg>

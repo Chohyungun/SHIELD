@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" role="img" aria-labelledby="title desc"><title id="title">Android 보고서 코드의 책임과 의존성</title><desc id="desc">화살표는 호출하거나 사용하는 타입을 가리킵니다. 점선은 생성·조회할 때 쓰는 의존성입니다.</desc><defs><marker id="tip" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse"><path d="M0,1 L11,6 0,11 z" fill="#54746e"/></marker></defs><g font-family="Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, Malgun Gothic, sans-serif">
+<rect x="0" y="0" width="1440" height="810" rx="0" fill="#fafbf7" stroke="none" stroke-width="2"/>
+<text x="58" y="58" text-anchor="start" font-size="23" font-weight="700" fill="#167463">UML · 클래스</text>
+<text x="58" y="124" text-anchor="start" font-size="52" font-weight="750" fill="#173834">Android 보고서 코드의 책임과 의존성</text>
+<text x="60" y="176" text-anchor="start" font-size="26" font-weight="400" fill="#405c57">화살표는 호출하거나 사용하는 타입을 가리킵니다. 점선은 생성·조회할 때 쓰는 의존성입니다.</text>
+<polyline points="58,201 1382,201" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<rect x="60" y="252" width="306" height="113" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="74" y="289" text-anchor="start" font-size="26" font-weight="650" fill="#173834">ReportActivity</text>
+<polyline points="60,304 366,304" fill="none" stroke="#c1d0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="74" y="341" text-anchor="start" font-size="21" font-weight="400" fill="#405c57">목록 · 범위 선택 · 전송</text>
+<rect x="520" y="252" width="367" height="113" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="534" y="289" text-anchor="start" font-size="26" font-weight="650" fill="#173834">ReportJobs</text>
+<polyline points="520,304 887,304" fill="none" stroke="#c1d0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="341" text-anchor="start" font-size="21" font-weight="400" fill="#405c57">generate()  /  upload()</text>
+<rect x="1040" y="252" width="337" height="113" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1054" y="289" text-anchor="start" font-size="26" font-weight="650" fill="#173834">ReportState</text>
+<polyline points="1040,304 1377,304" fill="none" stroke="#c1d0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="1054" y="341" text-anchor="start" font-size="21" font-weight="400" fill="#405c57">generated()  /  received()</text>
+<rect x="60" y="510" width="306" height="113" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="74" y="547" text-anchor="start" font-size="26" font-weight="650" fill="#173834">BundleCatalog</text>
+<polyline points="60,562 366,562" fill="none" stroke="#c1d0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="74" y="599" text-anchor="start" font-size="21" font-weight="400" fill="#405c57">세션에서 묶음 목록 생성</text>
+<rect x="520" y="510" width="367" height="113" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="534" y="547" text-anchor="start" font-size="26" font-weight="650" fill="#173834">PhoneExplanation</text>
+<polyline points="520,562 887,562" fill="none" stroke="#c1d0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="599" text-anchor="start" font-size="21" font-weight="400" fill="#405c57">generate()  /  searchCorpus()</text>
+<rect x="1040" y="510" width="337" height="113" rx="14" fill="white" stroke="#9cb5ad" stroke-width="2"/>
+<text x="1054" y="547" text-anchor="start" font-size="26" font-weight="650" fill="#173834">BundleUpload</text>
+<polyline points="1040,562 1377,562" fill="none" stroke="#c1d0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="1054" y="599" text-anchor="start" font-size="21" font-weight="400" fill="#405c57">send()</text>
+<polyline points="366,308 520,308" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="887,308 1040,308" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="614,365 614,422 213,422 213,510" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)" stroke-dasharray="8 7"/>
+<polyline points="704,365 704,510" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)"/>
+<polyline points="805,365 805,449 1210,449 1210,510" fill="none" stroke="#54746e" stroke-width="3" stroke-linejoin="round" marker-end="url(#tip)" stroke-dasharray="8 7"/>
+<text x="415" y="407" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">조회</text>
+<text x="994" y="437" text-anchor="middle" font-size="20" font-weight="550" fill="#405c57">전송 시 생성</text>
+<polyline points="58,733 1382,733" fill="none" stroke="#bed0c8" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="778" text-anchor="start" font-size="24" font-weight="500" fill="#405c57">ReportState는 설명, 고정한 매니페스트와 영수증을 보관합니다. 서버 쪽 사진 검증과 커밋은 BundleService가 맡습니다.</text>
+</g></svg>

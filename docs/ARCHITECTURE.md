@@ -1,5 +1,7 @@
 # 시스템 설계
 
+[발표용 시스템 구조도와 UML 9종](diagrams/inspection-demo/README.md)에서 현장 촬영, 폰 설명, USB 접수 및 작업자 검토 경로를 볼 수 있습니다.
+
 [전체 실험 설계 그림](diagrams/experimental-design.png) · [README](../README.md) · [구현 상태](STATUS.md) · [실행 방법](QUICKSTART.md)
 
 폰에서 현장 추론과 기록을 처리합니다. 연결이 돌아오면 기록을 서버에 동기화해 함께 검토합니다. 학습은 별도 GPU 환경에서 진행합니다.
