@@ -13,6 +13,7 @@
 | 부록 22 | [활동](activity.svg) | 장치와 역할 사이의 인계, 재촬영 요청 후 새 검사 | [보기](activity.png) |
 | 부록 23 | [클래스](classes.svg) | Android 보고서 모듈의 주요 클래스와 의존 관계 | [보기](classes.png) |
 | 부록 24 | [시퀀스](sequence.svg) | 상태 조회, 매니페스트, 누락 사진, 커밋과 영수증 | [보기](sequence.png) |
+| 부록 25 | [전체 연구 설계도](../experimental-design.svg) | 두 모델의 학습·배포와 검토 단계 | [보기](../experimental-design.png) |
 
 ![촬영 현장과 검토실의 연결](architecture.svg)
 
