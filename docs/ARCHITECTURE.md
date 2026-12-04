@@ -1,8 +1,8 @@
 # 시스템 설계
 
-[발표용 시스템 구조도와 UML 9종](diagrams/inspection-demo/README.md)에서 현장 촬영, 폰 설명, USB 접수 및 작업자 검토 경로를 볼 수 있습니다.
+현장 촬영부터 USB 접수와 검토까지 이어지는 과정을 그림으로 보려면 [시스템 설계도 9종](diagrams/inspection-demo/README.md)을 여세요. 각 그림 아래에 해당 기능을 구현한 코드가 있습니다.
 
-[전체 실험 설계 그림](diagrams/experimental-design.png) · [README](../README.md) · [구현 상태](STATUS.md) · [실행 방법](QUICKSTART.md)
+[상세 연구 설계도](diagrams/research-design.png) · [README](../README.md) · [구현 상태](STATUS.md) · [실행 방법](QUICKSTART.md)
 
 폰에서 현장 추론과 기록을 처리합니다. 연결이 돌아오면 기록을 서버에 동기화해 함께 검토합니다. 학습은 별도 GPU 환경에서 진행합니다.
 
@@ -82,7 +82,7 @@ sequenceDiagram
 - 지식표: `server/report/kb/knowledge_v0.yaml`은 빈 스키마 예시입니다. 실제 문헌 발췌나 승인된 근거 묶음은 포함하지 않습니다.
 - 측정: 지연 분포·메모리·발열·배터리 추세를 함께 확인합니다.
 
-중간발표 시스템 그림은 `diagrams/*.mmd`에서 수정할 수 있습니다. [전체 실험 설계](diagrams/experimental-design.png)와 [확대용 실험 설계도](diagrams/experimental-design.svg)에서 촬영에서 작업자 판정에 이르는 경로와 각 모델의 학습·평가 연결을 따라갈 수 있습니다.
+중간발표 시스템 그림은 `diagrams/*.mmd`에서 수정할 수 있습니다. [상세 연구 설계도](diagrams/research-design.png)와 [확대용 SVG](diagrams/experimental-design-original.svg)에서 촬영에서 작업자 판정에 이르는 경로와 각 모델의 학습·평가 연결을 따라갈 수 있습니다.
 
 ## 연구 설계와 비교 조건
 

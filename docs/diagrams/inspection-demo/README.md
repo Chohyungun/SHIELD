@@ -1,27 +1,81 @@
-# SHIELD 검사 시스템 설계도
+# SHIELD 시스템 설계도
 
-촬영한 프레임에서 결함 후보를 찾고, 담당자가 근거 사진을 열어 확인할 때까지의 구현을 정리했다. SVG는 텍스트와 도형을 수정할 수 있는 원본이다. PNG는 슬라이드나 문서에 바로 넣을 수 있다.
+[프로젝트 소개](../../../README.md) · [상세 연구 설계도](../research-design.png) · [시스템 설계 문서](../../ARCHITECTURE.md)
 
-| 발표 위치 | 도식 | 설명 | PNG |
-|---|---|---|---|
-| 본문 3 | [전체 아키텍처](architecture.svg) | 학습 환경, 현장 폰, 검토실의 역할 | [보기](architecture.png) |
-| 본문 13 | [데이터 흐름도](data-flow.svg) | 촬영 프레임, 검출 이벤트, 사진, 설명, 보고서의 관계 | [보기](data-flow.png) |
-| 부록 18 | [실행 구조도](runtime.svg) | 폰 작업, 모델 자식 프로세스, USB 연결, 서버 저장소 | [보기](runtime.png) |
-| 부록 19 | [에이전트의 도구 선택과 종료](tool-routing.svg) | 실행 조건, 문헌 검색, 생성 전용 분기, 검증과 종료 | [보기](tool-routing.png) |
-| 부록 20 | [상태 전이도](state.svg) | 설명 상태와 접수 상태, 재시도 시 고정되는 내용 | [보기](state.png) |
-| 부록 21 | [유스케이스](use-case.svg) | 촬영자와 검토자가 수행하는 작업 | [보기](use-case.png) |
-| 부록 22 | [활동](activity.svg) | 장치와 역할 사이의 인계, 재촬영 요청 후 새 검사 | [보기](activity.png) |
-| 부록 23 | [클래스](classes.svg) | Android 보고서 모듈의 주요 클래스와 의존 관계 | [보기](classes.png) |
-| 부록 24 | [시퀀스](sequence.svg) | 상태 조회, 매니페스트, 누락 사진, 커밋과 영수증 | [보기](sequence.png) |
-| 부록 25 | [전체 연구 설계도](../experimental-design.svg) | 두 모델의 학습·배포와 검토 단계 | [보기](../experimental-design.png) |
+- 시스템 구성 — [전체 아키텍처](#전체-아키텍처) · [실행 구조도](#실행-구조도) · [데이터 흐름도](#데이터-흐름도)
+- 설명 생성과 검사 상태 — [에이전트의 도구 선택·종료 흐름도](#에이전트의-도구-선택종료-흐름도) · [상태 전이도](#상태-전이도)
+- 사용자와 코드 — [유스케이스 다이어그램](#유스케이스-다이어그램) · [활동 다이어그램](#활동-다이어그램) · [클래스 다이어그램](#클래스-다이어그램) · [시퀀스 다이어그램](#시퀀스-다이어그램)
 
-![촬영 현장과 검토실의 연결](architecture.svg)
+## 전체 아키텍처
 
-## 구현을 따라 읽기
+휴대폰은 현장에서 결함 후보를 찾고 문헌을 검색해 설명을 만듭니다. 촬영이 끝나면 작업자가 검사 묶음을 USB로 보내고 노트북에서 사진과 보고서를 확인합니다.
 
-- 촬영, 영상 입력, 검출 세션을 여는 코드는 [DemoActivity](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/DemoActivity.kt)에 있다.
-- 대표 사진을 묶는 규칙은 [InspectionBundles](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/InspectionBundles.kt)에 있다. 한 화면에서 보인 최대 상자 수와 여러 프레임의 누적 관측 횟수를 따로 기록한다.
-- 도구 호출 순서는 앱의 [ReportJobs](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportJobs.kt)와 [PhoneExplanation](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/PhoneExplanation.kt)이 정한다. 검색 범위와 모델 구성에 따라 경로가 달라진다.
-- 접수 상태와 재시도는 [ReportState](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportState.kt)와 [BundleUpload](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/BundleUpload.kt)에서 확인할 수 있다. [서버 수집기](../../../server/report/bundles.py)는 사진 지문과 내용을 대조하고 영수증에 보고서 번호를 넣는다. 초안은 서버 작업자가 작성한다.
+[![전체 아키텍처](architecture.png)](architecture.svg)
 
-일반 폰 보고서와 GPU 재분석 보고서는 생성 경로가 다르다. Grad-CAM은 검출 판단에 기여한 영역을 보여 준다. 결함의 경계와 원인은 검사자가 원본과 현장 조건을 함께 보고 판단한다.
+[촬영과 검출](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/DemoActivity.kt) · [서버의 검사 접수](../../../server/report/bundles.py)
+
+## 실행 구조도
+
+검출기와 설명 모델은 Android에서 실행합니다. Mac에서는 FastAPI가 검사 묶음을 받고 사진과 보고서를 저장합니다.
+
+[![실행 구조도](runtime.png)](runtime.svg)
+
+[ReportJobs](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportJobs.kt) · [PhoneExplanation](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/PhoneExplanation.kt) · [서버 저장 처리](../../../server/report/bundles.py)
+
+## 데이터 흐름도
+
+촬영한 프레임에서 검출 상자와 점수를 얻습니다. 어떤 사진이 대표로 남고 그 사진을 보며 내린 판단이 어디에 기록되는지 따라갈 수 있습니다.
+
+[![데이터 흐름도](data-flow.png)](data-flow.svg)
+
+[InspectionBundles](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/InspectionBundles.kt) · [보고서와 검토 기록](../../../server/report/)
+
+## 에이전트의 도구 선택·종료 흐름도
+
+설명을 요청하면 앱이 모델과 문헌을 사용할 수 있는지 확인합니다. 검색만 요청했을 때, 설명까지 생성할 때, 자산이 없거나 작업이 중단됐을 때의 경로가 다릅니다.
+
+[![에이전트의 도구 선택·종료 흐름도](tool-routing.png)](tool-routing.svg)
+
+[ReportJobs](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportJobs.kt) · [PhoneExplanation](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/PhoneExplanation.kt)
+
+## 상태 전이도
+
+폰은 설명 생성 상태와 USB 접수 상태를 따로 저장합니다. 전송이 끊기면 같은 묶음으로 다시 보내고, 서버 영수증을 받으면 접수 완료로 바뀝니다.
+
+[![상태 전이도](state.png)](state.svg)
+
+[ReportState](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportState.kt) · [BundleUpload](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/BundleUpload.kt)
+
+## 유스케이스 다이어그램
+
+촬영자는 영상을 분석하고 설명 생성과 전송을 요청합니다. 검토자는 대표 사진을 보고 판단과 메모를 남깁니다.
+
+[![유스케이스 다이어그램](use-case.png)](use-case.svg)
+
+[촬영 화면](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/DemoActivity.kt) · [ReportActivity](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportActivity.kt) · [검토 화면](../../../webapp/)
+
+## 활동 다이어그램
+
+촬영부터 검토까지 누가 어떤 일을 맡는지 보여 줍니다. 재촬영 요청을 받으면 이전 묶음에 사유를 남기고 새 검사 기록을 만듭니다.
+
+[![활동 다이어그램](activity.png)](activity.svg)
+
+[InspectionBundles](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/InspectionBundles.kt) · [서버의 검토 처리](../../../server/report/bundles.py)
+
+## 클래스 다이어그램
+
+보고서 화면에서 시작한 작업을 어느 클래스가 맡는지 보여 줍니다. 목록 조회, 설명 생성, 상태 저장, USB 전송을 담당하는 코드를 찾을 때 볼 수 있습니다.
+
+[![클래스 다이어그램](classes.png)](classes.svg)
+
+[ReportActivity](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportActivity.kt) · [ReportJobs](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportJobs.kt) · [ReportState](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/ReportState.kt) · [BundleCatalog](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/BundleCatalog.kt) · [PhoneExplanation](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/PhoneExplanation.kt) · [BundleUpload](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/BundleUpload.kt)
+
+## 시퀀스 다이어그램
+
+USB로 다시 보낼 때 폰은 서버에 접수 상태부터 묻습니다. 빠진 사진만 전송한 뒤 같은 묶음의 영수증을 받아 저장하는 순서를 보여 줍니다.
+
+[![시퀀스 다이어그램](sequence.png)](sequence.svg)
+
+[BundleUpload](../../../mobile/app/src/demo/java/org/nova508/ondevice/demo/report/BundleUpload.kt) · [서버 접수와 영수증](../../../server/report/bundles.py)
+
+현장 GPU 재분석은 별도 환경에서 실행합니다. Grad-CAM은 검출에 영향을 준 위치를 나타냅니다. 결함의 경계와 원인은 원본 사진과 현장 조건을 함께 보고 판단합니다.

@@ -12,6 +12,12 @@
 
 SHIELD는 UNIST NOVA508 DualBrain 팀이 만든 선박 도장 검사 도구입니다. 휴대폰으로 외판을 찍으면 Android 앱이 긁힘이나 도막 벗겨짐이 의심되는 곳에 상자를 그립니다. 검사자는 노트북에서 원본 사진과 상자를 대조하고, 보고서에 적힌 원인과 조치가 현장 상황에 맞는지 확인합니다.
 
+## 시스템 설계도
+
+- 시스템 구성 — [전체 아키텍처](docs/diagrams/inspection-demo/README.md#전체-아키텍처) · [실행 구조도](docs/diagrams/inspection-demo/README.md#실행-구조도) · [데이터 흐름도](docs/diagrams/inspection-demo/README.md#데이터-흐름도)
+- 설명 생성과 검사 상태 — [에이전트의 도구 선택·종료 흐름도](docs/diagrams/inspection-demo/README.md#에이전트의-도구-선택종료-흐름도) · [상태 전이도](docs/diagrams/inspection-demo/README.md#상태-전이도)
+- 사용자와 코드 — [유스케이스 다이어그램](docs/diagrams/inspection-demo/README.md#유스케이스-다이어그램) · [활동 다이어그램](docs/diagrams/inspection-demo/README.md#활동-다이어그램) · [클래스 다이어그램](docs/diagrams/inspection-demo/README.md#클래스-다이어그램) · [시퀀스 다이어그램](docs/diagrams/inspection-demo/README.md#시퀀스-다이어그램)
+
 ## 내 컴퓨터에서 보고서 열기
 
 Python 3.11과 `uv`가 필요합니다. 아래 예제는 합성 사진을 사용하므로 휴대폰이나 모델 가중치 없이 실행할 수 있습니다.
