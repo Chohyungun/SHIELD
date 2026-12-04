@@ -22,6 +22,7 @@ class ArchiveRules:
     normal_class: int
     parts: tuple[str, ...]
     defect_groups: dict[str, dict[str, int]]
+    provider_spelling: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,8 +64,16 @@ def parse_archive_name(path_or_name: str, rules: ArchiveRules) -> ArchiveName:
     raw = PurePosixPath(str(path_or_name).replace("\\", "/")).name
     name = _nfc(raw)
     base = {"raw": raw, "name": name, "was_nfd": raw != name}
+    match_name = name
+    prefix, _, suffix = name.partition("_")
+    if rules.provider_spelling and prefix in rules.prefixes:
+        for group in rules.defect_groups:
+            alias = group.replace(" ", "_") + "_"
+            if suffix.startswith(alias):
+                match_name = f"{prefix}_{group}_{suffix[len(alias):]}"
+                break
     for pattern in rules.patterns:
-        m = pattern.match(name)
+        m = pattern.match(match_name)
         if not m:
             continue
         prefix, group, sub = m.group("prefix"), m.group("group"), m.group("sub")
@@ -101,6 +110,6 @@ def inventory_diff(present: list[str], rules: ArchiveRules, kind: str):
     """누락, 예상 밖, 규칙으로 읽을 수 없는 이름을 NFC로 맞춰 각각 정렬한다."""
     parsed = [parse_archive_name(p, rules) for p in present]
     unparsed = sorted(a.name for a in parsed if not a.parsed)
-    have = {a.name for a in parsed if a.parsed and a.kind == kind}
+    have = {f"{a.prefix}_{a.group}_{a.sub}.zip" for a in parsed if a.parsed and a.kind == kind}
     expected = set(expected_inventory(rules, kind))
     return sorted(expected - have), sorted(have - expected), unparsed

@@ -74,7 +74,7 @@ def test_emulator_generation_does_not_retemplate_or_download():
 
 
 def test_last_token_pool_handles_both_padding_directions_and_rejects_empty_rows():
-    import torch
+    torch = pytest.importorskip("torch")
 
     hidden = torch.tensor([[[10.], [11.], [12.]], [[20.], [21.], [22.]]])
     mask = torch.tensor([[0, 1, 1], [1, 1, 0]])

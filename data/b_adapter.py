@@ -32,6 +32,7 @@ from data.importer import verify_subset
 from data.paths import (
     DataPaths,
     RealDataAccessDenied,
+    check_linux_work_path,
     check_new_output_dir,
     check_read_path,
     require_real_access,
@@ -74,6 +75,8 @@ def adapt_for_b(subset_dir: str | Path, out_dir: str | Path, *, synthetic: bool 
         require_real_access(data_paths, env=env, content_dir=content_dir)
         out = check_new_output_dir(out, data_paths.work_root)
     src = check_read_path(src, env=env, content_dir=content_dir)
+    if not synthetic and data_paths.runtime == "linux":
+        check_linux_work_path(src, data_paths)
     out = check_read_path(out, env=env, content_dir=content_dir)
     if out.exists():
         raise FileExistsError(f"{out} exists — adapted subsets are never overwritten")

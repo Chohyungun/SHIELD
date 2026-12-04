@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from vlm.ledger import check  # noqa: F401
@@ -33,6 +35,20 @@ def fixture():
     engine = [{"image_key": "t2.jpg", "image_sha256": "", "source_kind": "engine", "crc32": "bbbb0002",
                "defect_class": "scratch"}]
     return selection, holdout, population, collected, engine
+
+
+def test_local_scope_reports_only_aggregate_counts(tmp_path, capsys):
+    from vlm.__main__ import main
+
+    source = tmp_path / "scope.json"
+    expected = tmp_path / "counts.json"
+    source.write_text(json.dumps(dict(zip(("selection", "holdout", "population", "collected", "engine"),
+                                          fixture(), strict=True))))
+    expected.write_text(json.dumps(EXPECT))
+    main(["scope", str(source), "--expected", str(expected)])
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"priority": 3, "secondary": 1, "api_requests": 0, "image_reads": 0,
+                   "excluded": {"protected_key": 1, "protected_group": 1, "protected_sha": 1, "protected_crc": 1}}
 
 
 def test_protected_key_group_sha_crc_excluded():

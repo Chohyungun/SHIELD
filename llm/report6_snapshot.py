@@ -1,4 +1,4 @@
-"""Select or receive the Report 6 model in the authorized Colab runtime."""
+"""Select a pinned Report 6 model and preserve the historical Colab receive path."""
 
 from __future__ import annotations
 
@@ -32,12 +32,17 @@ def approved_files(root: Path, approval: dict) -> dict:
 
 
 def select_snapshot(preferred: Path, approval: dict, approval_sha256: str, *,
-                    deadline: float, reuse_only: bool = False) -> tuple[Path, dict]:
-    if sys.platform != "linux" or not os.environ.get("COLAB_RELEASE_TAG"):
-        raise GateError("SFT 스냅샷은 Colab에서만 선택할 수 있습니다")
+                    deadline: float, reuse_only: bool = False,
+                    model_home: Path | None = None) -> tuple[Path, dict]:
+    local = model_home is not None
+    if sys.platform != "linux" or (not local and not os.environ.get("COLAB_RELEASE_TAG")):
+        raise GateError("Linux worker가 필요합니다. 로컬 snapshot에는 model_home을 지정하세요.")
+    if local and not reuse_only:
+        raise GateError("로컬 터미널에서는 승인된 기존 snapshot만 사용합니다.")
+    model_home = model_home or MODEL_HOME
     if ((approval["model_id"], approval["revision"]) != (MODEL_ID, MODEL_REVISION)
-            or preferred.parent != MODEL_HOME or MODEL_HOME.resolve() != MODEL_HOME):
-        raise GateError("고정 Qwen3.5 승인과 /content/hf 직속 경로 필요")
+            or preferred.parent != model_home or model_home.resolve() != model_home):
+        raise GateError("고정 Qwen3.5 승인과 모델 폴더 직속 경로 필요")
 
     def check_time():
         if monotonic() >= deadline:
@@ -48,9 +53,9 @@ def select_snapshot(preferred: Path, approval: dict, approval_sha256: str, *,
                 "snapshot": str(root), "selection": selection, "files": files,
                 "verified_at": datetime.now(UTC).isoformat()}
 
-    MODEL_HOME.mkdir(exist_ok=True)
+    model_home.mkdir(exist_ok=True)
     stem = f"qwen3.5-2b-{MODEL_REVISION}"
-    lock = MODEL_HOME / f".{stem}.lock"
+    lock = model_home / f".{stem}.lock"
     fd = os.open(lock, os.O_CREAT | os.O_NOFOLLOW | os.O_RDONLY, 0o600)
     try:
         while True:
@@ -62,7 +67,8 @@ def select_snapshot(preferred: Path, approval: dict, approval_sha256: str, *,
             else:
                 break
         check_time()
-        candidates = list(dict.fromkeys([preferred, MODEL_HOME / stem, *sorted(MODEL_HOME.glob(f"{stem}[-_.]*"))]))
+        candidates = list(dict.fromkeys([preferred, model_home / stem,
+                                         *sorted(model_home.glob(f"{stem}[-_.]*"))]))
         for candidate in candidates:
             if candidate.is_symlink() or not candidate.is_dir():
                 continue
@@ -76,9 +82,9 @@ def select_snapshot(preferred: Path, approval: dict, approval_sha256: str, *,
 
         if reuse_only:
             raise GateError("크기·SHA-256·blob SHA-1이 일치하는 기존 Qwen 스냅샷이 없습니다")
-        if shutil.disk_usage(MODEL_HOME).free < WORK_BYTES + approval["total_bytes"]:
+        if shutil.disk_usage(model_home).free < WORK_BYTES + approval["total_bytes"]:
             raise GateError("원본 수신 후 Colab 변환에 필요한 20 GiB를 확보할 수 없음")
-        root = Path(tempfile.mkdtemp(prefix=f"{stem}-fresh-", dir=MODEL_HOME))
+        root = Path(tempfile.mkdtemp(prefix=f"{stem}-fresh-", dir=model_home))
         files = {}
         for item in approval["files"]:
             check_time()

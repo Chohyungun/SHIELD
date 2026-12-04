@@ -4,7 +4,7 @@
 드라이버 + 하위 프로세스(Ray) RSS 합을 표본으로 재서 라운드마다 최댓값을 지표에 남긴다.
 
     python -m fl.simulate --config configs/train/base.yaml --config <실험>.yaml --set arm=fedavg \
-        --data <가져온 서브셋> --work <작업 폴더> [--mirror <Drive 작업 폴더>] --run-id <id>
+        --data <가져온 서브셋> --work <작업 폴더> [--mirror <추가 결과 폴더>] --run-id <id>
 """
 
 from __future__ import annotations
@@ -216,6 +216,8 @@ def main(argv: list[str] | None = None) -> None:
             ensure_ascii=False,
         )
     )
+    if out.status == "aborted_round_failure":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

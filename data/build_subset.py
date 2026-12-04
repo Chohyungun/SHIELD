@@ -36,10 +36,12 @@ from data.class_map import CLASS_MAP_PATH, load_class_map
 from data.manifest import IMAGE_COLUMNS
 from data.paths import (
     DataPaths,
+    check_linux_work_path,
     check_new_output_dir,
     check_read_path,
     load_data_paths,
     require_real_access,
+    source_roots,
 )
 from data.schema import parse_label_doc
 from data.subset import SubsetConfig, select_subset, task_classes
@@ -55,6 +57,11 @@ class SubsetBuildError(RuntimeError):
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _sha_file(path: Path) -> str:
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def _tarinfo(name: str, size: int) -> tarfile.TarInfo:
@@ -134,37 +141,52 @@ def build_subset(manifest_dir, label_root, image_root, out_dir, cfg: SubsetConfi
                  data_paths: DataPaths | None = None, env=None, content_dir=None,
                  staging_root=None, read_mode: str = "mount", min_mount_mib_per_s: float = 20.0,
                  audit_config: AuditConfig | None = None, now: datetime | None = None,
-                 code_commit: str | None = None) -> Path:
+                 code_commit: str | None = None, archive_paths=None) -> Path:
     t_start = time.perf_counter()
     if data_paths is not None and data_paths.mode == "real":
         require_real_access(data_paths, env=env, content_dir=content_dir)
         out = check_new_output_dir(out_dir, data_paths.work_root)
     else:
         out = Path(out_dir).expanduser().resolve()
-    manifest_dir, label_root, image_root = (check_read_path(p, env=env, content_dir=content_dir)
-                                            for p in (manifest_dir, label_root, image_root))
+    manifest_dir = check_read_path(manifest_dir, env=env, content_dir=content_dir)
+    label_root, image_root = source_roots(label_root, image_root, data_paths,
+                                          env=env, content_dir=content_dir)
+    local_linux = data_paths is not None and data_paths.mode == "real" and data_paths.runtime == "linux"
+    if local_linux:
+        check_linux_work_path(manifest_dir, data_paths)
+        if staging_root is not None:
+            staging_root = check_linux_work_path(staging_root, data_paths)
     if out.exists():
         raise FileExistsError(f"{out} exists — subsets are never overwritten")
     if read_mode not in ("mount", "copy_then_read", "auto"):
         raise ValueError(f"read_mode: {read_mode}")
-    staging = Path(staging_root) if staging_root else Path(tempfile.mkdtemp(prefix="nova508-"))
+    explicit_archives = archive_paths is not None
+    if not explicit_archives:
+        archive_paths = (sorted(label_root.glob("*.zip")), sorted(image_root.glob("*.zip")))
+    if local_linux or explicit_archives:
+        for paths, root in zip(archive_paths, (label_root, image_root), strict=True):
+            if any(not path.resolve().is_relative_to(root) for path in paths):
+                raise ValueError("Source archive is outside its configured root")
+    stage_parent = data_paths.work_root if local_linux else None
+    staging = (Path(staging_root) if staging_root else
+               Path(tempfile.mkdtemp(prefix="nova508-", dir=stage_parent)))
     if staging_root:
         staging.mkdir(parents=True)
     try:
-        return _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode,
+        return _build(manifest_dir, *archive_paths, out, cfg, staging, read_mode,
                       min_mount_mib_per_s, audit_config or load_audit_config(), now, code_commit,
                       t_start)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
 
-def _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode, min_mib,
+def _build(manifest_dir, label_archives, image_archives, out, cfg, staging, read_mode, min_mib,
            audit_cfg, now, code_commit, t_start) -> Path:
     cmap = load_class_map()
     sel = select_subset(manifest_dir, cfg)
-    listing = list_image_keys(sorted(image_root.glob("*.zip")))
-    label_paths = {unicodedata.normalize("NFC", p.name): p for p in label_root.glob("*.zip")}
-    image_paths = {unicodedata.normalize("NFC", p.name): p for p in image_root.glob("*.zip")}
+    listing = list_image_keys(image_archives)
+    label_paths = {unicodedata.normalize("NFC", p.name): p for p in label_archives}
+    image_paths = {unicodedata.normalize("NFC", p.name): p for p in image_archives}
 
     throughput = None
     if read_mode == "auto":
@@ -212,6 +234,8 @@ def _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode, m
         located[r["image_key"]] = (arc, member)
     order = sorted(sel.rows, key=lambda r: (r["split"], r["image_key"]))
     image_data, excluded, image_rows = {}, {}, {}
+    staged_images = staging / "images"
+    staged_images.mkdir()
     for archive in sorted({a for a, _ in located.values()}):
         zf, copy = opener.open(image_paths[archive])
         with zf:
@@ -232,7 +256,9 @@ def _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode, m
                 if orient not in (None, 1):
                     excluded[r["image_key"]] = "A10.exif_orientation"
                     continue
-                image_data[r["image_key"]] = data
+                staged_image = staged_images / str(len(image_data))
+                staged_image.write_bytes(data)
+                image_data[r["image_key"]] = staged_image
                 image_rows[r["image_key"]] = {**r, "image_archive": arc, "image_member": member,
                                               "image_sha256": digest, "width_actual": size[0],
                                               "height_actual": size[1],
@@ -256,12 +282,15 @@ def _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode, m
         tf = tarfile.open(build / name, "w", format=tarfile.PAX_FORMAT)  # noqa: SIM115
 
     for r in kept:
-        data = image_data[r["image_key"]]
-        if tf is None or (shard_bytes and shard_bytes + _tar_size(len(data)) > cfg.shard_max_bytes):
+        staged_image = image_data[r["image_key"]]
+        size = staged_image.stat().st_size
+        if tf is None or (shard_bytes and shard_bytes + _tar_size(size) > cfg.shard_max_bytes):
             open_shard()
         member = f"images/{r['image_key']}"
-        tf.addfile(_tarinfo(member, len(data)), io.BytesIO(data))
-        shard_bytes += _tar_size(len(data))
+        with staged_image.open("rb") as source:
+            tf.addfile(_tarinfo(member, size), source)
+        staged_image.unlink()
+        shard_bytes += _tar_size(size)
         image_rows[r["image_key"]].update(tar_shard=shards[-1], tar_member=member)
     if tf is not None:
         tf.close()
@@ -303,13 +332,13 @@ def _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode, m
         "excluded": dict(sorted(excluded.items())),
         "counts": {s: sum(1 for r in kept if r["split"] == s) for s in cfg.splits}
         | {"calib": len(calib), "label_docs": len(label_bytes)},
-        "shards": [{"name": n, "sha256": _sha((build / n).read_bytes()),
+        "shards": [{"name": n, "sha256": _sha_file(build / n),
                     "bytes": (build / n).stat().st_size} for n in shards + ["labels-0000.tar"]],
         "statement": "E01 파일럿 서브셋: 사일로 train · val 만. test · holdout 없음.",
     }
     (build / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, sort_keys=True,
                                                 indent=1) + "\n", encoding="utf-8")
-    sums = "".join(f"{_sha((build / n).read_bytes())}  {n}\n"
+    sums = "".join(f"{_sha_file(build / n)}  {n}\n"
                    for n in sorted(p.name for p in build.iterdir()))
     (build / "SHA256SUMS").write_text(sums, encoding="utf-8")
     prov = {"generated_at": (now or datetime.now()).isoformat(timespec="seconds"),
@@ -324,7 +353,7 @@ def _build(manifest_dir, label_root, image_root, out, cfg, staging, read_mode, m
     out.mkdir(parents=True)
     for p in sorted(build.iterdir()):
         shutil.copyfile(p, out / p.name)
-        if _sha((out / p.name).read_bytes()) != _sha(p.read_bytes()):
+        if _sha_file(out / p.name) != _sha_file(p):
             raise SubsetBuildError(f"copy verification failed: {p.name}")
     (out / "COMPLETE").write_text(_sha((out / "SHA256SUMS").read_bytes()) + "\n")
     return out

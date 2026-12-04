@@ -68,6 +68,17 @@ def test_reuses_verified_sibling_without_writing_or_downloading(model, monkeypat
         approval.verify_snapshot(target, pin, "a" * 64, receipt_path=separate)
 
 
+def test_terminal_snapshot_requires_offline_reuse(model, monkeypatch):
+    target, pin, contents = model
+    monkeypatch.delenv("COLAB_RELEASE_TAG")
+    populate(target, contents)
+    with pytest.raises(approval.GateError, match="기존 snapshot"):
+        snapshot.select_snapshot(target, pin, "a" * 64, deadline=monotonic() + 5, model_home=target.parent)
+    chosen, receipt = snapshot.select_snapshot(target, pin, "a" * 64, deadline=monotonic() + 5,
+                                               model_home=target.parent, reuse_only=True)
+    assert chosen == target and receipt["selection"] == "reused"
+
+
 @pytest.mark.parametrize("corrupt", [None, b"x", b"[]"])
 def test_incomplete_or_mismatched_snapshot_gets_a_fresh_directory(model, monkeypatch, corrupt):
     target, pin, contents = model

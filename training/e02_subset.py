@@ -7,7 +7,6 @@ import csv
 import io
 import json
 import math
-import platform
 import re
 import shutil
 import tarfile
@@ -22,7 +21,7 @@ from PIL import Image, ImageOps
 from training.data import load_class_map
 from training.hashing import canonical_json, pretty_json_bytes, sha256_bytes, sha256_file
 from training.importer import _read_rows, subset_manifest
-from training.paths import SYNTHETIC_MARKER, check_data_source
+from training.paths import DENY_PATTERNS, SYNTHETIC_MARKER, check_data_source
 
 BASE_REFS = "base_shards.json"
 SCHEMA = "nova508.e02.subset/v1"
@@ -317,16 +316,9 @@ def assemble(
     e01_approval: Path | None = None,
 ):
     for path in (e01, v2, r0, raw_dir, inputs):
-        if any(
-            p in path.resolve().as_posix() for p in ("Library/CloudStorage", "/Volumes/GoogleDrive")
-        ):
-            raise ValueError("Use the Colab Drive mount for image ZIP access")
-    kind = check_data_source(e01, e01_approval)
-    synthetic = kind == "synthetic"
-    if not synthetic and (
-        platform.system() != "Linux" or not e01.resolve().is_relative_to("/content")
-    ):
-        raise ValueError("Real E02 assembly requires the Colab VM")
+        if any(part in path.resolve().as_posix() for part in DENY_PATTERNS):
+            raise ValueError("Use explicitly staged local image ZIPs")
+    synthetic = check_data_source(e01, e01_approval) == "synthetic"
     if e01.parent != v2.parent or e01.parent != r0.parent or v2 == r0:
         raise ValueError("E01 and the two new E02 folders must share a subsets parent")
     if v2.exists() or r0.exists():

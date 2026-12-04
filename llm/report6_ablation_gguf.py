@@ -43,10 +43,10 @@ def check_targets(python: str, runtime: Path, base: Path, adapter: Path,
                     str(runtime), str(base), str(adapter), "--targets", str(targets)], log, deadline)
 
 
-def prepare_base(cfg: dict, snapshot: Path, deadline: float) -> Path:
+def prepare_base(cfg: dict, snapshot: Path, deadline: float, *, work_root: Path | None = None) -> Path:
     storage = Path(cfg["separate_base_cache"])
-    if not storage.resolve().is_relative_to(Path("/content")):
-        raise GateError("The separate base cache must be in the current Colab runtime")
+    if not storage.resolve().is_relative_to(work_root or Path("/content")):
+        raise GateError("The separate base cache must be in the local work root")
     base = storage / "model-Q4_K_M.gguf"
     if storage.exists():
         receipt = json.loads((storage / "BASE.json").read_bytes())
@@ -71,8 +71,9 @@ def prepare_base(cfg: dict, snapshot: Path, deadline: float) -> Path:
     return base
 
 
-def export_separate_assets(cfg: dict, out: Path, snapshot: Path, deadline: float) -> dict:
-    base = prepare_base(cfg, snapshot, deadline)
+def export_separate_assets(cfg: dict, out: Path, snapshot: Path, deadline: float, *,
+                           work_root: Path | None = None) -> dict:
+    base = prepare_base(cfg, snapshot, deadline, work_root=work_root)
     runtime = Path(cfg["runtime_source"])
     python = cfg["converter_python"]
     separate = out / "separate"

@@ -4,7 +4,7 @@
 `--stop-after-round k` 는 k 라운드를 마치고 멈춘다(Colab 첫 실행 dry-run). 같은 run_id 로 다시 부르면 재개.
 
     python -m training.run --config configs/train/base.yaml --config <실험>.yaml \
-        --data <가져온 서브셋> --work <작업 폴더> [--mirror <Drive 작업 폴더>] --run-id <id>
+        --data <가져온 서브셋> --work <작업 폴더> [--mirror <추가 결과 폴더>] --run-id <id>
 """
 
 from __future__ import annotations

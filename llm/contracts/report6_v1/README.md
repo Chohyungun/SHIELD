@@ -4,11 +4,11 @@
 
 2026-11-30 생성 모델 전환은 [Qwen3.5-2B 고정 안내](QWEN35.md)를 따른다. 아래 과거 리허설 경로의 1.7B 실행 기록은 이력이다.
 
-정식 학습을 재현하려면 당시 승인한 소스 묶음과 학습 데이터, 모델·런타임 승인 파일을 별도로 확보해야 한다. 문헌 추출에는 사용 권한을 확인한 입력이 따로 필요하다.
+정식 학습을 재현하려면 당시 승인한 소스 묶음과 학습 데이터, 모델·런타임 승인 파일을 별도로 확보해야 한다. 문헌 추출에는 사용 권한을 확인한 입력이 따로 필요하다. 공개 예제와 새 Linux 학습 경로는 [설명 모델과 평가 실행 문서](../../../docs/LANGUAGE_MODELS.md)를 따른다.
 
 ## 정식 학습에 쓴 고정 소스
 
-정식 학습의 [Colab 시작 셀](../../../colab/report-sft/f-formal-bootstrap.py)은 당시 승인한 소스 ZIP을 확인한다. ZIP을 푼 루트에는 `SOURCE_COMMIT`과 `configs/llm/report6_cell_inputs.sha256`이 있다. Git 체크아웃을 쓰는 worker는 `SOURCE_COMMIT` 대신 추적 파일에 변경이 없는 `HEAD`를 확인한다. `RUN_CONFIG.json`의 `source_commit`과 `source_manifest_sha256`에는 승인된 실행 소스의 커밋과 파일 목록 자체의 SHA-256을 넣는다. 셀과 worker는 목록에 적힌 각 파일도 소스 루트에서 찾아 대조한다.
+정식 학습의 당시 Colab 시작 셀은 승인한 소스 ZIP을 확인한다. ZIP을 푼 루트에는 `SOURCE_COMMIT`과 `configs/llm/report6_cell_inputs.sha256`이 있다. Git 체크아웃을 쓰는 worker는 `SOURCE_COMMIT` 대신 추적 파일에 변경이 없는 `HEAD`를 확인한다. `RUN_CONFIG.json`의 `source_commit`과 `source_manifest_sha256`에는 승인된 실행 소스의 커밋과 파일 목록 자체의 SHA-256을 넣는다. 셀과 worker는 목록에 적힌 각 파일도 소스 루트에서 찾아 대조한다. [보관한 Colab 시작 셀](https://github.com/Chohyungun/SHIELD/blob/a26cf2b75f3667a0323617a122942465487357be/colab/report-sft/f-formal-bootstrap.py)
 
 별도로 받은 승인 파일은 같은 소스 루트 아래 `configs/llm/approvals/text35_2b.json`과 `configs/llm/approvals/runtime_report6_qwen35.json`에 있어야 한다. 두 파일의 SHA-256은 고정 목록과 각각 `RUN_CONFIG.json`의 `base_approval_sha256`, `runtime_approval_sha256`에도 맞아야 한다.
 

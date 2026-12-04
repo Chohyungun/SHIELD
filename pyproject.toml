@@ -17,6 +17,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+language = ["jsonschema==4.26.0"]
+# Both OpenCV distributions expose cv2; keep their release aligned for augmentation.
+field = ["albumentations==2.0.8", "av==16.0.1", "opencv-python-headless==5.0.0.93"]
 detection = [
   "torch>=2.4",
   "torchvision>=0.19",

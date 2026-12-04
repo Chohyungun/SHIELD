@@ -1,0 +1,26 @@
+# Terminal smoke only. Load after base.yaml and e02_v1.yaml.
+experiment: SMOKE
+arm: pooled
+model:
+  arch: yolo11n
+  imgsz: [64, 64]
+  init: random
+  init_file_sha256: null
+budget:
+  local_epochs: 1
+  rounds: 1
+  batch_size: 4
+optim:
+  warmup_epochs: 0.5
+e02_augment:
+  mosaic: 0.0
+  mosaic_off_epochs: 0
+fl:
+  ray_object_store_mb: 128
+  round_timeout_s: 120
+io:
+  publish_retries: 1
+  publish_backoff_s: 0.0
+runtime:
+  device: cpu
+  num_workers: 0

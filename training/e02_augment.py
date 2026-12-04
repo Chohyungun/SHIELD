@@ -1,4 +1,4 @@
-"""E02 training geometry and optional Colab-local RGB cache."""
+"""E02 training geometry and optional local RGB cache."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import torch
 from training.config import TrainConfig
 from training.data import DetectionDataset, _augment_hsv, decode_rgb, make_loader
 from training.hashing import canonical_json, sha256_bytes
+from training.paths import DENY_PATTERNS
 from training.preprocess import PAD_VALUE, letterbox_params
 
 
@@ -43,11 +44,9 @@ def local_cache_dir(work: Path, enabled: bool) -> Path | None:
     if not enabled:
         return None
     cache = (Path(work) / "image_cache").resolve()
-    content = Path("/content")
-    if not cache.is_relative_to(content) or any(
-        p.is_mount() for p in (cache, *cache.parents) if p != content and p.is_relative_to(content)
-    ):
-        raise ValueError("--cache-images requires a Colab VM-local work directory under /content")
+    # Reject known synchronized folders and symlinks that resolve into them.
+    if any(folder in cache.as_posix() for folder in (*DENY_PATTERNS, "/content/drive/")):
+        raise ValueError("--cache-images requires a local scratch directory")
     return cache
 
 

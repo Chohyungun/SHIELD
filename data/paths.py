@@ -1,8 +1,9 @@
 """실데이터 경로와 접근 승인 검사. 자세한 조건은 `docs/REPRODUCIBILITY.md`를 참고한다.
 
 일반 실데이터 작업은 Git에서 추적하지 않는 `configs/local/data_paths.yaml`을 쓴다.
-`mode: real`, `runtime: colab`, 승인 필드 `by`, `at`, `ref`를 명시하고 실제 Colab에서
-실행해야 한다. 기본 설정 파일이 없으면 합성 데이터만 쓴다. 일반 출력 폴더는
+`mode: real`과 승인 필드 `by`, `at`, `ref`를 명시한다. `runtime: colab`은 실제
+Colab에서 사용한다. `runtime: linux`는 로컬 Linux 및 별도로 승인된 원천·작업 루트를
+사용한다. 기본 설정 파일이 없으면 합성 데이터만 쓴다. 일반 출력 폴더는
 `work_root` 아래 `subsets/`나 `runs/`에 새로 만든다.
 
 Mac의 E01 조립 명령(`data.assemble_e01`)은 별도 `configs/local/data.yaml`에서
@@ -19,6 +20,7 @@ Mac의 E01 조립 명령(`data.assemble_e01`)은 별도 `configs/local/data.yaml
 from __future__ import annotations
 
 import os
+import platform
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,7 +39,7 @@ class RealDataAccessDenied(PermissionError):
 @dataclass(frozen=True)
 class DataPaths:
     mode: str  # synthetic | real
-    runtime: str  # colab | mac
+    runtime: str  # colab | linux | mac
     approval: dict | None
     label_root: Path
     image_root: Path
@@ -72,10 +74,54 @@ def require_real_access(paths: DataPaths, *, env=None, content_dir: Path | None 
     if paths.runtime == "mac":
         require_mac_paths(paths, env=env, content_dir=content_dir)
         return
+    if paths.runtime == "linux":
+        require_linux_paths(paths, env=env, content_dir=content_dir)
+        return
     if paths.runtime != "colab":
-        raise RealDataAccessDenied("runtime must be 'colab' or an approved 'mac'")
+        raise RealDataAccessDenied("runtime must be 'colab', 'linux', or an approved 'mac'")
     if not is_colab(env, content_dir):
         raise RealDataAccessDenied("not running on Colab")
+
+
+def require_linux_paths(paths: DataPaths, *, env=None, content_dir=None) -> None:
+    """Bind a local Linux run to separately approved absolute roots."""
+    if platform.system() != "Linux" or is_colab(env, content_dir):
+        raise RealDataAccessDenied("runtime 'linux' requires a local Linux environment")
+    approval = paths.approval or {}
+    approved_roots = approval.get("roots")
+    if approval.get("runtime") != "linux" or not isinstance(approved_roots, dict):
+        raise RealDataAccessDenied("local Linux needs approval.runtime and approval.roots")
+    for key in ("label_root", "image_root", "work_root"):
+        value = approved_roots.get(key)
+        selected = Path(getattr(paths, key))
+        if not isinstance(value, str) or not Path(value).is_absolute() or not selected.is_absolute():
+            raise RealDataAccessDenied(f"local Linux requires an absolute approved {key}")
+        approved = _local_read_path(value, approved_source=key in ("label_root", "image_root"))
+        if approved != Path(value) or approved != selected.resolve():
+            raise RealDataAccessDenied(f"local Linux {key} does not match canonical approval.roots")
+    work = paths.work_root.resolve()
+    for source in (paths.label_root.resolve(), paths.image_root.resolve()):
+        if work.is_relative_to(source) or source.is_relative_to(work):
+            raise RealDataAccessDenied("approved work_root and source roots must be separate")
+
+
+def check_linux_work_path(path: str | Path, paths: DataPaths) -> Path:
+    resolved = Path(path).expanduser().resolve()
+    if not resolved.is_relative_to(paths.work_root.resolve()):
+        raise RealDataAccessDenied("local Linux work path is outside the approved work_root")
+    return resolved
+
+
+def source_roots(label_root: Path, image_root: Path, paths: DataPaths | None, *,
+                 env=None, content_dir=None) -> tuple[Path, Path]:
+    if paths is not None and paths.mode == "real" and paths.runtime == "linux":
+        # The caller has already checked the runtime, local mount and approval for both roots.
+        roots = Path(label_root).resolve(), Path(image_root).resolve()
+        if roots != (paths.label_root.resolve(), paths.image_root.resolve()):
+            raise RealDataAccessDenied("source directories differ from the approved Linux roots")
+        return roots
+    return (check_read_path(label_root, env=env, content_dir=content_dir),
+            check_read_path(image_root, env=env, content_dir=content_dir))
 
 
 def require_mac_paths(paths: DataPaths, *, data_root: str | Path | None = None, env=None,
@@ -109,9 +155,14 @@ def check_read_path(path: str | Path, *, env=None, content_dir: Path | None = No
     p = Path(path).expanduser().resolve()
     if is_colab(env, content_dir):
         return p
+    return _local_read_path(p, approved_source=False)
+
+
+def _local_read_path(path: str | Path, *, approved_source: bool) -> Path:
+    p = Path(path).resolve()
     s = _norm(p)
     cloud = _norm((Path.home() / "Library" / "CloudStorage").resolve())
-    if s.startswith((cloud, "/Volumes/GoogleDrive")) or DATASET_FOLDER_MARK in s:
+    if s.startswith((cloud, "/Volumes/GoogleDrive")) or (not approved_source and DATASET_FOLDER_MARK in s):
         raise RealDataAccessDenied(f"refusing to read {p} off Colab")
     return p
 

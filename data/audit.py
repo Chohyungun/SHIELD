@@ -234,9 +234,10 @@ def polygon_signature(polys, w, h) -> str:
 # 이미지 목록
 
 
-def list_image_keys(image_archives) -> dict[str, tuple[str, str]]:
+def list_image_keys(image_archives, *, reject_duplicates=False) -> dict[str, tuple[str, str]]:
     """원천 ZIP 의 central directory 만 읽어 image_key → (archive, member). 바이트는 읽지 않는다."""
     out: dict[str, tuple[str, str]] = {}
+    names: set[str] = set()
     for path in sorted(Path(p) for p in image_archives):
         archive = unicodedata.normalize("NFC", path.name)
         with zipfile.ZipFile(path) as zf:
@@ -244,6 +245,13 @@ def list_image_keys(image_archives) -> dict[str, tuple[str, str]]:
                 base = PurePosixPath(e.name).name
                 if e.is_dir or not base.lower().endswith((".jpg", ".jpeg")):
                     continue
+                if reject_duplicates:
+                    if e.name.lstrip("/").startswith("__MACOSX/") or base.startswith("._"):
+                        continue
+                    folded = base.casefold()
+                    if folded in names:
+                        raise ValueError(f"Duplicate image basename in source ZIPs: {base}")
+                    names.add(folded)
                 out.setdefault(base, (archive, e.name))
     return out
 

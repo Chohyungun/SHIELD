@@ -1,8 +1,21 @@
 # SHIELD · 선박 도장 검사
 
+**Ship Hull Inspection on Edge with vision-Language model & Drones**
+
 선박 외판을 촬영하면 Android 앱이 스크래치나 도막이 떨어진 것으로 보이는 곳을 표시합니다. 검사자는 노트북에서 촬영 자료를 열어 표시된 부위를 살펴보고, 보고서에 적힌 원인과 조치가 현장 상황에 맞는지 검토합니다. UNIST NOVA508 DualBrain 팀이 만든 검사 도구입니다.
 
-모델이나 선박 사진 없이도 아래 예제로 검사 보고서를 열어 볼 수 있습니다. [앱과 서버 설계](docs/ARCHITECTURE.md) · [공개된 실험 결과](docs/RESULTS.md) · [Android 빌드와 학습 방법](docs/QUICKSTART.md)
+모델이나 선박 사진이 없어도 합성 입력으로 검사 보고서를 열어 볼 수 있습니다. [검사 보고서 실행](docs/QUICKSTART.md) · [앱과 서버 설계](docs/ARCHITECTURE.md) · [실험 결과](docs/RESULTS.md)
+
+## 실험을 직접 실행하려면
+
+| 하고 싶은 일 | 실행 안내 |
+|---|---|
+| 도장 사진과 라벨을 준비하고 학습·검증·시험 자료로 나누기 | [원본 확보와 데이터 가공](docs/DATA_PREPARATION.md) |
+| 공장별 개별 학습·중앙 학습·연합학습을 비교하고 검출 결과 채점하기 | [검출기 학습·평가](docs/DETECTOR_RUN.md) |
+| 문헌에서 설명 학습용 문답을 만들고 어댑터를 학습·평가하기 | [설명 모델 학습·평가](docs/LANGUAGE_MODELS.md) |
+| 검출 모델을 휴대폰용으로 변환하고 출력 대조하기 | [로컬 모델 변환](docs/QUICKSTART.md#모델-변환) |
+
+처음이라면 [두 줄로 검출 실험 실행하기](docs/REPRODUCIBILITY.md)부터 시작하세요. 합성 사진을 만들고 다섯 모델을 같은 검증셋에서 비교합니다. 발표 수치를 다시 계산하는 데 필요한 원본과 고정 분할도 같은 문서에 정리했습니다.
 
 ## 전체 실험 설계
 
@@ -17,7 +30,7 @@
 
 - **RQ1 · 검출기 학습.** 가상 공장 세 곳에서 같은 분할과 채점기를 사용한다. 전체 시험셋에서는 중앙 학습과 연합학습의 mAP50 차이를 구하고, 공장별 시험셋에서는 연합모델이 각 공장의 개별 모델과 얼마나 차이가 나는지 계산한다. 후속 비교에서 연합모델은 시드 세 개를 사용했고 중앙·개별 모델은 각각 한 개를 사용했다. 열지도는 맞게 검출한 사례에서 최댓점이 정답 상자 안에 드는지 채점한다. 두 결함을 학습한 후속 모델의 판정용 시험셋에는 스크래치 정답만 있어, 도막 떨어짐의 검출 성능은 그 시험으로 판정할 수 없다. [FedAvg 원 논문](https://proceedings.mlr.press/v54/mcmahan17a.html) · [검출기 열지도 평가 방법](https://openaccess.thecvf.com/content/CVPR2021/html/Petsiuk_Black-Box_Explanation_of_Object_Detectors_via_Saliency_Maps_CVPR_2021_paper.html) · [학습 코드](fl/)
 - **RQ2 · 휴대폰 배포.** 스크래치 모델(E01)은 같은 가중치를 FP32·FP16·INT8로 변환해 같은 검증 사진에서 비교한다. INT8의 mAP50 하락 허용폭은 팀이 정한 2%p다. 후속 두 종류 검출 모델(E02)의 실기기 시험에서는 프레임 처리 시간과 폰·PC의 검출 수 및 상자 겹침(IoU)을 확인한다. [MLPerf Mobile 측정 설계](https://proceedings.mlsys.org/paper_files/paper/2022/hash/a2b2702ea7e682c5ea2c20e8f71efb0c-Abstract.html) · [정밀도 변환 절차](export/colab/README-e01.md)
-- **RQ3 · 보고서 품질.** 같은 검사 60건에 고정 서식, 기본 언어모델, 검색을 더한 모델(RAG), 검색과 지도 미세조정을 함께 적용한 모델(RAG+SFT)을 대입하는 설계다. 검색을 쓰는 두 조건은 같은 문헌 근거를 받는다. 작성 방식을 가린 채 수정할 내용의 수와 근거 적합성을 평가한다. 이 정식 평가의 사람 점수는 아직 없다. 언어모델의 추가 학습에서는 LoRA·QLoRA·CAR-LoRA의 합성 검증 결과와 GPU 메모리를 따로 비교했다. 별도의 합성 문항 시험은 인용과 판단 보류 규칙을 확인하는 데 쓴다. [추가 학습 실험](colab/report-sft/README.md) · [RAG 원 논문](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html) · [LoRA 원 논문](https://arxiv.org/abs/2106.09685) · [설명 모델과 평가 코드](rq3_eval/README.md)
+- **RQ3 · 보고서 품질.** 같은 검사 60건에 고정 서식, 기본 언어모델, 검색을 더한 모델(RAG), 검색과 지도 미세조정을 함께 적용한 모델(RAG+SFT)을 대입하는 설계다. 검색을 쓰는 두 조건은 같은 문헌 근거를 받는다. 작성 방식을 가린 채 수정할 내용의 수와 근거 적합성을 평가한다. 이 정식 평가의 사람 점수는 아직 없다. 언어모델의 추가 학습에서는 LoRA·QLoRA·CAR-LoRA의 합성 검증 결과와 GPU 메모리를 따로 비교했다. 별도의 합성 문항 시험은 인용과 판단 보류 규칙을 확인하는 데 쓴다. [추가 학습 실험](docs/LANGUAGE_MODELS.md) · [RAG 원 논문](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html) · [LoRA 원 논문](https://arxiv.org/abs/2106.09685) · [설명 모델과 평가 코드](rq3_eval/README.md)
 - **합성 문답과 평가셋.** DeepSeek가 문헌 후보의 문구와 근거를 대조한 뒤, 채택한 원인·조치 항목으로 생성기가 관찰·인용·유보·거절 문답을 구성했다. 전체 750건 가운데 525건은 학습, 75건은 세 가지 SFT 방식의 검증, 봉인한 150건은 자동 채점에 썼다. 검출용 사진 시험셋은 따로 구성했다. 가상 공장의 판정용 시험은 594장, 참고용 공통 보류셋은 447장이다. [합성 문답 구성 코드](llm/report6_formal_v1.py) · [SFT 데이터와 평가 절차](llm/contracts/report6_v1/README.md)
 - **사용자 검토와 철판 시연.** 팀 검수에서는 표시 상자 34개, 원인·조치 11행, 문헌 근거 42행을 살펴본다. 팀 판정은 지식표와 보고서 문구에 반영한다. 네 방식의 보고서 품질 평가에서는 DeepSeek의 가림 채점과 사람 표본 12건의 일치도를 확인할 계획이다. 드론에 휴대폰을 달아 도장 철판을 촬영하고 착륙 뒤 USB로 보고서를 여는 경로는 시연 계획이며, 촬영 시각과 기체 위치 기록을 연결하는 부분은 모의자료로 확인했다.
 - **현장 사례의 해석.** 별도 GPU 모델은 시연 영상 일부를 학습에도 사용했다. 이 영상은 검출 위치와 보고서를 살펴보는 사례로 제시한다. 현장 진단 정확도와 작업 시간 절감 효과는 별도 검증이 필요하다. [시스템 구현 범위](docs/STATUS.md)
@@ -160,7 +173,7 @@ $$
 
 | 찾는 내용 | 바로 가기 |
 |---|---|
-| 사진을 나누고 검출 모델을 학습하는 방법 | [데이터 준비](data/) · [검출 모델 학습](training/) · [연합학습](fl/) · [Colab 실행 예제](colab/README.md) |
+| 사진을 나누고 검출 모델을 학습하는 방법 | [데이터 준비](docs/DATA_PREPARATION.md) · [검출기와 연합학습 실행](docs/DETECTOR_RUN.md) |
 | 휴대폰용 모델 변환과 Android 앱 빌드 | [FP32·FP16·INT8 변환](export/) · [앱 소스](mobile/) · [빌드 순서](docs/QUICKSTART.md#android) |
 | 검사 기록을 받고 보고서로 여는 방법 | [서버와 USB 전송 설정](server/README.md) · [보고서 화면](webapp/) |
 | 문헌을 찾아 설명을 만들고 품질을 평가하는 방법 | [설명 모델](llm/README.md) · [검사자가 고친 내용과 문헌 근거 평가](rq3_eval/README.md) |

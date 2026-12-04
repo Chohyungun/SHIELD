@@ -1,0 +1,10 @@
+# 새 자료용 파일럿. 발표에서 사용한 동결 E02 선별본의 설정이 아니다.
+subset_version: a-subset-scratch-flaking-v1
+scheme: noniid
+splits: [train, val]
+det_classes: [302, 303]
+det_train_per_class: 180
+normal_train_count: 54
+normal_val_per_split: 18
+max_per_group: 20
+calib_n: 64

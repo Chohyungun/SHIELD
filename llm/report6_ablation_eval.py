@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -163,7 +164,7 @@ class FirstToken:
         pass
 
 
-def capture_gpu(rows: list[dict], artifact: Path, pins: dict, output: Path) -> str:
+def capture_gpu(rows: list[dict], artifact: Path, pins: dict, output: Path, *, work_root: Path | None = None) -> str:
     _offline()
     import torch
     from transformers import AutoTokenizer, Qwen3_5ForCausalLM
@@ -174,7 +175,8 @@ def capture_gpu(rows: list[dict], artifact: Path, pins: dict, output: Path) -> s
     names = {name: sha for name, sha in pins.items() if name.startswith("merged/")}
     if "merged/config.json" not in names or not any(name.endswith(".safetensors") for name in names):
         raise GateError("Published merged BF16 checkpoint missing")
-    with tempfile.TemporaryDirectory(prefix="nova508-ablation-bf16-", dir="/content") as local:
+    scratch = work_root or (Path("/content") if os.environ.get("COLAB_RELEASE_TAG") else None)
+    with tempfile.TemporaryDirectory(prefix="nova508-ablation-bf16-", dir=scratch) as local:
         directory = Path(local)
         for name, sha in names.items():
             target = directory / PurePosixPath(name).relative_to("merged")
@@ -321,7 +323,7 @@ def evaluate(args) -> None:
     capture = args.output / "generation.jsonl"
     separate_base_sha = None
     if args.path == "merged_bf16":
-        asset = capture_gpu(rows, args.artifact, pins, capture)
+        asset = capture_gpu(rows, args.artifact, pins, capture, work_root=args.work_root)
     elif args.path == "merged_q4":
         model = run_file(args.artifact, pins, "gguf/model-Q4_K_M.gguf")
         asset = capture_native(rows, args.native, model, capture, None)
@@ -434,6 +436,7 @@ def main() -> None:
         check.add_argument(f"--{name}", type=Path, required=True)
     for name in ("native", "runtime", "separate-base"):
         check.add_argument(f"--{name}", type=Path)
+    check.add_argument("--work-root", type=Path, help="existing local directory for the BF16 checkpoint copy")
     check.add_argument("--scorer-python", default=sys.executable)
     check.add_argument("--converter-python", default=sys.executable)
     check.add_argument("--path", choices=PATHS, required=True)
@@ -445,6 +448,8 @@ def main() -> None:
     compare.add_argument("--output", type=Path, required=True)
     compare.set_defaults(run=summarize)
     args = parser.parse_args()
+    if getattr(args, "work_root", None) is not None and not args.work_root.is_dir():
+        parser.error("--work-root must be an existing directory")
     args.run(args)
 
 

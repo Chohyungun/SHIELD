@@ -1,4 +1,4 @@
-"""Explicit Colab-only download and approval pins for public s/m COCO assets."""
+"""Explicit download and approval pins for public s/m COCO assets."""
 
 from __future__ import annotations
 
@@ -75,7 +75,7 @@ def require_pin(work, local_file, arch):
 def fetch(arch, vm_root, work, *, opener=urllib.request.urlopen):
     if arch not in ASSETS:
         raise ValueError("Unapproved pretrained architecture")
-    # Reuse the mount-aware Colab path guard without changing legacy cache naming.
+    # Keep approved cached weights outside known synchronized folders.
     directory = local_cache_dir(vm_root, True).parent / "weights"
     local_cache_dir(directory, True)
     directory.mkdir(parents=True, exist_ok=True)
