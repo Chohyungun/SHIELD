@@ -6,9 +6,9 @@
 
 ## 상세 연구 설계도
 
-[![세 가상 공장의 연합학습과 문헌을 이용한 설명 모델 학습, 휴대폰에서의 결함 검출, 검사 보고서와 작업자 검토까지 이어지는 연구 설계도](docs/diagrams/research-design.png)](https://raw.githubusercontent.com/Chohyungun/SHIELD/main/docs/diagrams/research-design.png)
+[![도장 사진 전처리와 증강, FedAvg, 세 가지 LoRA 방식의 비교, 휴대폰 검출과 검사 보고서, 평가지표까지 이어지는 SHIELD 연구 설계도](docs/diagrams/research-design.png)](https://raw.githubusercontent.com/Chohyungun/SHIELD/main/docs/diagrams/research-design.png)
 
-[설계도 확대(SVG)](docs/diagrams/experimental-design-original.svg) · [연구 설계와 비교 조건](docs/ARCHITECTURE.md#연구-설계와-비교-조건)
+[설계도 확대(SVG)](docs/diagrams/research-design.svg) · [학습 방식 선택과 평가식](docs/ARCHITECTURE.md#학습-방식-선택과-평가식) · [연구 설계와 비교 조건](docs/ARCHITECTURE.md#연구-설계와-비교-조건)
 
 SHIELD는 UNIST NOVA508 DualBrain 팀이 만든 선박 도장 검사 도구입니다. 휴대폰으로 외판을 찍으면 Android 앱이 긁힘이나 도막 벗겨짐이 의심되는 곳에 상자를 그립니다. 검사자는 노트북에서 원본 사진과 상자를 대조하고, 보고서에 적힌 원인과 조치가 현장 상황에 맞는지 확인합니다.
 
