@@ -1,0 +1,22 @@
+\begin{minipage}{\linewidth}
+\captionof{table}{학습 공장과 시험 공장에 따른 연합학습의 이득}\label{cross}
+\centering\small
+\setlength{\tabcolsep}{2.65pt}\renewcommand{\arraystretch}{1.11}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule[.85pt]
+학습$\to$시험 & 개별 & 연합 & $\Delta_0$ & $\Delta_1$ & $\Delta_2$ & 평균 \\
+\midrule
+A $\to$ A & 0.841 & 0.876 & 3.20 & 3.98 & 3.38 & \textbf{3.52} \\
+B $\to$ B & 0.811 & 0.885 & 9.07 & 7.69 & 5.31 & \textbf{7.35} \\
+C $\to$ C & 0.735 & 0.753 & 2.47 & 1.49 & 1.39 & \textbf{1.79} \\
+\midrule
+A $\to$ B & 0.519 & 0.885 & 38.33 & 36.96 & 34.57 & \textbf{36.62} \\
+A $\to$ C & 0.656 & 0.753 & 10.38 & 9.40 & 9.30 & \textbf{9.70} \\
+B $\to$ A & 0.797 & 0.876 & 7.58 & 8.36 & 7.75 & \textbf{7.90} \\
+B $\to$ C & 0.708 & 0.753 & 5.18 & 4.20 & 4.10 & \textbf{4.49} \\
+C $\to$ A & 0.817 & 0.876 & 5.62 & 6.40 & 5.80 & \textbf{5.94} \\
+C $\to$ B & 0.871 & 0.885 & 3.12 & 1.75 & -0.64 & \textbf{1.41} \\
+\bottomrule[.85pt]
+\end{tabular*}
+\par\vspace{2.7pt}\raggedright\footnotesize\textit{주.} 개별과 연합은 긁힘 $\mathrm{AP}_{50}$이다. 화살표 왼쪽은 개별 모델의 학습 공장, 오른쪽은 두 모델의 공통 시험 공장이다. $\Delta_s$는 연합 시드 $s$와 개별 모델의 차이(\%p)이다.
+\end{minipage}

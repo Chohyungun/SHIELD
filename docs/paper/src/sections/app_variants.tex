@@ -1,0 +1,22 @@
+\begin{minipage}{\linewidth}
+\captionof{table}{검출기 구성과 증강 종료 시점별 검증 성능}\label{variants}
+\centering\small
+\setlength{\tabcolsep}{2.65pt}\renewcommand{\arraystretch}{1.11}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule[.85pt]
+학습 & 규모 / 입력 & 종료 & $\mathrm{mAP}_{50}$ & $\mathrm{mAP}_{50:95}$ & 분 \\
+\midrule
+중앙 & s / 640 & 60 & 0.866 & 0.580 & 100.7 \\
+중앙 & s / 960 & 60 & 0.873 & 0.669 & 170.9 \\
+중앙 & m / 640 & 60 & 0.850 & 0.570 & 148.4 \\
+중앙 & s / 640 & 90 & 0.811 & 0.586 & 100.9 \\
+\midrule
+연합 0 & s / 640 & 60 & 0.844 & 0.624 & 102.0 \\
+연합 1 & s / 640 & 60 & 0.852 & 0.616 & 102.0 \\
+연합 2 & s / 640 & 60 & 0.855 & 0.607 & 101.7 \\
+연합 & s / 960 & 60 & 0.841 & 0.632 & 186.4 \\
+연합 & s / 640 & 40 & 0.846 & 0.631 & 101.2 \\
+\bottomrule[.85pt]
+\end{tabular*}
+\par\vspace{2.7pt}\raggedright\footnotesize\textit{주.} 규모는 YOLO11의 변형, 입력은 한 변의 픽셀 수, 종료는 Mosaic 증강을 적용한 마지막 epoch이다. 0, 1, 2는 난수 시드다. 각 행은 L4에서 100~epoch 학습한 단일 실행이다.
+\end{minipage}

@@ -1,0 +1,16 @@
+\begin{minipage}{\linewidth}
+\captionof{table}{시험 문항별 단정 오류와 출처 인용}\label{citation}
+\centering\small
+\setlength{\tabcolsep}{2.65pt}\renewcommand{\arraystretch}{1.11}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule[.85pt]
+제공 근거 & 문항 & 베이스 & LoRA & 일치 & 인용 \\
+\midrule
+근거 없음 & 120 & 8 & 0 & 120 & --- \\
+원인만 & 10 & 0 & 0 & 10 & 19/20 \\
+조치만 & 12 & 3 & 0 & 12 & 24/24 \\
+원인과 조치 & 8 & 0 & 0 & 8 & 32/32 \\
+\bottomrule[.85pt]
+\end{tabular*}
+\par\vspace{2.7pt}\raggedright\footnotesize\textit{주.} 베이스와 LoRA는 규격 근거가 없는 단정이 발생한 응답 수다. 일치는 LoRA의 정답 집합 일치 건수, 인용은 유효 인용 수와 전체 인용 수를 뜻한다.
+\end{minipage}

@@ -12,6 +12,8 @@
 
 SHIELD는 UNIST NOVA508 DualBrain 팀이 만든 선박 도장 검사 도구입니다. 휴대폰으로 외판을 찍으면 Android 앱이 긁힘이나 도막 벗겨짐이 의심되는 곳에 상자를 그립니다. 검사자는 노트북에서 원본 사진과 상자를 대조하고, 보고서에 적힌 원인과 조치가 현장 상황에 맞는지 확인합니다.
 
+최종 보고서 — [논문형 보고서(PDF)](docs/paper/Dual_Brain.pdf) · [보충자료(PDF)](docs/paper/Dual_Brain_appendix.pdf) · [LaTeX 원본과 조판 방법](docs/paper/README.md)
+
 ## 시스템 설계도
 
 - 시스템 구성 — [전체 아키텍처](docs/diagrams/inspection-demo/README.md#전체-아키텍처) · [실행 구조도](docs/diagrams/inspection-demo/README.md#실행-구조도) · [데이터 흐름도](docs/diagrams/inspection-demo/README.md#데이터-흐름도)

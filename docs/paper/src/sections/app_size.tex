@@ -1,0 +1,19 @@
+\begin{minipage}{\linewidth}
+\captionof{table}{정답 박스의 면적에 따른 검출 재현율}\label{size}
+\centering\small
+\setlength{\tabcolsep}{2.65pt}\renewcommand{\arraystretch}{1.11}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule[.85pt]
+범주 & 면적(픽셀 수) & 정답 & 검출 & 재현율(\%) \\
+\midrule
+긁힘 & $<32^2$ & 2 & 0 & 0.0 \\
+ & $32^2$ 이상 $96^2$ 미만 & 30 & 13 & 43.3 \\
+ & $96^2$ 이상 & 547 & 474 & 86.7 \\
+\midrule
+박리 & $<32^2$ & 1 & 0 & 0.0 \\
+ & $32^2$ 이상 $96^2$ 미만 & 8 & 7 & 87.5 \\
+ & $96^2$ 이상 & 45 & 41 & 91.1 \\
+\bottomrule[.85pt]
+\end{tabular*}
+\par\vspace{2.7pt}\raggedright\footnotesize\textit{주.} 연합 모델 0, 검증 691장, 입력 $640\times640$, 신뢰도 0.25, NMS 0.70에서 계산하였다.
+\end{minipage}

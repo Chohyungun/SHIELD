@@ -1,0 +1,170 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{kotex}
+\usepackage{booktabs,graphicx,amsmath,array}
+\IfFontExistsTF{AppleMyungjo}{
+  \setmainhangulfont{AppleMyungjo}[AutoFakeBold=2,AutoFakeSlant=0.2]
+  \setsanshangulfont{Apple SD Gothic Neo}
+}{
+  \IfFontExistsTF{Noto Serif CJK KR}{
+    \setmainhangulfont{Noto Serif CJK KR}
+    \setsanshangulfont{Noto Sans CJK KR}
+  }{
+    \setmainhangulfont{UnBatang}[AutoFakeBold=2]
+    \setsanshangulfont{UnDotum}[AutoFakeBold=2]
+  }
+}
+\setlength{\emergencystretch}{1.6em}
+\settopmatter{printacmref=false,printccs=false,printfolios=true}
+\setcopyright{none}
+\newcommand{\apf}{\ensuremath{\mathrm{AP}_{50}}}
+\newcommand{\mapf}{\ensuremath{\mathrm{mAP}_{50}}}
+\newcommand{\ppts}{\%p}
+\newcommand{\fig}[1]{그림~\ref{#1}}
+\newcommand{\tab}[1]{표~\ref{#1}}
+\title[SHIELD 보충자료]{SHIELD 보충자료}
+\subtitle{공장별 검출 성능, 입력 경로 대조 및 규격 인용 오류 분석}
+\author{송성호\textsuperscript{1} · 조현건\textsuperscript{2} · 류승엽\textsuperscript{1} · 정지철\textsuperscript{1} · 김석민\textsuperscript{1}}
+\affiliation{\institution{\textsuperscript{1}SK에너지 · \textsuperscript{2}울산정보산업진흥원}\city{울산과학기술원(UNIST) · Dual Brain · 울산}\country{대한민국}}
+\renewcommand{\shortauthors}{Dual Brain}
+\begin{document}
+\raggedbottom
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\renewcommand{\figurename}{그림}
+\renewcommand{\tablename}{표}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\newcommand{\stab}[1]{\par\medskip\noindent\input{sections/app_#1}\par\medskip}
+\maketitle
+\section*{A\quad 연합학습의 참여 효과}
+세 공장의 학습 사진을 합치면 2,705장이다. 중앙 및 연합 모델이 학습한 사진의 범위는 같다. 개별 모델은 한 공장의 사진만 사용하였다. 시험 자료를 공장별로 고정한 후 개별 모델과 연합 모델의 긁힘 \apf{} 차이를 비교하였다.
+
+\stab{cross}
+
+\noindent\textbf{비교 기준에 따른 차이.}
+상위 세 행은 각 공장이 자체 검출기를 연합 모델로 교체할 때의 차이다. 세 시드에서 이득은 모두 양수였다. 하위 여섯 행의 평균은 11.01\ppts{}였으나 한 조합씩 제외하면 5.89--12.93\ppts{}였다. C에서 학습하고 B에서 시험한 조합은 시드 2에서 개별 모델이 더 높았다. 학습 구역이 다른 경우까지 모두 개선되었다고 볼 수 없다.
+
+\stab{weights}
+
+\noindent\textbf{가중치에 따른 차이.}
+세 공장의 자체 이득을 평균할 때 C의 비중이 커질수록 평균 이득은 작아진다. 어느 가중 기준에서도 사전에 정한 5\ppts{}에 이르지 못하였다. 이 계산은 기존 공장별 결과의 집계 비중만 바꾸었으며 FedAvg의 학습 가중치는 동일하다.
+
+\newpage
+\section*{B\quad 검출기 선택과 손상 크기}
+모델 규모, 입력 해상도, Mosaic 종료 시점이 다른 실행을 동일한 검증 사진 691장에서 비교하였다. 주 시험에 적용한 모델은 입력 한 변이 640픽셀이고 60~epoch까지 Mosaic을 적용한 YOLO11s이다.
+
+\stab{variants}
+
+\noindent\textbf{학습 조건의 해석.}
+640픽셀 중앙 학습에서 YOLO11s와 YOLO11m의 긁힘 \apf{}는 각각 0.8453과 0.8447이었다. 박리는 0.8863과 0.8547로 차이가 컸지만 정답이 54개였다. 입력 해상도를 높인 효과는 중앙 학습과 연합학습에서 방향이 달랐다. 각 행은 개별 실행의 기록이므로 한 요소의 인과 효과를 추정하기 어렵다.
+
+\stab{size}
+
+\noindent\textbf{작은 자국에 대한 불확실성.}
+두 범주를 합한 633개 정답 중 \(32^2\)픽셀 미만은 3개에 불과하였다. 3개를 모두 놓쳤다는 관측만으로 작은 손상 전반의 검출 확률을 추정하기 어렵다. 초기 YOLO11n의 경량화 시험과 별도로 학습한 YOLO11x의 현장 사례는 학습 자료와 평가 단위가 달라 위 비교에서 제외하였다.
+
+\clearpage
+\section*{C\quad 실선박 영상의 전처리 대조}
+원본 사진 11장과 영상 7편에서 추출한 84프레임을 사용하였다. PC에서 앱과 같은 FP16 TFLite 모델을 실행하고 추론 장치와 임계값을 고정하였다. 기기 간 비교에서 사용한 기존 PC 출력은 ‘기준’, 스마트폰 기록은 ‘폰’으로 표기하였다.
+
+\medskip
+\noindent\textbf{경로 부호.}
+A--D는 OpenCV, E--H는 Pillow로 마지막 입력 크기를 변환하였다. 두 경우 모두 쌍선형 보간법을 사용하였다. 최종 입력은 종횡비를 유지하고 여백을 더한 \(640\times640\) RGB 영상이다. 각 행은 직전 행의 처리 결과에서 출발한다.
+
+\medskip\noindent
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll@{}}
+\toprule
+경로 & 최종 크기 변환 전 자료 \\
+\midrule
+A / E & 원본 사진 또는 추출 프레임 \\
+B / F & $1440\times1080$에 배치한 무손실 PNG \\
+C / G & H.264 영상에서 복호화한 프레임 \\
+D / H & 복호화 후 $960\times720$으로 축소한 프레임 \\
+\bottomrule
+\end{tabular*}
+
+\stab{pipeline}
+
+\noindent\textbf{검출 총수와 위치 일치.}
+E와 H의 검출 수는 각각 157개였으나 129개만 대응하였다. 경로 E의 재계산 결과는 기준과 한 장면에서 달라 두 기록을 구분하였다. A와 E에서 달라지는 결과는 입력 변환 구현도 기록해야 함을 보여준다. D와 H는 스마트폰의 영상 입력 크기를 모사했으며 실제 스마트폰 내부의 픽셀 배열이 동일한지는 확인하지 않았다.
+
+\newpage
+\section*{D\quad 축소에 따른 검출의 변화}
+FP32 검출기의 원본 예측을 기준으로 같은 범주와 위치에서 다시 검출한 비율을 구하였다.
+
+\medskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=.93\linewidth]{figures/class_retain.pdf}
+\captionof{figure}{원본 검출의 범주별 유지율. 배율 100\%는 원본과 자기 자신을 대조한 값이다.}
+\Description{절반으로 축소하면 원래 긁힘 127개 중 29개, 박리 39개 중 7개가 유지되었다.}
+\end{minipage}
+
+\stab{omit}
+
+\noindent 영상별로 장면이 서로 연관되어 있다. 한 편씩 제외한 18.7--22.3\%는 신뢰구간이 아니며 영상 구성에 따른 범위이다.
+
+\section*{E\quad 규격 항목과 출처의 일치}
+같은 근거를 제공한 두 모델의 오류를 비교하였다.
+
+\stab{citation}
+
+\noindent 항목 38개를 두 번씩 인용하였다. 인용이 정확한 경우는 목록에서 38건, 설명문에서 37건이었다.
+
+\clearpage
+\section*{F\quad 예비 실험과 최종 평가 기준}
+팀의 중간 실험에서는 학습 사진 865장과 검증 사진 210장을 사용하였다. YOLO11n을 한 시드에서 50~epoch 학습하였으며, 연합학습은 라운드당 5~epoch씩 10라운드 실행하였다. 표~\ref{tab:pilot}의 결과는 이 검증 분할에서 산출하였다. 최종 실험은 YOLO11s와 별도의 시험 594장을 사용하였다.
+
+\par\medskip\noindent
+\begin{minipage}{\linewidth}
+\captionof{table}{예비 실험의 공장별 검증 \apf{}}
+\label{tab:pilot}
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+공장 & 개별 & 연합 & 중앙 & 연합$-$개별 \\
+\midrule
+A & 0.3995 & 0.4748 & 0.5954 & $+7.53$\ppts{} \\
+B & 0.4320 & 0.4664 & 0.5978 & $+3.44$\ppts{} \\
+C & 0.0091 & 0.1796 & 0.2653 & $+17.05$\ppts{} \\
+\midrule
+평균 & 0.2802 & 0.3736 & 0.4862 & $+9.34$\ppts{} \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\medskip
+공장 C의 검증 사진은 20장으로 A(94장)와 B(96장)보다 적었다. 세 공장의 동일 가중 평균은 C의 큰 변동에 민감하다. 최종 시험의 공장별 모델 교체 효과는 보충자료 A에 제시하였다.
+
+\newpage
+\noindent
+\begin{minipage}{\linewidth}
+\captionof{table}{최종 실험에서 목표와 관측값 비교}
+\label{tab:checks}
+\centering\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+ & 지표 & 목표 & 관측 \\
+\midrule
+RQ1 & 중앙 대비 \apf{} 격차 & $\le5$\ppts{} & 2.34\ppts{} \\
+    & 공장 평균 참여 이득 & $\ge5$\ppts{} & 4.22\ppts{} \\
+    & 재현율 & $\ge0.80$ & 0.818 \\
+    & 정밀도 & $\ge0.70$ & 0.674 \\
+    & 정상 사진당 오탐 & $\le0.10$ & 0.023 \\
+\addlinespace[4pt]
+RQ2 & 고정 영상 검출기 지연 & $\le200$\,ms & 27.8\,ms \\
+    & 최종 FP16 파일 비율 & $\le50$\% & 50.11\% \\
+    & 초기 FP16 \apf{} 손실 & $\le2$\ppts{} & 0.16\ppts{} \\
+    & 초기 INT8 \apf{} 손실 & $\le2$\ppts{} & 2.31\ppts{} \\
+\addlinespace[4pt]
+RQ3 & 항목 완전일치율 & $\ge90$\% & 150/150 \\
+    & 근거 없는 단정 & 0건 & 0건 \\
+    & 인용 정밀도 & 100\% & 75/76 \\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+
+\medskip
+RQ2에서 파일 비율은 배포용 YOLO11s, 변환 손실은 초기 YOLO11n에서 측정하였다. RQ3는 정답 근거를 통제한 합성 문답 시험이다. 인용의 분모는 답변에 나타난 출처 표기의 수이다.
+\end{document}

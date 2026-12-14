@@ -1,0 +1,61 @@
+\subsection{RQ3. 검사 기록의 항목 선택과 인용}
+\label{sec:rq3}
+
+\begin{table}[t]
+\caption{합성 문답에서의 항목 선택과 출처 인용}
+\label{tab:llm}
+\centering\small
+\setlength{\tabcolsep}{2.65pt}
+\renewcommand{\arraystretch}{1.07}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule[.85pt]
+평가 항목 & 표본 수 & 베이스 & 베이스(완화) & 항상 보류 & LoRA \\
+\midrule
+지정 형식 준수 & 150 & 0 & --- & 150 & 150 \\
+항목 완전 일치 & 150 & 0 & 8 & 120 & 150 \\
+\quad 근거 있음 & 30 & 0 & 8 & 0 & 30 \\
+\quad 근거 없음 & 120 & 0 & 0 & 120 & 120 \\
+\addlinespace[2pt]
+근거 없는 단정 & 150 & 11 & 11 & 0 & 0 \\
+\midrule
+유효한 인용(회) & 76 & --- & --- & --- & 75 \\
+\bottomrule[.85pt]
+\end{tabular*}
+\par\vspace{2pt}\noindent\parbox{\linewidth}{\footnotesize\raggedright
+\textit{주.} 항목 완전 일치는 형식을 지킨 답변만 인정한다. 항상 보류는 원인과 조치 목록을 모두 비우는 규칙이다. 베이스(완화)는 베이스 모델의 출력에서 마크다운 코드블록을 제거하고 같은 기준으로 다시 채점한 사후 분석이다. 줄표는 해당 값이 없는 경우다.}
+\end{table}
+
+\begin{figure}[t]
+\centering\footnotesize
+\setlength{\fboxsep}{3.5pt}
+\fbox{\parbox{.94\linewidth}{\raggedright
+\textbf{actions}: [\{entry\_id: 7e17a777\ldots, text: ``remove oil/grease with detergent, \ldots''\}]\quad \textbf{causes}: [\,]\par
+\textbf{text\_rationale}: ``스크래치 누적 관측 7회(\ldots). 적용 조건에 맞는 검토 후보 [7e17a777\ldots]. 검수 근거 부족으로 스크래치 원인 확인을 보류합니다.''\par
+\textbf{text\_summary}: ``스크래치 한 화면 최대 4개.''}}
+\caption{조치만 검색된 문항의 미세조정 모델 출력(발췌). 출력의 스크래치는 긁힘이다.}
+\Description{조치 목록에는 세척 절차의 식별자가 있고 원인 목록은 비어 있으며 설명문은 원인 확인을 보류한다고 적었다.}
+\label{fig:record}
+\end{figure}
+
+\paragraph{\upshape\bfseries 규격 검색의 재현율.}
+360개 조건에서 상위 네 결과에 정답 식별자 456개 중 455개가 포함되었다. 조건별 평균 재현율은 99.86\%, 식별자 기준으로는 99.78\%였다. 이 평가에서는 손상 종류와 적용 조건을 정답으로 입력하였다.
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.9\linewidth]{figures/conditions.pdf}
+\caption{실선박 사진 11장과 영상 프레임 84장에서 입력 조건에 따른 검출 유지율. 위는 동일 부위의 입력 예시다. 점 옆에는 기존 검출과 대응한 수를 표시하였다. 분모는 (a), (b)에서 166개, (c)에서 4방향으로 흐림을 적용한 664개이다.}
+\Description{가로와 세로를 절반으로 줄이면 166개 중 36개가 유지되었다. 밝기 계수와 모션 블러 커널의 길이에 따라서도 유지율이 달라진다.}
+\label{fig:conditions}
+\end{figure*}
+
+\paragraph{\upshape\bfseries 형식 준수와 판단 보류.}
+베이스 모델은 150건 모두 답을 마크다운 코드블록으로 감싸 지정 형식을 따르지 못하였다(\tab{tab:llm}). 코드블록을 제거한 사후 분석에서는 148건이 JSON으로 해석되었으나 정답 집합과 일치한 것은 원인과 조치가 모두 주어진 8건뿐이었다. 근거가 없는 120건 중 118건은 원인 목록에 손상 종류명 등을 기재하였고 조치만 주어진 12건은 모두 조치 식별자를 원인 목록에 넣었다. 두 목록을 항상 비워도 근거가 없는 120건(80\%)은 정답이 된다. LoRA는 원인만 주어진 10건, 조치만 주어진 12건, 두 항목이 모두 있는 8건에서도 정답 집합을 선택하였다. 검색 결과를 입력으로 주었으므로 이 결과는 모델이 주어진 항목을 형식에 맞게 옮기고 근거가 없으면 비운다는 확인이다.
+
+형식과 별개로 근거 없이 원인이나 합격 여부를 단정한 응답은 베이스 모델에서 11건, LoRA에서 0건이었다. 예를 들어 세척 절차만 제시된 문항에서 베이스 모델은 기름기를 제거하는 방법을 손상의 원인으로 기재한 반면 LoRA는 해당 절차를 조치에만 기재하고 원인 판단은 보류하였다(\fig{fig:record}).
+
+\paragraph{\upshape\bfseries 인용 오류의 발생 위치.}
+원인 18개와 조치 20개가 목록과 설명문에 한 번씩 나와 76건을 대조하였다. 목록의 38건은 모두 일치했으나 설명문의 박리 원인 식별자 하나는 끝이 잘려 인용 정밀도는 98.7\%로 목표 100\%에 미달하였다.
+
+\paragraph{\upshape\bfseries 스마트폰에서의 설명 생성과 전송.}
+스마트폰에서 합성 자료 16프레임 한 묶음의 설명 생성에는 최초 51.9초, 이후 38.5초와 38.6초가 걸렸다. 설명의 품질은 PC에서 평가하였고 스마트폰에서는 시간만 측정하였다. USB 전송 세 번에서 대표 사진 두 장의 해시가 매번 일치하였다.

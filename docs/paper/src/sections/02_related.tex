@@ -1,0 +1,41 @@
+\section{관련 연구}
+\subsection{선박 외판과 도막의 영상 검사}
+외판 점검 연구는 비행을 보조해 부식 사진의 품질을 높이거나 손상을 분할해 면적 비율을 추정하였고~\cite{ortiz2016,yu2022surface} 조선소 강판 검사에서는 미건조 도막을 별도 범주로 두었다~\cite{ma2022paint}. 본 연구는 영상 품질 저하 시험과 오류 분석~\cite{michaelis2019,tide2020}을 참고해 변환 뒤의 검출 유지율과 중복 검출 수를 평가하였다.
+
+\subsection{사업장별 연합학습의 효과}
+사업장마다 검사 구역이 달라 개별 자료로는 다양한 도장 상태를 학습하기 어렵다. 원본 반출이 제한되면 각 사업장에서 훈련한 가중치를 FedAvg로 집계할 수 있다~\cite{mcmahan2017fedavg}. 이 방식은 제조 품질 검사와 도로 객체 검출, 선박 수중 표면의 영상 단위 분류에 적용되었다~\cite{hegiste2023fedod,fedpylot,sun2026fuzzy}.
+
+외판 도장 검사에 공동 모델을 도입하려면 중앙 학습과의 격차와 각 사업장의 자체 검사 성능이 얼마나 개선되는지를 함께 평가해야 한다. 전체 성능이 높아져도 참여자별 이득은 다를 수 있기 때문이다~\cite{yu2020local}. 참여자 간 자료 분포의 차이를 보정하는 FedProx와 SCAFFOLD도 제안되었다~\cite{li2020fedprox,karimireddy2020scaffold}. 본 연구는 참여 이득 측정에 초점을 두어 집계 방식을 기준 방법인 FedAvg로 고정하고 공장별 시험 사진에서 개별 모델과 타 공장 모델 대비 연합 모델의 이득을 측정하였다.
+
+\subsection{현장 검출 지연과 보수 근거}
+모바일 연구는 정수 연산과 기기에서 실측한 지연을 모델 설계에 활용하였고~\cite{jacob2018quantization,tan2019} 스마트폰 GPU 추론 엔진~\cite{lee2019mobilegpu}과 양자화에 따른 정확도 손실을 줄이는 절차~\cite{nagel2021quantization}를 정리하였다. 배관 점검에서는 무인기에 실은 스마트폰에서 YOLOv8n을 실행하여 표면 이상을 검출하였으나~\cite{sheraz2026uav} 사업장 간 학습과 기록 생성은 다루지 않았다. 외판 점검에서는 입력 변환과 화면 표시에도 시간이 들므로 검출기 실행 시간과 표시 지연을 각각 측정하였다.
+
+기기 내 언어모델 연구는 매개변수 10억 개 미만의 모델을 스마트폰에서 실행하는 설계를 다루었고~\cite{liu2024mobilellm} 지속 실행이 전력과 발열에 제약된다고 보고하였다~\cite{laskaridis2024melt}. 본 연구는 20억 개 규모의 모델을 4비트로 양자화하여 탑재하였다. 용접 검사의 공개 구현 사례~\cite{intel2026weld}와 LNG 탱크 검사 연구~\cite{nguyen2026lng}는 시각-언어 모델을 LoRA 계열 기법으로 미세조정하여 정해진 서식의 검사 기록을 생성하였다. 보수 기록은 적용 조건을 확인할 수 있도록 규격 근거를 제시해야 한다. 검색 증강 생성은 외부 문서를 답변에 활용하고 인용 평가 연구는 답변과 출처의 정확성을 구분한다~\cite{lewis2020rag,gao2023alce}. 본 연구는 세척 절차만 확인되면 조치만 제시하고 원인은 보류하도록 하였으며 항목 선택, 판단 보류, 인용 일치를 각각 평가하였다.
+
+\subsection{본 연구의 위치}
+\tab{tab:position}의 연구는 연합학습, 기기 내 추론, 검사 기록 생성 가운데 많아야 하나를 다루었고 기록에 규격 출처를 인용한 연구는 없었다. 본 연구는 연합학습으로 훈련한 검출기와 규격 검색, 기록 생성을 한 대의 스마트폰에서 연결하고 단계별 성능을 각각 평가하였다.
+
+\begin{table}[t]
+\caption{선행 연구와 본 연구가 다룬 범위}
+\label{tab:position}
+\centering\small
+\setlength{\tabcolsep}{2.65pt}
+\renewcommand{\arraystretch}{1.07}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llcccc@{}}
+\toprule[.85pt]
+ & & 연합 & 기기 내 & 기록 & 규격 \\
+연구 & 검사 대상 & 학습 & 추론 & 생성 & 인용 \\
+\midrule
+Ortiz 등~\cite{ortiz2016} & 선박 부식 & -- & -- & -- & -- \\
+Ma·Lee~\cite{ma2022paint} & 조선소 강판 도장 & -- & -- & -- & -- \\
+Hegiste 등~\cite{hegiste2023fedod} & 제조 품질 검사 & $\bullet$ & -- & -- & -- \\
+Sun·Qiu~\cite{sun2026fuzzy} & 선박 수중 표면 & $\bullet$ & -- & -- & -- \\
+Sheraz 등~\cite{sheraz2026uav} & 배관 표면 & -- & $\bullet$ & -- & -- \\
+Nguyen 등~\cite{nguyen2026lng} & LNG 탱크 & -- & -- & $\bullet$ & -- \\
+\midrule
+본 연구 & 선박 도장(선실·외판) & $\bullet$ & $\bullet$ & $\bullet$ & $\bullet$ \\
+\bottomrule[.85pt]
+\end{tabular*}
+\par\vspace{2pt}\noindent\parbox{\linewidth}{\footnotesize\raggedright
+\textit{주.} $\bullet$는 해당 연구가 실험으로 다룬 항목이며 공개된 초록과 본문에서 확인한 범위이다. 본 연구의 연합학습은 가상 공장 모의, 기록 생성과 규격 인용은 합성 문답 평가이다.}
+\end{table}
