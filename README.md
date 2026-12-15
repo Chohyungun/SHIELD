@@ -17,7 +17,7 @@ SHIELD는 UNIST NOVA508 Dual Brain 팀이 만든 선박 도장 검사 도구입�
   </tr>
 </table>
 
-전체 영상: [휴대폰 앱 화면 녹화(65초)](docs/media/phone-app.mp4) · [검사 보고서 시연(74초)](docs/media/report-demo.mp4) · [드론 시험 비행(34초)](docs/media/drone-takeoff.mp4)
+시연 영상: [휴대폰 앱 화면 녹화(65초)](#휴대폰-앱-화면-녹화) · [검사 보고서 시연(74초)](#검사-보고서-시연) · [드론 시험 비행(34초)](#드론-시험-비행)
 
 최종 보고서: [논문형 보고서(PDF)](docs/paper/Dual_Brain.pdf) · [보충자료(PDF)](docs/paper/Dual_Brain_appendix.pdf) · [LaTeX 원본과 조판 방법](docs/paper/README.md)
 
@@ -58,6 +58,26 @@ AP50은 예측 박스와 정답 박스의 겹침(IoU)이 0.50 이상일 때 맞�
     <td>검사자가 검토 결과와 재촬영 사유를 남깁니다.</td>
   </tr>
 </table>
+
+## 시연 영상
+
+### 휴대폰 앱 화면 녹화
+
+Galaxy S22+ 앱에서 실선박 외판 영상을 느리게 재생하면 긁힘 후보에 박스가 그려집니다. 영상이 끝나면 저장된 촬영 묶음 화면에서 묶음별 검출 수와 설명 생성, USB 전송 상태를 확인합니다.
+
+https://github.com/user-attachments/assets/f8a0fca2-ab68-4a60-9afb-d6b09abfb76e
+
+### 검사 보고서 시연
+
+노트북에서 실선박 검사 보고서를 열어 작업 지시와 판독 근거를 읽은 뒤 촬영 원본, 보수 규격 발췌, 모델의 반응 위치를 차례로 확인합니다.
+
+https://github.com/user-attachments/assets/46b55cff-c0ee-4953-9684-a87cc7d2a78a
+
+### 드론 시험 비행
+
+휴대폰을 실어 촬영할 쿼드콥터의 이륙 시험입니다.
+
+https://github.com/user-attachments/assets/0005fc35-eea6-45b0-aee8-e6d68bd262ff
 
 <a name="전체-실험-설계"></a>
 
