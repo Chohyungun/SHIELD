@@ -17,7 +17,7 @@ SHIELD는 UNIST NOVA508 Dual Brain 팀이 만든 선박 도장 검사 도구입�
   </tr>
 </table>
 
-시연 영상: [휴대폰 앱 화면 녹화](#휴대폰-앱-화면-녹화) · [검사 보고서 시연](#검사-보고서-시연) · [드론 시험 비행](#드론-시험-비행)
+시연 영상: [휴대폰 앱 화면 녹화](#휴대폰-앱-화면-녹화) · [검사 보고서 시연](#검사-보고서-시연) · [드론 비행 기록과 결함 검출 위치](#드론-비행-기록과-결함-검출-위치)
 
 최종 보고서: [논문형 보고서(PDF)](docs/paper/Dual_Brain.pdf) · [보충자료(PDF)](docs/paper/Dual_Brain_appendix.pdf) · [LaTeX 원본과 조판 방법](docs/paper/README.md)
 
@@ -73,11 +73,13 @@ https://github.com/user-attachments/assets/f8a0fca2-ab68-4a60-9afb-d6b09abfb76e
 
 https://github.com/user-attachments/assets/46b55cff-c0ee-4953-9684-a87cc7d2a78a
 
-### 드론 시험 비행
+### 드론 비행 기록과 결함 검출 위치
 
-휴대폰을 실어 촬영할 쿼드콥터의 이륙 시험입니다.
+12월 3일 실외 비행 기록에 12월 7일 철판 촬영 보고서 두 건의 촬영 구간을 같은 길이로 겹친 3D 화면입니다. 대표 사진 6장이 비행 중 어느 위치에 해당하는지 보여 줍니다. 재생하면 드론이 사진 지점을 지날 때마다 오른쪽에 그 사진의 검출 박스와 Grad-CAM, 드론 높이, GPS 좌표가 나옵니다. 왼쪽 아래에는 이륙 영상, 드론에 실은 휴대폰으로 찍은 영상, 흔들림 시험 결과가 있습니다.
 
-https://github.com/user-attachments/assets/0005fc35-eea6-45b0-aee8-e6d68bd262ff
+[브라우저에서 3D 화면 열기](https://chohyungun.github.io/SHIELD/media/flight3d.html)
+
+https://github.com/user-attachments/assets/325e3b15-1cfa-4eb1-bdd3-742671ec81e3
 
 <a name="전체-실험-설계"></a>
 
