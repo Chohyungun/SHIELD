@@ -17,7 +17,7 @@ SHIELD는 UNIST NOVA508 Dual Brain 팀이 만든 선박 도장 검사 도구입�
   </tr>
 </table>
 
-시연 영상: [휴대폰 앱 화면 녹화(65초)](#휴대폰-앱-화면-녹화) · [검사 보고서 시연(74초)](#검사-보고서-시연) · [드론 시험 비행(34초)](#드론-시험-비행)
+시연 영상: [휴대폰 앱 화면 녹화](#휴대폰-앱-화면-녹화) · [검사 보고서 시연](#검사-보고서-시연) · [드론 시험 비행](#드론-시험-비행)
 
 최종 보고서: [논문형 보고서(PDF)](docs/paper/Dual_Brain.pdf) · [보충자료(PDF)](docs/paper/Dual_Brain_appendix.pdf) · [LaTeX 원본과 조판 방법](docs/paper/README.md)
 
