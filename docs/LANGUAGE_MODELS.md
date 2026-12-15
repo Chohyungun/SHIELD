@@ -1,6 +1,6 @@
 # 설명 모델과 평가를 터미널에서 실행하기
 
-공개 체크아웃에서는 문헌 추출과 합성 문답 생성, 라벨 검증, 작은 모델의 LoRA 학습, 가림 순서 생성, 기존 평가 결과 집계를 실행할 수 있습니다. 보고서에 쓰인 원문, 검수 원장, 정식 SFT 입력과 봉인 평가셋, 학습 가중치는 이용 범위에 따라 별도로 관리합니다.
+공개 체크아웃에서는 문헌 추출과 합성 문답 생성, 라벨 검증, 작은 모델의 LoRA 학습, 블라인드 평가 순서 생성, 기존 평가 결과 집계를 실행할 수 있습니다. 보고서에 쓰인 원문, 검수 원장, 정식 SFT 입력과 봉인 평가셋, 학습 가중치는 이용 범위에 따라 별도로 관리합니다.
 
 ## 공개 예제로 문답 750건 확인
 
@@ -72,7 +72,7 @@ uv pip install --python .scratch/report6-converter/bin/python \
 uv pip install --python .scratch/report6-converter/bin/python -r llm/requirements-report6-convert.txt
 ```
 
-로컬 작업 루트에는 가중치가 들어 있는 승인된 기존 Qwen 스냅샷과 완료 원장을 준비합니다. 정식 모드의 `DATASET.json`에는 `train.jsonl` 525건과 `validation.jsonl` 75건의 지문을 적습니다. 봉인 150건은 본문 대신 지문만 학습 원장으로 넘깁니다. 승인된 llama.cpp 체크아웃과 CPU `llama-quantize`를 준비한 뒤 파일 지문을 대조합니다. 모델·런타임 승인 파일은 `configs/llm/approvals/`에 두며, 과거 소스 목록과 승인 파일은 [정식 학습 계약](../llm/contracts/report6_v1/README.md)에서 확인합니다.
+로컬 작업 루트에는 가중치가 들어 있는 승인된 기존 Qwen 스냅샷과 완료 원장을 준비합니다. 정식 모드의 `DATASET.json`에는 `train.jsonl` 525건과 `validation.jsonl` 75건의 지문을 적습니다. 봉인 150건은 본문 대신 지문만 학습 원장으로 넘깁니다. 승인된 llama.cpp 체크아웃과 CPU `llama-quantize`를 준비한 뒤 파일 지문을 대조합니다. 모델·런타임 승인 파일은 `configs/llm/approvals/`에 두며 과거 소스 목록과 승인 파일은 [정식 학습 계약](../llm/contracts/report6_v1/README.md)에서 확인합니다.
 
 새 로컬 작업의 경우 검토한 체크아웃을 커밋한 뒤 `pin-source`로 기존 필수 파일의 SHA-256 목록을 만들 수 있습니다. 생성된 소스 목록은 검토용이며 승인 자체를 부여하지 않습니다. `RUN_CONFIG.json`에는 승인한 목록의 SHA-256, 해당 Git 커밋, 두 승인 파일의 SHA-256과 이 컴퓨터의 절대 경로를 기록합니다. [실행 설정 키 예시](../configs/llm/report6_run_config.example.json)
 
@@ -94,16 +94,16 @@ uv run --locked --extra language python -m llm.report6_local pin-source \
 
 별도 어댑터 기준 모델과 병합 모델 비교는 `python -m llm.report6_ablation_eval --help`에서 실행할 수 있습니다. `evaluate`는 고정 검증 75건, B 채점기, 근거 컨텍스트, 학습 산출물을 필요로 합니다. `compare`는 이미 만들어진 채점 영수증을 모읍니다. 공개 확인에서는 정식 GPU 세 방식의 전체 학습을 다시 돌리지 않았습니다. [당시 Colab 실행 이력](https://github.com/Chohyungun/SHIELD/tree/a26cf2b75f3667a0323617a122942465487357be/colab/report-sft)
 
-## 보고서 가림 평가
+## 보고서 블라인드 평가
 
 ```bash
 mkdir -p .scratch/rq3-example
 uv run --locked --extra language python -m rq3_eval --root .scratch/rq3-example plan-blind --synthetic
 ```
 
-공개 스케줄 예제는 합성 보고서 60개와 추가 합성 질의 90개로 두 평가자의 가림 순서를 만듭니다. 보고서 60개는 고정 서식, 기본 모델, RAG, RAG+SFT 네 방식입니다. 추가 질의에서 고정 서식에 해당하는 칸을 실제 읽기에는 배정하지 않아 평가자마다 510개가 나옵니다. 생성된 전체 계획의 `decode`에는 방식 배정이 있으므로 평가자에게는 `public`만 전달합니다. 이 명령은 보고서 생성이나 사람 점수를 채우지 않습니다.
+공개 스케줄 예제는 합성 보고서 60개와 추가 합성 질의 90개로 두 평가자의 블라인드 평가 순서를 만듭니다. 보고서 60개는 고정 서식, 기본 모델, RAG, RAG+SFT 네 방식입니다. 추가 질의에서 고정 서식에 해당하는 칸을 실제 읽기에는 배정하지 않아 평가자마다 510개가 나옵니다. 생성된 전체 계획의 `decode`에는 방식 배정이 있으므로 평가자에게는 `public`만 전달합니다. 이 명령은 보고서 생성이나 사람 점수를 채우지 않습니다.
 
-팀의 정식 보고서 평가는 동일 검사 60건과 고정된 문헌 스냅샷, 사람 가림 점수가 필요합니다. 자동 채점 계획은 `python -m llm_eval.deepseek_judge --contexts /path/to/contexts.jsonl --outputs /path/to/outputs.jsonl plan`, 기존 결과 집계는 `python -m llm_eval.judge_report --help`에서 확인합니다. `plan`은 외부 호출 없이 준비 건수를 확인합니다. [RQ3 코드와 과거 원장 조건](../rq3_eval/README.md)
+팀의 정식 보고서 평가는 동일 검사 60건과 고정된 문헌 스냅샷, 사람의 블라인드 평가 점수가 필요합니다. 자동 채점 계획은 `python -m llm_eval.deepseek_judge --contexts /path/to/contexts.jsonl --outputs /path/to/outputs.jsonl plan`, 기존 결과 집계는 `python -m llm_eval.judge_report --help`에서 확인합니다. `plan`은 외부 호출 없이 준비 건수를 확인합니다. [RQ3 코드와 과거 원장 조건](../rq3_eval/README.md)
 
 ## 시각 선별 원장과 기존 결과 확인
 

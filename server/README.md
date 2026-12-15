@@ -36,7 +36,7 @@ uv run python -m server.serve_report6 --config /path/to/local-server.yaml
 - `tailscale_ip`에는 이 Mac에 할당된 Tailscale 주소를 넣는다.
 
 수집 토큰은 환경변수 `NOVA508_INGEST_TOKEN`이나 저장소 루트의 `.env.local`로
-전달한다. 묶음은 127.0.0.1에서 받고, Tailscale 주소에서는 보고서를 읽을 수 있다.
+전달한다. 묶음은 127.0.0.1에서 받고 Tailscale 주소에서는 보고서를 읽을 수 있다.
 
 Grad-CAM을 만들려면 폰 모델에 맞는 체크포인트를 별도로 준비한다.
 Discord에는 승인 목록에 있는 손 촬영 묶음(`phone_camera_handheld`)의 요약만
